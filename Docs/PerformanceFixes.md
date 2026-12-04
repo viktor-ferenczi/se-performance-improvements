@@ -492,6 +492,13 @@ A run nested in another (`TryRun`) counts within the outer run. Between frames t
 added up by the PB's owner, or by its builder if nobody owns it. PBs with neither share one
 bucket.
 
+Since 1.19.3 the first 20 runs of each script instance don't count. A script loaded with its
+grid, moved in by a cluster handover or recompiled pays one-off costs in its first runs: the
+JIT, and the first use of each block type through the PB proxies. On the Octahedron cluster that
+pushed Isy's Inventory Manager, PAM and other scripts that are cheap afterwards over the 100 ms
+hard limit within two seconds of every load (SE-2257). Each of those runs is still capped by
+`ScriptRunLimitMs`.
+
 A player whose PBs ran longer than `ScriptPlayerHardLimitMs` (0.1 to 1000 ms, default 100) in
 a frame, or longer than `ScriptPlayerSoftLimitMs` (0.1 to 100 ms, default 10) in 3 frames in
 a row, gets the PB that ran the longest in that frame turned off. That is at most one PB per
@@ -513,7 +520,8 @@ turned off on its own. The soft limit defaults to the same 10 ms as `ScriptSoftL
 over 10 ms in a frame, and the quota mostly catches runs from timers, buttons and other scripts,
 and players with PBs on several worker threads.
 
-`Tools/PbProfile/quota_test.py` tests it on an isolated Magnetar server.
+`Tools/PbProfile/quota_test.py` tests it on an isolated Magnetar server; its `warmup` case
+covers scripts that are slow in their first runs only.
 
 ## PB time budget per frame
 

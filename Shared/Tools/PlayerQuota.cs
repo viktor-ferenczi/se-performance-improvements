@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Shared.Tools;
 
 // The per-player time quota of programmable blocks, used by ScriptQuota. Kept free of game types
 // so it can be tested on its own.
 //
-// Add records the time of one run of an item, on any thread. EndFrame adds up the frame's runs
+// Add records the time of one run of an item, on any thread. The first WarmUpRuns runs of each
+// script instance are not counted: they pay one-off costs, like the JIT and the first use of the
+// PB proxies, which pushed scripts that are cheap afterwards over the hard limit right after
+// every load and cluster handover (SE-2257). EndFrame adds up the frame's runs
 // by owner and finds each owner's most expensive item. An owner over the hard limit, or over the
 // soft limit in SoftLimitFrames frames in a row, gets an offence naming that item, at most one
 // per owner and frame. A frame in which none of an owner's items ran leaves the soft limit
@@ -18,6 +22,19 @@ public sealed class PlayerQuota<T>
 
     // An owner not seen for this many frames is forgotten
     public const int ForgetFrames = 10 * 60 * 60;
+
+    // Runs of a new script instance that are not counted. Isy's Inventory Manager had its slow
+    // first-use runs at the 3rd and 11th run; each run stays capped by the run limit.
+    public const int WarmUpRuns = 20;
+
+    private sealed class WarmUp
+    {
+        public object Instance;
+        public int Runs;
+    }
+
+    private readonly ConditionalWeakTable<T, WarmUp> warmUps =
+        new ConditionalWeakTable<T, WarmUp>();
 
     public struct Offence
     {
@@ -51,8 +68,22 @@ public sealed class PlayerQuota<T>
     // Owners with a state kept
     public int OwnerCount => owners.Count;
 
-    public void Add(T item, long ticks)
+    // instance is the script instance that ran; a new one starts a new warm-up. Runs of one item
+    // never overlap, so its warm-up state needs no lock.
+    public void Add(T item, object instance, long ticks)
     {
+        var warmUp = warmUps.GetOrCreateValue(item);
+        if (warmUp.Instance != instance)
+        {
+            warmUp.Instance = instance;
+            warmUp.Runs = 0;
+        }
+        if (warmUp.Runs < WarmUpRuns)
+        {
+            warmUp.Runs++;
+            return;
+        }
+
         lock (runs)
         {
             runs.TryGetValue(item, out var sum);
