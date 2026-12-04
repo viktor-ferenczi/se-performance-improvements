@@ -19,7 +19,8 @@ namespace Shared.Patches
     // before the script, on whatever thread it runs: update frequency runs, timers, buttons, IGC,
     // TryRun (counted within the outer run) and the PB worker threads of the frame budget.
     // Between frames the runs are added up by the PB's owner, or its builder if it has no owner;
-    // PBs with neither share one bucket. A player over ScriptPlayerHardLimitMs in a frame, or
+    // PBs with neither share one bucket. The first PlayerQuota.WarmUpRuns runs of each script
+    // instance, after a load, handover or recompile, are not counted. A player over ScriptPlayerHardLimitMs in a frame, or
     // over ScriptPlayerSoftLimitMs in PlayerQuota.SoftLimitFrames frames in a row, gets their
     // most expensive PB of that frame turned off, at most one per frame. Turning it off keeps the
     // script and its state, which survive a save and a cluster handover; the player turns it on
@@ -197,7 +198,11 @@ namespace Shared.Patches
             {
                 depth--;
                 if (__state != 0)
-                    Quota.Add(__instance, Stopwatch.GetTimestamp() - __state);
+                    Quota.Add(
+                        __instance,
+                        __instance.m_instance,
+                        Stopwatch.GetTimestamp() - __state
+                    );
             }
         }
     }

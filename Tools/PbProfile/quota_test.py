@@ -13,11 +13,15 @@ Linux, so the player's PBs run about 54 ms a frame. Each case loads it for 600 f
     soft      Enforce, soft limit 0.1 ms, hard 1000 ms: every PB is turned off, one per 3 frames
     defaults  Enforce at the default quota limits (10 ms soft, 100 ms hard): PBs are turned off until
               the rest fit about 10 ms, the turned off ones say why in their detailed info
+    warmup    SE-2257: the scripts sort 20 times longer (about 30 ms) in their first 10 runs, then
+              not at all, like a script paying one-off costs after a load. Enforce, hard limit 10 ms:
+              the first runs of a script instance don't count, no PB is turned off, all keep running
 
 Prints PASS and FAIL lines and exits 1 on any FAIL. Needs rig.py next to it.
 """
 
 import csv
+import html
 import os
 import re
 import shutil
@@ -49,7 +53,17 @@ CASES = {
     ],
     # The per-PB soft limit (10 ms in 3 runs) would stop scripts after a stall, so it is raised here
     "defaults": [*COUNTER, "--option", "ScriptPlayerQuota=Enforce", "--option", "ScriptSoftLimitMs=100"],
+    "warmup": [
+        *COUNTER,
+        *("--option", "ScriptPlayerQuota=Enforce", "--option", "ScriptSoftLimitMs=100"),
+        *("--option", "ScriptPlayerSoftLimitMs=1000", "--option", "ScriptPlayerHardLimitMs=10"),
+    ],
 }
+
+# The warmup case's Main: slow in the first runs only, fewer than PlayerQuota.WarmUpRuns
+SLOW_LOOP = "for (int i = 0; i < 4; i++) { list.Reverse(); list.Sort(); }"
+WARMUP_LOOP = "for (int i = 0; i < (runs < 10 ? 80 : 0); i++) { list.Reverse(); list.Sort(); }"
+RUN_COUNT = re.compile(r"run (\d+)")
 
 TURNED_OFF = re.compile(r"PB player quota turned off PB .*?\((\d+)\) on .*\(tick (\d+)\)")
 
@@ -64,7 +78,22 @@ def check(results: list[bool], ok: bool, text: str) -> None:
     print(f"{'PASS' if ok else 'FAIL'} {text}", flush=True)
 
 
+def warmup_world(world: Path) -> Path:
+    """A copy of the world whose scripts are slow in their first runs only"""
+    copy = world.parent / "PbWarmUpTest"
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(world, copy)
+    sbs = copy / "SANDBOX_0_0_0_.sbs"
+    text = sbs.read_text(encoding="utf-8-sig")
+    slow, warmup = (html.escape(loop, quote=False) for loop in (SLOW_LOOP, WARMUP_LOOP))
+    assert text.count(slow) == PB_COUNT, "unexpected test PB program"
+    sbs.write_text(text.replace(slow, warmup), encoding="utf-8")
+    return copy
+
+
 def run_case(task: str, world: Path, case: str) -> Path:
+    if case == "warmup":
+        world = warmup_world(world)
     subprocess.run(
         [sys.executable, str(HERE / "rig.py"), str(world), "--performance", "--ram", "4"]
         + ["--warmup", "0", "--frames", str(FRAMES), *CASES[case]],
@@ -125,6 +154,12 @@ def main() -> int:
                 check(results, bool(would), f"{case}: report line logged: {would[:1]}")
             else:
                 check(results, not would, f"{case}: no report line")
+            continue
+
+        if case == "warmup":
+            check(results, not off and not turned, f"{case}: no PB turned off ({len(off)})")
+            runs = [int(m.group(1)) if (m := RUN_COUNT.search(r["info"])) else 0 for r in pbs]
+            check(results, min(runs) > 100, f"{case}: every PB kept running, fewest runs {min(runs)}")
             continue
 
         why = [r for r in off if "Turned off by the server" in r["info"]]

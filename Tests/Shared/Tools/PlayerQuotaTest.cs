@@ -11,6 +11,9 @@ public class PlayerQuotaTest
         public string Name;
         public long Owner;
 
+        // The script instance; a new one starts a new warm-up
+        public object Instance = new object();
+
         public override string ToString() => Name;
     }
 
@@ -27,7 +30,47 @@ public class PlayerQuotaTest
         return offences;
     }
 
-    private static Pb Make(string name, long owner) => new Pb { Name = name, Owner = owner };
+    private void Run(Pb pb, long ticks) => quota.Add(pb, pb.Instance, ticks);
+
+    // A PB past its warm-up runs, whose runs count
+    private Pb Make(string name, long owner)
+    {
+        var pb = Fresh(name, owner);
+        for (var i = 0; i < PlayerQuota<Pb>.WarmUpRuns; i++)
+            Run(pb, 0);
+        return pb;
+    }
+
+    private static Pb Fresh(string name, long owner) => new Pb { Name = name, Owner = owner };
+
+    [Fact]
+    public void WarmUpRunsOfANewInstanceDoNotCount()
+    {
+        var a = Fresh("a", 1);
+        for (var i = 0; i < PlayerQuota<Pb>.WarmUpRuns; i++)
+        {
+            Run(a, 10 * Hard);
+            Assert.Empty(EndFrame());
+        }
+
+        Run(a, 10 * Hard);
+        Assert.True(Assert.Single(EndFrame()).Hard);
+    }
+
+    [Fact]
+    public void NewInstanceWarmsUpAgain()
+    {
+        var a = Make("a", 1);
+        a.Instance = new object();
+        for (var i = 0; i < PlayerQuota<Pb>.WarmUpRuns; i++)
+        {
+            Run(a, 10 * Hard);
+            Assert.Empty(EndFrame());
+        }
+
+        Run(a, 10 * Hard);
+        Assert.Single(EndFrame());
+    }
 
     [Fact]
     public void UnderTheLimitsNothingHappens()
@@ -35,7 +78,7 @@ public class PlayerQuotaTest
         var a = Make("a", 1);
         for (var i = 0; i < 10; i++)
         {
-            quota.Add(a, Soft);
+            Run(a, Soft);
             Assert.Empty(EndFrame());
         }
     }
@@ -45,9 +88,9 @@ public class PlayerQuotaTest
     {
         var a = Make("a", 1);
         var b = Make("b", 1);
-        quota.Add(a, 10);
-        quota.Add(b, 12);
-        quota.Add(a, 5);
+        Run(a, 10);
+        Run(b, 12);
+        Run(a, 5);
 
         var offence = Assert.Single(EndFrame());
 
@@ -65,20 +108,20 @@ public class PlayerQuotaTest
         var b = Make("b", 1);
         for (var i = 0; i < PlayerQuota<Pb>.SoftLimitFrames - 1; i++)
         {
-            quota.Add(a, 6);
-            quota.Add(b, 5);
+            Run(a, 6);
+            Run(b, 5);
             Assert.Empty(EndFrame());
         }
 
-        quota.Add(a, 4);
-        quota.Add(b, 7);
+        Run(a, 4);
+        Run(b, 7);
         var offence = Assert.Single(EndFrame());
 
         Assert.False(offence.Hard);
         Assert.Same(b, offence.Item);
 
         // The count starts over after an offence
-        quota.Add(a, 11);
+        Run(a, 11);
         Assert.Empty(EndFrame());
     }
 
@@ -86,17 +129,17 @@ public class PlayerQuotaTest
     public void FrameUnderTheSoftLimitResetsTheCount()
     {
         var a = Make("a", 1);
-        quota.Add(a, 11);
+        Run(a, 11);
         EndFrame();
-        quota.Add(a, 11);
+        Run(a, 11);
         EndFrame();
-        quota.Add(a, 9);
+        Run(a, 9);
         EndFrame();
-        quota.Add(a, 11);
+        Run(a, 11);
         Assert.Empty(EndFrame());
-        quota.Add(a, 11);
+        Run(a, 11);
         Assert.Empty(EndFrame());
-        quota.Add(a, 11);
+        Run(a, 11);
         Assert.Single(EndFrame());
     }
 
@@ -104,25 +147,25 @@ public class PlayerQuotaTest
     public void FrameWithoutRunsKeepsTheCount()
     {
         var a = Make("a", 1);
-        quota.Add(a, 11);
+        Run(a, 11);
         EndFrame();
-        quota.Add(a, 11);
+        Run(a, 11);
         EndFrame();
         Assert.Empty(EndFrame());
         Assert.Empty(EndFrame());
-        quota.Add(a, 11);
+        Run(a, 11);
         Assert.Single(EndFrame());
     }
 
     [Fact]
     public void PlayersAreCountedApart()
     {
-        quota.Add(Make("a", 1), 20);
-        quota.Add(Make("b", 2), 20);
+        Run(Make("a", 1), 20);
+        Run(Make("b", 2), 20);
         Assert.Empty(EndFrame());
 
         // Together they would be over the hard limit, each alone is not
-        quota.Add(Make("c", 3), 30);
+        Run(Make("c", 3), 30);
         var offence = Assert.Single(EndFrame());
         Assert.Equal(3, offence.Owner);
     }
@@ -130,8 +173,8 @@ public class PlayerQuotaTest
     [Fact]
     public void AtMostOnePbPerPlayerAndFrame()
     {
-        quota.Add(Make("a", 1), 100);
-        quota.Add(Make("b", 1), 90);
+        Run(Make("a", 1), 100);
+        Run(Make("b", 1), 90);
         Assert.Single(EndFrame());
     }
 
@@ -139,7 +182,7 @@ public class PlayerQuotaTest
     public void ExemptOwnersAreNotLimited()
     {
         exempt.Add(1);
-        quota.Add(Make("a", 1), 100);
+        Run(Make("a", 1), 100);
         Assert.Empty(EndFrame());
         Assert.Equal(0, quota.OwnerCount);
     }
@@ -148,11 +191,11 @@ public class PlayerQuotaTest
     public void HardLimitSkippedStillCountsSoft()
     {
         var a = Make("a", 1);
-        quota.Add(a, 100);
+        Run(a, 100);
         Assert.Empty(EndFrame(checkHard: false));
-        quota.Add(a, 100);
+        Run(a, 100);
         Assert.Empty(EndFrame(checkHard: false));
-        quota.Add(a, 100);
+        Run(a, 100);
         var offence = Assert.Single(EndFrame(checkHard: false));
         Assert.False(offence.Hard);
     }
@@ -160,7 +203,7 @@ public class PlayerQuotaTest
     [Fact]
     public void IdleOwnersAreForgotten()
     {
-        quota.Add(Make("a", 1), 1);
+        Run(Make("a", 1), 1);
         EndFrame();
         Assert.Equal(1, quota.OwnerCount);
         // Checked once per ForgetFrames, so it takes up to twice that
