@@ -502,7 +502,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = 100f;
 
     [EnumOption(
-        "Per-player programmable block time quota: Off does nothing; Report logs the PBs it would turn off; Enforce turns off a player's most expensive PB of the frame when all their PBs together run longer than the limits below, at most one PB per player and frame. The PB's detailed info says why and the owner gets a chat message. NPCs are not limited. Needs the per-thread instruction counter",
+        "Per-player programmable block time quota: Off does nothing; Report logs the PBs it would turn off; Enforce turns off a player's most expensive PBs of the frame when all their PBs together run longer than the limits below. The PB's detailed info says why and the owner gets a chat message. NPCs are not limited. Needs the per-thread instruction counter",
         Parent = "scripts"
     )]
     public ScriptPlayerQuotaMode ScriptPlayerQuota
@@ -526,7 +526,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     [FloatOption(
         0.1f,
         1000f,
-        "Programmable block time per player and frame, in milliseconds, that turns off the player's most expensive PB when exceeded once. Not checked in a frame with a full garbage collection",
+        "Programmable block time per player and frame, in milliseconds, that turns off the player's most expensive PBs, the longest first, until the rest fits, when exceeded once. Not checked in a frame with a full garbage collection",
         Parent = "scripts"
     )]
     public float ScriptPlayerHardLimitMs

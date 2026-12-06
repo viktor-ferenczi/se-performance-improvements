@@ -492,10 +492,31 @@ A run nested in another (`TryRun`) counts within the outer run. Between frames t
 added up by the PB's owner, or by its builder if nobody owns it. PBs with neither share one
 bucket.
 
+Only the part of a script instance's first run over `ScriptPlayerSoftLimitMs` is counted. The
+first run does one-off work that says nothing about what the script costs a frame: the JIT
+compiles every method it calls, and many scripts set themselves up in it. A PB gets a new
+instance with every world load, cluster handover or wake, paste and recompile. On a cluster,
+counting all of those runs turned off the PBs of players whose grids had just arrived on a node:
+big scripts on their own, and fleets of small ones whose first runs fell in consecutive frames.
+The allowance is the soft limit, what a player may spend every frame anyway, so a new option is
+not needed and raising the soft limit raises it too. Exempting the whole first run would let
+every handover or paste cost a frame up to `ScriptRunLimitMs` per PB unchecked, so a player
+whose many PBs all start heavy in the same frame still gets them turned off.
+
+The time the plugin spends making the proxy types of `FixScriptProxies` is not counted either.
+A proxy type is made the first time any script on the server meets a game class, in whatever
+run that happens: after a grid arrives, often not the first run. A script that lists its blocks
+can meet a dozen classes in one run. Isy's Inventory Manager took 49 ms in its 3rd run after a
+load for that, with only 62 counted instructions, and 3.9 ms without proxies (SE-2257). This is
+the plugin's own cost, once per class and process, so a player can't repeat it to get free time.
+
 A player whose PBs ran longer than `ScriptPlayerHardLimitMs` (0.1 to 1000 ms, default 100) in
 a frame, or longer than `ScriptPlayerSoftLimitMs` (0.1 to 100 ms, default 10) in 3 frames in
-a row, gets the PB that ran the longest in that frame turned off. That is at most one PB per
-player and frame. A frame in which none of the player's PBs ran leaves the soft limit count
+a row, gets PBs turned off. Over the hard limit, the PBs that ran the longest in that frame are
+turned off, the longest first, until the rest fits the hard limit; a burst like the heavy first
+runs of many PBs after a handover or paste ends in one frame. Over the soft limit, which is
+sustained load, the PB that ran the longest goes, one per 3 frames; a hitch that slows every run
+of a frame then costs the player one PB, not all of them. A frame in which none of the player's PBs ran leaves the soft limit count
 alone; a frame under the soft limit starts it over. Turning off keeps the script and its
 state, which survive saves and cluster handovers, so the player only has to turn the block on
 again. The PB's detailed info says why, and the owner gets a chat message at most once a

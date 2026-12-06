@@ -7,10 +7,13 @@ namespace Shared.Tools;
 // so it can be tested on its own.
 //
 // Add records the time of one run of an item, on any thread. EndFrame adds up the frame's runs
-// by owner and finds each owner's most expensive item. An owner over the hard limit, or over the
-// soft limit in SoftLimitFrames frames in a row, gets an offence naming that item, at most one
-// per owner and frame. A frame in which none of an owner's items ran leaves the soft limit
-// count alone.
+// by owner. An owner over the hard limit gets an offence for each of their most expensive items
+// of the frame, the longest first, until the rest of their time fits the hard limit: a burst
+// like the first runs of many PBs after a handover is cut off in one frame. An owner over the
+// soft limit in SoftLimitFrames frames in a row gets one, for their most expensive item; that is
+// sustained load, so one item at a time is enough, and a hitch that slows every run of the
+// third frame does not cost them all their items. A frame in which none of an owner's items ran
+// leaves the soft limit count alone.
 public sealed class PlayerQuota<T>
     where T : class
 {
@@ -36,8 +39,7 @@ public sealed class PlayerQuota<T>
     {
         public long Id;
         public long Ticks;
-        public T Top;
-        public long TopTicks;
+        public readonly List<KeyValuePair<T, long>> Items = new List<KeyValuePair<T, long>>();
         public int SoftFrames;
         public long Frame;
     }
@@ -84,16 +86,11 @@ public sealed class PlayerQuota<T>
             {
                 owner.Frame = frame;
                 owner.Ticks = 0;
-                owner.TopTicks = -1;
                 touched.Add(owner);
             }
 
             owner.Ticks += run.Value;
-            if (run.Value > owner.TopTicks)
-            {
-                owner.Top = run.Key;
-                owner.TopTicks = run.Value;
-            }
+            owner.Items.Add(run);
         }
         runs.Clear();
 
@@ -103,27 +100,38 @@ public sealed class PlayerQuota<T>
             if (hard || owner.Ticks > softTicks && ++owner.SoftFrames >= SoftLimitFrames)
             {
                 owner.SoftFrames = 0;
-                offences.Add(
-                    new Offence
-                    {
-                        Owner = owner.Id,
-                        Item = owner.Top,
-                        OwnerTicks = owner.Ticks,
-                        ItemTicks = owner.TopTicks,
-                        Hard = hard,
-                    }
-                );
+                owner.Items.Sort(Longest);
+                var rest = owner.Ticks;
+                foreach (var item in owner.Items)
+                {
+                    offences.Add(
+                        new Offence
+                        {
+                            Owner = owner.Id,
+                            Item = item.Key,
+                            OwnerTicks = owner.Ticks,
+                            ItemTicks = item.Value,
+                            Hard = hard,
+                        }
+                    );
+                    rest -= item.Value;
+                    if (!hard || rest <= hardTicks)
+                        break;
+                }
             }
             else if (owner.Ticks <= softTicks)
                 owner.SoftFrames = 0;
 
-            owner.Top = null;
+            owner.Items.Clear();
         }
         touched.Clear();
 
         if (frame % ForgetFrames == 0)
             Forget();
     }
+
+    private static readonly Comparison<KeyValuePair<T, long>> Longest = (a, b) =>
+        b.Value.CompareTo(a.Value);
 
     public void Clear()
     {

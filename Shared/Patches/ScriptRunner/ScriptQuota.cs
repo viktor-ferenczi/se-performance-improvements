@@ -17,14 +17,19 @@ namespace Shared.Patches
     //
     // Every run of a PB is timed, the whole ExecuteCode including the game's ownership walk
     // before the script, on whatever thread it runs: update frequency runs, timers, buttons, IGC,
-    // TryRun (counted within the outer run) and the PB worker threads of the frame budget.
+    // TryRun (counted within the outer run) and the PB worker threads of the frame budget. The
+    // first run of a script instance (ScriptRunner.FirstRun) pays for the JIT and the script's
+    // setup, again after every world load, cluster handover, wake or paste, so its first
+    // ScriptPlayerSoftLimitMs are not counted. The rest is, so a player's many heavy first runs
+    // in one frame still add up. Nor is the time the plugin spends making the PB proxy types of
+    // the game classes a script meets (ScriptProxies.EmitTicks), once per class and process.
     // Between frames the runs are added up by the PB's owner, or its builder if it has no owner;
-    // PBs with neither share one bucket. A player over ScriptPlayerHardLimitMs in a frame, or
-    // over ScriptPlayerSoftLimitMs in PlayerQuota.SoftLimitFrames frames in a row, gets their
-    // most expensive PB of that frame turned off, at most one per frame. Turning it off keeps the
-    // script and its state, which survive a save and a cluster handover; the player turns it on
-    // again. The PB's DetailedInfo says why, and the owner gets a chat message at most once a
-    // minute. The Report mode only logs what Enforce would turn off.
+    // PBs with neither share one bucket. A player over ScriptPlayerHardLimitMs in a frame gets
+    // their most expensive PBs of that frame turned off, the longest first, until the rest fits
+    // it; one over ScriptPlayerSoftLimitMs in PlayerQuota.SoftLimitFrames frames in a row gets
+    // the most expensive one turned off (see PlayerQuota). Turning a PB off keeps the script and its state, which survive a save and a
+    // cluster handover; the player turns it on again. The PB's DetailedInfo says why, and the
+    // owner gets a chat message at most once a minute. The Report mode only logs what Enforce would turn off.
     //
     // NPC identities are not limited, admins only with ScriptPlayerQuotaExemptAdmins off. The
     // hard limit is not checked in a frame with a gen 2 garbage collection, which stalls every
@@ -96,8 +101,16 @@ namespace Shared.Patches
                 checkHard,
                 Offences
             );
-            foreach (var offence in Offences)
-                Act(offence);
+            // An owner's offences come one after the other
+            for (var i = 0; i < Offences.Count; )
+            {
+                var end = i + 1;
+                while (end < Offences.Count && Offences[end].Owner == Offences[i].Owner)
+                    end++;
+                for (var j = i; j < end; j++)
+                    Act(Offences[j], end - i);
+                i = end;
+            }
             Offences.Clear();
         }
 
@@ -119,7 +132,8 @@ namespace Shared.Patches
             return steamId != 0 && MySession.Static.IsUserAdmin(steamId);
         }
 
-        private static void Act(PlayerQuota<MyProgrammableBlock>.Offence offence)
+        // inFrame is the number of the owner's PBs turned off in this frame
+        private static void Act(PlayerQuota<MyProgrammableBlock>.Offence offence, int inFrame)
         {
             var pb = offence.Item;
             if (pb.Closed || pb.MarkedForClose || !pb.Enabled)
@@ -148,12 +162,17 @@ namespace Shared.Patches
             SetDetailedInfo(
                 pb,
                 $"Turned off by the server: the programmable blocks of this block's owner ran {Ms(offence.OwnerTicks)} ms in one frame, "
-                    + $"over {limit}. This one ran the longest, {Ms(offence.ItemTicks)} ms. Make the scripts do less per run, then turn the block on again."
+                    + (
+                        inFrame == 1
+                            ? $"over {limit}. This one ran the longest, {Ms(offence.ItemTicks)} ms. "
+                            : $"over {limit}. The {inFrame} that ran the longest were turned off, this one ran {Ms(offence.ItemTicks)} ms. "
+                    )
+                    + "Make the scripts do less per run, then turn the block on again."
             );
 
             if (tell && offence.Owner != 0)
                 MyVisualScriptLogicProvider.SendChatMessage(
-                    $"Your programmable block \"{pb.CustomName}\" on \"{pb.CubeGrid?.DisplayName}\" was turned off: "
+                    $"Your programmable block \"{pb.CustomName}\" on \"{pb.CubeGrid?.DisplayName}\"{(inFrame > 1 ? $" and {inFrame - 1} more" : "")} {(inFrame > 1 ? "were" : "was")} turned off: "
                         + $"your programmable blocks ran {Ms(offence.OwnerTicks)} ms in one frame, over {limit}.",
                     "Server",
                     offence.Owner,
@@ -183,12 +202,22 @@ namespace Shared.Patches
         {
             private static bool Prepare() => Patch.Prepare();
 
-            // A run nested in another (TryRun) is part of the outer run's time
+            // A run nested in another (TryRun) is part of the outer run's time, __state is 0 for it.
+            // A script's first run starts the clock ScriptPlayerSoftLimitMs late.
             [HarmonyPrefix]
             [HarmonyPatch(typeof(MyProgrammableBlock), "ExecuteCode")]
-            private static void ExecuteCodePrefix(out long __state)
+            private static void ExecuteCodePrefix(MyProgrammableBlock __instance, out long __state)
             {
-                __state = depth++ == 0 ? Stopwatch.GetTimestamp() : 0;
+                if (depth++ != 0)
+                {
+                    __state = 0;
+                    return;
+                }
+                ScriptProxies.EmitTicks = 0;
+                if (ScriptRunner.FirstRun(__instance))
+                    __state = Stopwatch.GetTimestamp() + Ticks(Config.ScriptPlayerSoftLimitMs);
+                else
+                    __state = Stopwatch.GetTimestamp();
             }
 
             [HarmonyFinalizer]
@@ -196,8 +225,9 @@ namespace Shared.Patches
             private static void ExecuteCodeFinalizer(MyProgrammableBlock __instance, long __state)
             {
                 depth--;
-                if (__state != 0)
-                    Quota.Add(__instance, Stopwatch.GetTimestamp() - __state);
+                var ticks = Stopwatch.GetTimestamp() - __state - ScriptProxies.EmitTicks;
+                if (__state != 0 && ticks > 0)
+                    Quota.Add(__instance, ticks);
             }
         }
     }

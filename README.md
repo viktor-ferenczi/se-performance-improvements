@@ -47,7 +47,7 @@ the code that implements them is organized.
 - Linear instead of quadratic refresh of turret target groups
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits
-- Optional PB time quota per player: turns off a player's most expensive PB when all their PBs together run too long in a frame (needs the per-thread PB instruction counter)
+- Optional PB time quota per player: turns off a player's most expensive PBs when all their PBs together run too long in a frame (needs the per-thread PB instruction counter)
 - Optional PB time budget per frame: scheduled PB runs over it wait for later frames, the longest waiting first
 - Disable server-side character footprints and wheel trail tracking
 - Put stationary, supported grid groups to sleep on dedicated servers. Enable **Sleep supported grids** in the simulation settings. Cluster nodes enable it by default. Unsupported ships in space and hovering ships stay under normal game physics.

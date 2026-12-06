@@ -128,11 +128,44 @@ public class PlayerQuotaTest
     }
 
     [Fact]
-    public void AtMostOnePbPerPlayerAndFrame()
+    public void HardLimitTurnsOffTheLongestUntilTheRestFits()
     {
-        quota.Add(Make("a", 1), 100);
-        quota.Add(Make("b", 1), 90);
-        Assert.Single(EndFrame());
+        var a = Make("a", 1);
+        var b = Make("b", 1);
+        quota.Add(Make("c", 1), 20);
+        quota.Add(b, 90);
+        quota.Add(Make("d", 1), 5);
+        quota.Add(a, 100);
+
+        var offences = EndFrame();
+
+        // 215 in all: without a and b the rest, 25, fits the hard limit
+        Assert.Equal(new[] { a, b }, offences.ConvertAll(o => o.Item));
+        Assert.All(offences, o => Assert.True(o.Hard));
+        Assert.All(offences, o => Assert.Equal(215, o.OwnerTicks));
+        Assert.Equal(new long[] { 100, 90 }, offences.ConvertAll(o => o.ItemTicks));
+    }
+
+    [Fact]
+    public void SoftLimitTurnsOffOnlyTheLongest()
+    {
+        var a = Make("a", 1);
+        var b = Make("b", 1);
+        var c = Make("c", 1);
+        var offences = new List<PlayerQuota<Pb>.Offence>();
+        for (var i = 0; i < PlayerQuota<Pb>.SoftLimitFrames; i++)
+        {
+            quota.Add(a, 7);
+            quota.Add(b, 6);
+            quota.Add(c, 5);
+            offences = EndFrame();
+        }
+
+        // 18 a frame: without a the rest, 11, is still over the soft limit, but that is for the
+        // next frames to show
+        var offence = Assert.Single(offences);
+        Assert.Same(a, offence.Item);
+        Assert.False(offence.Hard);
     }
 
     [Fact]
