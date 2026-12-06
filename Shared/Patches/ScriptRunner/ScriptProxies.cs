@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -37,16 +38,22 @@ public static class ScriptProxies
     private static readonly object EmitLock = new();
     private static ModuleBuilder module;
 
+    // Time this thread spent making proxy types. ScriptQuota leaves it out of a run's time: it is a
+    // one-off cost of the plugin per game class and process, not of the script that met the class
+    // first, and on a node a grid has just arrived on it lands in a few runs after the load.
+    [ThreadStatic]
+    public static long EmitTicks;
+
     public static object Wrap(object target)
     {
         if (target == null || target is ProxyBase || target is string || target is Delegate)
             return target;
-        var factory = Factories.GetOrAdd(target.GetType(), Emit);
+        var factory = Factories.GetOrAdd(target.GetType(), TimedEmit);
         return factory == null ? target : Proxies.GetValue(target, t => factory(t));
     }
 
     // Emits the proxy type of a game class ahead of use; false if the class has no script interfaces
-    public static bool Prepare(Type type) => Factories.GetOrAdd(type, Emit) != null;
+    public static bool Prepare(Type type) => Factories.GetOrAdd(type, TimedEmit) != null;
 
     public static object Unwrap(object value) => value is ProxyBase proxy ? proxy.Target : value;
 
@@ -154,6 +161,19 @@ public static class ScriptProxies
         )
             return MemberPolicy.Main;
         return policy;
+    }
+
+    private static Func<object, ProxyBase> TimedEmit(Type type)
+    {
+        var start = Stopwatch.GetTimestamp();
+        try
+        {
+            return Emit(type);
+        }
+        finally
+        {
+            EmitTicks += Stopwatch.GetTimestamp() - start;
+        }
     }
 
     private static Func<object, ProxyBase> Emit(Type type)

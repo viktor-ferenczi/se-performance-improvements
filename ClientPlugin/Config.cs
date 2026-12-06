@@ -504,7 +504,7 @@ public class Config : IPluginConfig
 
     [Dropdown(
         label: "Per-player limit mode",
-        description: "Per-player programmable block time quota. Off does nothing. Report logs the PBs it would turn off. Enforce turns off a player's most expensive PB of the frame when all their PBs together run longer than the limits below, at most one PB per player and frame. NPCs are not limited. Needs the per-thread PB instruction counter.",
+        description: "Per-player programmable block time quota. Off does nothing. Report logs the PBs it would turn off. Enforce turns off a player's most expensive PBs of the frame when all their PBs together run longer than the limits below. NPCs are not limited. Needs the per-thread PB instruction counter.",
         enabledBy: nameof(FixScriptCounter)
     )]
     public ScriptPlayerQuotaMode ScriptPlayerQuota
@@ -535,7 +535,7 @@ public class Config : IPluginConfig
         0.1f,
         SliderAttribute.SliderType.Float,
         label: "Per-player hard run time limit",
-        description: "PB time per player and frame that turns off the player's most expensive PB when exceeded once. Not checked in a frame with a full garbage collection.",
+        description: "PB time per player and frame that turns off the player's most expensive PBs, the longest first, until the rest fits, when exceeded once. Not checked in a frame with a full garbage collection.",
         enabledBy: nameof(ScriptPlayerQuotaEditable),
         unit: "ms"
     )]

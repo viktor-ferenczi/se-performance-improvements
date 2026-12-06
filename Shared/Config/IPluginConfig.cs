@@ -367,11 +367,11 @@ public interface IPluginConfig : INotifyPropertyChanged
     ScriptPlayerQuotaMode ScriptPlayerQuota { get; set; }
 
     // A player whose programmable blocks run longer than this in a frame, in milliseconds, in
-    // PlayerQuota.SoftLimitFrames frames in a row gets one of them turned off
+    // PlayerQuota.SoftLimitFrames frames in a row gets the longest running one turned off
     float ScriptPlayerSoftLimitMs { get; set; }
 
-    // A player whose programmable blocks run longer than this in a frame, in milliseconds, gets one
-    // of them turned off at once
+    // A player whose programmable blocks run longer than this in a frame, in milliseconds, gets the
+    // longest running ones turned off at once
     float ScriptPlayerHardLimitMs { get; set; }
 
     // Admins are not limited by the per-player quota (NPCs never are)
