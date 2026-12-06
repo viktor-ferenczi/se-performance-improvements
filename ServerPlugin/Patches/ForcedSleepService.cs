@@ -62,6 +62,10 @@ namespace ServerPlugin.Patches;
 /// cluster's own copy of this service keeps that one.
 /// Game thread only (Plugin.Update and the cluster's freeze, which calls <see cref="ReleaseForTransfer"/>),
 /// except <see cref="IsSlept"/> and <see cref="Wake"/>, which the patches may call from parallel updates.
+/// While running it publishes two callbacks in the AppDomain data, and clears both on stop:
+/// "Performance.ForcedSleep.ReleaseForTransfer" (Action&lt;long&gt;, for the cluster's freeze) and
+/// "Performance.ForcedSleep.IsSlept" (Func&lt;long, bool&gt;: a grid entity ID in, game thread, true while
+/// this service holds that grid asleep), so other plugins can tell a held grid from a naturally sleeping one.
 /// </summary>
 public static class ForcedSleepService
 {
@@ -217,6 +221,7 @@ public static class ForcedSleepService
         running = false;
         MySession.OnUnloading -= Stop;
         AppDomain.CurrentDomain.SetData("Performance.ForcedSleep.ReleaseForTransfer", null);
+        AppDomain.CurrentDomain.SetData("Performance.ForcedSleep.IsSlept", null);
         foreach (var record in m_slept.Values)
         foreach (var grid in Release(record.Group))
             if (wake && grid.Physics?.Enabled == true && !Frozen(grid.EntityId))
@@ -305,6 +310,10 @@ public static class ForcedSleepService
             domain.SetData(
                 "Performance.ForcedSleep.ReleaseForTransfer",
                 (Action<long>)ReleaseForTransfer
+            );
+            domain.SetData(
+                "Performance.ForcedSleep.IsSlept",
+                (Func<long, bool>)m_slept.ContainsKey
             );
         }
         m_linear = config.SleepLinearSpeed;
