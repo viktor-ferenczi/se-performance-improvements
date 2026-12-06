@@ -492,6 +492,13 @@ A run nested in another (`TryRun`) counts within the outer run. Between frames t
 added up by the PB's owner, or by its builder if nobody owns it. PBs with neither share one
 bucket.
 
+The first run of a script instance is not counted. It does one-off work that says nothing about
+what the script costs a frame: the JIT compiles every method it calls, and many scripts set
+themselves up in it. A PB gets a new instance with every world load, cluster handover or wake,
+paste and recompile. On a cluster, counting those runs turned off the PBs of players whose grids
+had just arrived on a node: big scripts on their own, and fleets of small ones whose first runs
+fell in consecutive frames.
+
 A player whose PBs ran longer than `ScriptPlayerHardLimitMs` (0.1 to 1000 ms, default 100) in
 a frame, or longer than `ScriptPlayerSoftLimitMs` (0.1 to 100 ms, default 10) in 3 frames in
 a row, gets the PB that ran the longest in that frame turned off. That is at most one PB per

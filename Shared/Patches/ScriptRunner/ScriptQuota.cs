@@ -17,7 +17,9 @@ namespace Shared.Patches
     //
     // Every run of a PB is timed, the whole ExecuteCode including the game's ownership walk
     // before the script, on whatever thread it runs: update frequency runs, timers, buttons, IGC,
-    // TryRun (counted within the outer run) and the PB worker threads of the frame budget.
+    // TryRun (counted within the outer run) and the PB worker threads of the frame budget. The
+    // first run of a script instance is not: it pays for the JIT and the script's setup, again
+    // after every world load, cluster handover or wake (ScriptRunner.FirstRun).
     // Between frames the runs are added up by the PB's owner, or its builder if it has no owner;
     // PBs with neither share one bucket. A player over ScriptPlayerHardLimitMs in a frame, or
     // over ScriptPlayerSoftLimitMs in PlayerQuota.SoftLimitFrames frames in a row, gets their
@@ -183,12 +185,16 @@ namespace Shared.Patches
         {
             private static bool Prepare() => Patch.Prepare();
 
-            // A run nested in another (TryRun) is part of the outer run's time
+            // A run nested in another (TryRun) is part of the outer run's time. A script's first run
+            // is not counted, see ScriptRunner.FirstRun.
             [HarmonyPrefix]
             [HarmonyPatch(typeof(MyProgrammableBlock), "ExecuteCode")]
-            private static void ExecuteCodePrefix(out long __state)
+            private static void ExecuteCodePrefix(MyProgrammableBlock __instance, out long __state)
             {
-                __state = depth++ == 0 ? Stopwatch.GetTimestamp() : 0;
+                __state =
+                    depth++ == 0 && !ScriptRunner.FirstRun(__instance)
+                        ? Stopwatch.GetTimestamp()
+                        : 0;
             }
 
             [HarmonyFinalizer]

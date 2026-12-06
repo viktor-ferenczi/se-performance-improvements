@@ -79,14 +79,16 @@ namespace Shared.Patches
         [ThreadStatic]
         private static long scriptTicks;
 
-        // Runs in a row over the soft limit, per PB
-        private sealed class SlowRuns
+        // Per PB: its runs in a row over the soft limit, and the script instance that has finished
+        // a run
+        private sealed class RunState
         {
-            public int Count;
+            public int SlowRuns;
+            public object Ran;
         }
 
-        private static readonly ConditionalWeakTable<MyProgrammableBlock, SlowRuns> SlowRunsOf =
-            new ConditionalWeakTable<MyProgrammableBlock, SlowRuns>();
+        private static readonly ConditionalWeakTable<MyProgrammableBlock, RunState> RunStateOf =
+            new ConditionalWeakTable<MyProgrammableBlock, RunState>();
 
         private static readonly Action<
             MyProgrammableBlock,
@@ -157,6 +159,16 @@ namespace Shared.Patches
                 vanillaText = null;
             }
         }
+
+        // True until the PB's script instance has finished a run, so also in the run that creates
+        // the instance. The first run does one-off work: the JIT compiles every method it calls for
+        // the first time, and many scripts set themselves up in it. A new instance comes with every
+        // world load, cluster handover or wake, paste and recompile, so it is not a measure of what
+        // the script costs. Valid while the limits are in effect (Enabled).
+        public static bool FirstRun(MyProgrammableBlock pb) =>
+            !RunStateOf.TryGetValue(pb, out var state)
+            || state.Ran == null
+            || state.Ran != pb.m_instance;
 
         // A limit for the player's eyes: 100, 2.5
         public static string Ms(float ms) => ms.ToString("0.#", CultureInfo.InvariantCulture);
@@ -261,17 +273,17 @@ namespace Shared.Patches
                     return;
 
                 var limitMs = Math.Max(MinLimitMs, Config.ScriptSoftLimitMs);
-                var slowRuns = SlowRunsOf.GetOrCreateValue(__instance);
+                var state = RunStateOf.GetOrCreateValue(__instance);
                 if (scriptTicks * 1000.0 <= limitMs * (double)Stopwatch.Frequency)
                 {
-                    slowRuns.Count = 0;
+                    state.SlowRuns = 0;
                     return;
                 }
 
-                if (++slowRuns.Count < SoftLimitRuns)
+                if (++state.SlowRuns < SoftLimitRuns)
                     return;
 
-                slowRuns.Count = 0;
+                state.SlowRuns = 0;
                 Terminate(
                     __instance,
                     MyProgrammableBlock.ScriptTerminationReason.InstructionOverflow
@@ -280,6 +292,15 @@ namespace Shared.Patches
                     $"Script execution terminated, script ran longer than this server's {Ms(limitMs)} ms limit in {SoftLimitRuns} runs in a row. Spread the work over several runs.";
                 response = string.IsNullOrEmpty(response) ? text : response + "\n" + text;
                 __result = MyProgrammableBlock.ScriptTerminationReason.InstructionOverflow;
+            }
+
+            // After every other patch of the run has asked FirstRun
+            [HarmonyFinalizer]
+            [HarmonyPatch(typeof(MyProgrammableBlock), "ExecuteCode")]
+            private static void ExecuteCodeFinalizer(MyProgrammableBlock __instance)
+            {
+                if (__instance.m_instance != null)
+                    RunStateOf.GetOrCreateValue(__instance).Ran = __instance.m_instance;
             }
         }
     }

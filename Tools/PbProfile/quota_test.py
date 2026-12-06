@@ -13,6 +13,10 @@ Linux, so the player's PBs run about 54 ms a frame. Each case loads it for 600 f
     soft      Enforce, soft limit 0.1 ms, hard 1000 ms: every PB is turned off, one per 3 frames
     defaults  Enforce at the default quota limits (10 ms soft, 100 ms hard): PBs are turned off until
               the rest fit about 10 ms, the turned off ones say why in their detailed info
+    firstrun  Enforce at the default quota limits, the PBs given a script whose first run takes 15 ms and
+              every later one a fraction of a millisecond, all recompiled at frame 300 (SE-2391): the
+              first runs of the new instances, 540 ms in all, are not counted, so no PB is turned off.
+              The first runs after the world load are no test, as they come before the plugin's updates.
 
 Prints PASS and FAIL lines and exits 1 on any FAIL. Needs rig.py next to it.
 """
@@ -49,7 +53,17 @@ CASES = {
     ],
     # The per-PB soft limit (10 ms in 3 runs) would stop scripts after a stall, so it is raised here
     "defaults": [*COUNTER, "--option", "ScriptPlayerQuota=Enforce", "--option", "ScriptSoftLimitMs=100"],
+    "firstrun": [*COUNTER, "--option", "ScriptPlayerQuota=Enforce"],
 }
+
+# SE-2391: a first run that does one-off work (a timed loop standing in for the JIT and a script's setup),
+# then cheap runs
+FIRST_RUN_PROGRAM = (
+    "List<int> list = new List<int>(); int runs = 0; "
+    "public Program() { for (int i = 0; i < 2000; i++) { list.Add(i); } Runtime.UpdateFrequency = UpdateFrequency.Update1; } "
+    "public void Main(string argument) { if (++runs == 1) { var start = DateTime.UtcNow; "
+    "while ((DateTime.UtcNow - start).TotalMilliseconds < 15) { list.Reverse(); list.Sort(); } } Echo(\"run \" + runs); }"
+)
 
 TURNED_OFF = re.compile(r"PB player quota turned off PB .*?\((\d+)\) on .*\(tick (\d+)\)")
 
@@ -64,12 +78,31 @@ def check(results: list[bool], ok: bool, text: str) -> None:
     print(f"{'PASS' if ok else 'FAIL'} {text}", flush=True)
 
 
+def first_run_world(world: Path) -> Path:
+    """The world with every PB's program replaced by FIRST_RUN_PROGRAM"""
+    copy = world.with_name("PbFirstRunTest")
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(world, copy)
+    sector = copy / "SANDBOX_0_0_0_.sbs"
+    text = sector.read_text(encoding="utf-8-sig")
+    program = FIRST_RUN_PROGRAM.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text, count = re.subn(r"<Program>.*?</Program>", lambda _: f"<Program>{program}</Program>", text, flags=re.S)
+    if count != PB_COUNT:
+        sys.exit(f"{sector}: {count} programs, expected {PB_COUNT}")
+    sector.write_text(text, encoding="utf-8")
+    return copy
+
+
 def run_case(task: str, world: Path, case: str) -> Path:
+    env = dict(os.environ)
+    if case == "firstrun":
+        env["PB_PROBE_STEPS"] = "300:recompile"
     subprocess.run(
         [sys.executable, str(HERE / "rig.py"), str(world), "--performance", "--ram", "4"]
         + ["--warmup", "0", "--frames", str(FRAMES), *CASES[case]],
         check=True,
         stdout=subprocess.DEVNULL,
+        env=env,
     )
     root = HOME / f".se-test/{task}-ds0"
     logs = HOME / f".se-test/{task}-quota-test/{case}"
@@ -99,7 +132,7 @@ def main() -> int:
 
     results: list[bool] = []
     for case in cases:
-        logs = run_case(task, world, case)
+        logs = run_case(task, first_run_world(world) if case == "firstrun" else world, case)
         pbs = [r for r in read_tsv(logs / "pbs.tsv") if r["name"].startswith("PBTEST load")]
         off = [r for r in pbs if r["enabled"] != "True"]
         text = "\n".join(p.read_text(errors="replace") for p in logs.glob("*.log"))
@@ -119,7 +152,7 @@ def main() -> int:
         stopped = [r for r in pbs if r["instance"] != "True"]
         check(results, not stopped, f"{case}: no script stopped, turning off keeps the script ({len(stopped)})")
 
-        if case in ("gate", "report"):
+        if case in ("gate", "report", "firstrun"):
             check(results, not off and not turned, f"{case}: no PB turned off ({len(off)})")
             if case == "report":
                 check(results, bool(would), f"{case}: report line logged: {would[:1]}")
