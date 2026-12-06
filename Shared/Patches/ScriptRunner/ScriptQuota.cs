@@ -18,8 +18,10 @@ namespace Shared.Patches
     // Every run of a PB is timed, the whole ExecuteCode including the game's ownership walk
     // before the script, on whatever thread it runs: update frequency runs, timers, buttons, IGC,
     // TryRun (counted within the outer run) and the PB worker threads of the frame budget. The
-    // first run of a script instance is not: it pays for the JIT and the script's setup, again
-    // after every world load, cluster handover or wake (ScriptRunner.FirstRun).
+    // first run of a script instance (ScriptRunner.FirstRun) pays for the JIT and the script's
+    // setup, again after every world load, cluster handover, wake or paste, so its first
+    // ScriptPlayerSoftLimitMs are not counted. The rest is, so a player's many heavy first runs
+    // in one frame still add up.
     // Between frames the runs are added up by the PB's owner, or its builder if it has no owner;
     // PBs with neither share one bucket. A player over ScriptPlayerHardLimitMs in a frame, or
     // over ScriptPlayerSoftLimitMs in PlayerQuota.SoftLimitFrames frames in a row, gets their
@@ -185,16 +187,18 @@ namespace Shared.Patches
         {
             private static bool Prepare() => Patch.Prepare();
 
-            // A run nested in another (TryRun) is part of the outer run's time. A script's first run
-            // is not counted, see ScriptRunner.FirstRun.
+            // A run nested in another (TryRun) is part of the outer run's time, __state is 0 for it.
+            // A script's first run starts the clock ScriptPlayerSoftLimitMs late.
             [HarmonyPrefix]
             [HarmonyPatch(typeof(MyProgrammableBlock), "ExecuteCode")]
             private static void ExecuteCodePrefix(MyProgrammableBlock __instance, out long __state)
             {
-                __state =
-                    depth++ == 0 && !ScriptRunner.FirstRun(__instance)
-                        ? Stopwatch.GetTimestamp()
-                        : 0;
+                if (depth++ != 0)
+                    __state = 0;
+                else if (ScriptRunner.FirstRun(__instance))
+                    __state = Stopwatch.GetTimestamp() + Ticks(Config.ScriptPlayerSoftLimitMs);
+                else
+                    __state = Stopwatch.GetTimestamp();
             }
 
             [HarmonyFinalizer]
@@ -202,8 +206,9 @@ namespace Shared.Patches
             private static void ExecuteCodeFinalizer(MyProgrammableBlock __instance, long __state)
             {
                 depth--;
-                if (__state != 0)
-                    Quota.Add(__instance, Stopwatch.GetTimestamp() - __state);
+                var ticks = Stopwatch.GetTimestamp() - __state;
+                if (__state != 0 && ticks > 0)
+                    Quota.Add(__instance, ticks);
             }
         }
     }

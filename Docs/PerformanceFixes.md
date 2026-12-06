@@ -492,12 +492,16 @@ A run nested in another (`TryRun`) counts within the outer run. Between frames t
 added up by the PB's owner, or by its builder if nobody owns it. PBs with neither share one
 bucket.
 
-The first run of a script instance is not counted. It does one-off work that says nothing about
-what the script costs a frame: the JIT compiles every method it calls, and many scripts set
-themselves up in it. A PB gets a new instance with every world load, cluster handover or wake,
-paste and recompile. On a cluster, counting those runs turned off the PBs of players whose grids
-had just arrived on a node: big scripts on their own, and fleets of small ones whose first runs
-fell in consecutive frames.
+Only the part of a script instance's first run over `ScriptPlayerSoftLimitMs` is counted. The
+first run does one-off work that says nothing about what the script costs a frame: the JIT
+compiles every method it calls, and many scripts set themselves up in it. A PB gets a new
+instance with every world load, cluster handover or wake, paste and recompile. On a cluster,
+counting all of those runs turned off the PBs of players whose grids had just arrived on a node:
+big scripts on their own, and fleets of small ones whose first runs fell in consecutive frames.
+The allowance is the soft limit, what a player may spend every frame anyway, so a new option is
+not needed and raising the soft limit raises it too. Exempting the whole first run would let
+every handover or paste cost a frame up to `ScriptRunLimitMs` per PB unchecked, so a player
+whose many PBs all start heavy in the same frame still gets them turned off.
 
 A player whose PBs ran longer than `ScriptPlayerHardLimitMs` (0.1 to 1000 ms, default 100) in
 a frame, or longer than `ScriptPlayerSoftLimitMs` (0.1 to 100 ms, default 10) in 3 frames in
