@@ -812,11 +812,17 @@ bodies and its Havok world. If the ship's path heads into another cluster (an
 arrival, a lane through a station), the game reorders as before, so the ship
 collides with what is there. A new cluster that still overlaps another one is
 merged back by the game's reorder once its ship slows below 1010 m/s for a second
-or turns towards the other cluster.
+or turns towards the other cluster. Static bodies (asteroid voxels, planet tree
+sectors) can be in only one Havok world, so the new cluster doesn't get them: a
+ship heading into one is left to the game's reorder, like a ship heading into
+another cluster.
 
 Replaying the Moon server's 230-300 grids in the game's own `MyClusterTree`, a ship
 leaving Moon Station at 10 km/s made the game move 9500-9800 bodies (up to 970 per
-departure); with the fix 230-350 (up to 38 per departure). The plugin logs a line
+departure); with the fix 880-2260, and none above 20 per departure except when a
+small cluster lies ahead on the lane while the ship is still within 20 km of the
+crowd: then the game's reorder still takes the crowd with it, once instead of
+13 times. The plugin logs a line
 whenever a fast ship leaves a cluster with other bodies in it. Option:
 `FixFastClusterMoves`, on by default.
 

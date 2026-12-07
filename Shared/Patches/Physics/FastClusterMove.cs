@@ -29,6 +29,11 @@ namespace Shared.Patches
     // one is watched on every move: once its body slows below MinSpeed (for a second) or heads into
     // the other cluster, the game's reorder merges them.
     //
+    // Static bodies (asteroid voxels, planet tree sectors) are not added to the solo cluster: one
+    // can be in only one Havok world, which the game picks in its reorder. So a static body ahead
+    // of the ship counts like a cluster ahead: no solo cluster, or a merge back by the game's
+    // reorder, which puts the ship in the static body's world.
+    //
     // Game-free: the caller passes the game frame, so the unit test drives it on its own tree.
     internal static class FastClusterMove
     {
@@ -39,6 +44,10 @@ namespace Shared.Patches
         // Frames a solo cluster's body may read slow before it counts as slowed down: a body moved
         // by setting its position every frame can be reported twice in a frame, once without motion.
         private const long SlowFrames = 60;
+
+        // Added to the ship's half size around a static body's box: a ship passing closer than
+        // this counts as heading into it.
+        private const double StaticMargin = 100;
 
         private class Solo
         {
@@ -89,6 +98,7 @@ namespace Shared.Patches
                 var direction = velocity.LengthSquared() > 1 ? (Vector3D)velocity : step;
                 var fast = System.Math.Max(velocity.Length(), step.Length() * 60) >= MinSpeed;
 
+                var margin = aabb.HalfExtents.Max() + StaticMargin;
                 var mergeBack = false;
                 if (SoloClusters.Count != 0) // a racy read is fine: a miss only skips one check
                     lock (SoloClusters)
@@ -98,13 +108,15 @@ namespace Shared.Patches
                             if (fast)
                                 solo.LastFastFrame = frame;
                             var others = Overlapping(tree, from.AABB, from);
+                            var statics = Statics(tree, from.AABB);
                             mergeBack =
-                                others.Count != 0
+                                (others.Count != 0 || statics.Count != 0)
                                 && (
                                     frame - solo.LastFastFrame > SlowFrames
                                     || others.Any(c => Toward(c, position, direction))
+                                    || statics.Any(o => Hits(o, position, direction, margin))
                                 );
-                            if (others.Count == 0 || mergeBack)
+                            if (mergeBack)
                                 SoloClusters.Remove(from);
                         }
                     }
@@ -143,7 +155,10 @@ namespace Shared.Patches
                 foreach (var o in carry)
                     box.Include(o.AABB);
                 box.InflateToMinimum(MyClusterTree.IdealClusterSize);
-                if (Overlapping(tree, box, from).Any(c => Toward(c, position, direction)))
+                if (
+                    Overlapping(tree, box, from).Any(c => Toward(c, position, direction))
+                    || Statics(tree, box).Any(o => Hits(o, position, direction, margin))
+                )
                     return false;
 
                 data.AABB = aabb;
@@ -186,6 +201,35 @@ namespace Shared.Patches
             tree.m_clusterTree.OverlapAllBoundingBox(ref box, result);
             result.Remove(except);
             return result;
+        }
+
+        // The static bodies (voxels, tree sectors) whose box overlaps BOX
+        private static List<MyClusterTree.MyObjectData> Statics(
+            MyClusterTree tree,
+            BoundingBoxD box
+        )
+        {
+            var ids = new List<ulong>();
+            tree.m_staticTree.OverlapAllBoundingBox(ref box, ids);
+            var result = new List<MyClusterTree.MyObjectData>(ids.Count);
+            foreach (var id in ids)
+                if (tree.m_objectsData.TryGetValue(id, out var o))
+                    result.Add(o);
+            return result;
+        }
+
+        // Whether a body at POSITION moving along DIRECTION is in or heads into the box of STATIC,
+        // inflated by MARGIN
+        private static bool Hits(
+            MyClusterTree.MyObjectData o,
+            Vector3D position,
+            Vector3D direction,
+            double margin
+        )
+        {
+            var box = o.AABB.GetInflated(margin);
+            return box.Contains(position) != ContainmentType.Disjoint
+                || box.Intersects(new RayD(position, Vector3D.Normalize(direction))).HasValue;
         }
 
         // Whether a body at POSITION moving along DIRECTION heads into CLUSTER: its path enters the

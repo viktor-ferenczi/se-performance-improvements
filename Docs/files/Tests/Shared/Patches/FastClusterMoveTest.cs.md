@@ -5,7 +5,7 @@
 |  |  |
 | --- | --- |
 | **Module** | [Tests](../../../../modules/tests.md) |
-| **Source** | [`FastClusterMoveTest.cs`](../../../../../Tests/Shared/Patches/FastClusterMoveTest.cs) (184 lines) |
+| **Source** | [`FastClusterMoveTest.cs`](../../../../../Tests/Shared/Patches/FastClusterMoveTest.cs) (218 lines) |
 | **Kind** | xUnit test class |
 | **Role** | Unit test |
 
@@ -16,6 +16,7 @@ Built only where the game is installed (`GAME_BIN64`): it links `FastClusterMove
 - The game alone re-adds crowd bodies as the ship leaves at 10 km/s (the known positive).
 - With the fix, a departure leaves the crowd untouched and the subpart rides with the ship.
 - An arrival, and a ship that turns back at walking speed, end in the crowd's cluster.
+- A static asteroid on the path ends up in the ship's cluster; one off to the side does not stop the solo cluster.
 - A slow body is left to the game.
 
 ---

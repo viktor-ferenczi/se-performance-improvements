@@ -18,7 +18,8 @@ public class FastClusterMoveTest
     private sealed class Body : MyClusterTree.IMyActivationHandler
     {
         public int Activations;
-        public bool IsStaticForCluster => false;
+        public bool Static;
+        public bool IsStaticForCluster => Static;
 
         public void Activate(object userData, ulong clusterObjectId) => Activations++;
 
@@ -94,6 +95,17 @@ public class FastClusterMoveTest
             );
         }
 
+        // A static body (an asteroid's voxels) of SIZE meters at AT, in the static tree
+        public ulong AddAsteroid(Vector3D at, double size) =>
+            Tree.AddObject(
+                new BoundingBoxD(at - size / 2, at + size / 2),
+                new Body { Static = true },
+                null,
+                "asteroid",
+                2000,
+                false
+            );
+
         public int CrowdActivations => Crowd.Sum(x => x.Body.Activations);
 
         public MyClusterTree.MyCluster ClusterOf(ulong id) => Tree.m_objectsData[id].Cluster;
@@ -162,6 +174,28 @@ public class FastClusterMoveTest
         Assert.False(flight.ShipWithCrowd);
         flight.Fly(at, new Vector3D(-50, 0, 0), 3, fix: true);
         Assert.True(flight.ShipWithCrowd, "a slowed ship near the crowd must share its cluster");
+    }
+
+    [Fact]
+    public void AsteroidAheadIsLeftToTheGame()
+    {
+        // A static asteroid on the path 25 km out: the ship must not fly into it in a cluster of
+        // its own, where it would not collide with it.
+        var flight = new Flight(new Vector3D(16000, 0, 0));
+        var asteroid = flight.AddAsteroid(new Vector3D(41000, 0, 0), 1000);
+        flight.Fly(new Vector3D(16000, 0, 0), Out, 2, fix: true);
+        Assert.Contains(asteroid, flight.ClusterOf(flight.Ship).Objects);
+    }
+
+    [Fact]
+    public void AsteroidAsideDoesNotStopTheSoloCluster()
+    {
+        var flight = new Flight(new Vector3D(16000, 0, 0));
+        var before = flight.CrowdActivations;
+        flight.AddAsteroid(new Vector3D(30000, 5000, 0), 1000);
+        flight.Fly(new Vector3D(16000, 0, 0), Out, 10, fix: true);
+        Assert.Equal(before, flight.CrowdActivations);
+        Assert.False(flight.ShipWithCrowd);
     }
 
     [Fact]
