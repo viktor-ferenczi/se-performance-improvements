@@ -362,14 +362,14 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
-        "A fast ship (Trade Lanes, warp drives) leaving its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km",
+        "A fast ship leaving its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km. While fast it collides with nothing outside that cluster, so turn it on only where what moves ships that fast checks their collisions (Trade Lanes, warp drives), not for speed mods",
         Parent = "simulation"
     )]
     public bool FixFastClusterMoves
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [FloatOption(
         100f,

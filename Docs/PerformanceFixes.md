@@ -826,8 +826,15 @@ Replaying the Moon server's 230-320 grids (61 reports) in the game's own
 game run 880-1100 reorders per lane, moving 36,000 bodies (up to 1078 per
 departure); with the fix there were no reorders, and only the ship itself moved
 between clusters (15-19 times per departure). The plugin logs a line whenever a
-fast ship leaves a cluster with other bodies in it. Options: `FixFastClusterMoves`,
-on by default, and `FastClusterMoveSpeed`.
+fast ship leaves a cluster with other bodies in it. Options: `FixFastClusterMoves`
+and `FastClusterMoveSpeed`.
+
+`FixFastClusterMoves` is on by default in the client plugin and off in the server
+plugin. While fast, a ship collides with nothing outside its own cluster, which is
+only right where what moves it that fast checks its collisions, like Trade Lanes or
+a warp drive. On a server with a speed mod above 1000 m/s, a ship or a grid missile
+flying that fast under its own physics would pass through asteroids and other grids,
+so a server admin turns it on only for the first kind.
 
 ## Cached MyGridConveyorSystem.Reachable
 
