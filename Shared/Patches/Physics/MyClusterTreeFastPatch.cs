@@ -12,19 +12,16 @@ namespace Shared.Patches
     public static class MyClusterTreeFastPatch
     {
         private static bool enabled;
+        private static double speed;
 
         public static void Configure()
         {
             enabled = Common.Config.Enabled && Common.Config.FixFastClusterMoves;
+            speed = Common.Config.FastClusterMoveSpeed;
         }
 
         [HarmonyPrefix]
-        private static bool Prefix(
-            MyClusterTree __instance,
-            ulong id,
-            BoundingBoxD aabb,
-            Vector3 velocity
-        )
+        private static bool Prefix(MyClusterTree __instance, ulong id, BoundingBoxD aabb)
         {
             if (
                 !enabled
@@ -32,8 +29,8 @@ namespace Shared.Patches
                     __instance,
                     id,
                     aabb,
-                    velocity,
                     MySession.Static?.GameplayFrameCounter ?? 0,
+                    speed,
                     out var leftInPlace
                 )
             )

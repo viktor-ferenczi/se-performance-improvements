@@ -51,6 +51,7 @@ public class FastClusterMoveTest
 
         public Flight(Vector3D start)
         {
+            FastClusterMove.Reset();
             var random = new Random(2505);
             for (var i = 0; i < 60; i++)
             {
@@ -122,7 +123,7 @@ public class FastClusterMoveTest
                 at = from + velocity * f / 60.0;
                 var box = new BoundingBoxD(at - Half, at + Half);
                 foreach (var id in new[] { Ship, Subpart })
-                    if (!(fix && FastClusterMove.TryMove(Tree, id, box, velocity, Frame, out _)))
+                    if (!(fix && FastClusterMove.TryMove(Tree, id, box, Frame, 1000, out _)))
                         Tree.MoveObject(id, box, velocity);
             }
             return at;
@@ -154,41 +155,57 @@ public class FastClusterMoveTest
     }
 
     [Fact]
-    public void ArrivalJoinsTheCrowd()
+    public void PassingThroughLeavesTheCrowdAlone()
+    {
+        // From 116 km out through the crowd and 30 km past it, at 10 km/s: what moves a ship that
+        // fast checks its own collisions, so the crowd is not touched.
+        var flight = new Flight(new Vector3D(116000, 0, 0));
+        var before = flight.CrowdActivations;
+        flight.Fly(new Vector3D(116000, 0, 0), -Out, 14.6, fix: true);
+        Assert.Equal(before, flight.CrowdActivations);
+        Assert.False(flight.ShipWithCrowd);
+    }
+
+    [Fact]
+    public void StoppingInTheCrowdJoinsIt()
     {
         var flight = new Flight(new Vector3D(116000, 0, 0));
-        flight.Fly(new Vector3D(116000, 0, 0), -Out, 10, fix: true);
-        Assert.True(
-            flight.ShipWithCrowd,
-            "heading into the crowd, the game's reorder must merge them"
-        );
+        var at = flight.Fly(new Vector3D(116000, 0, 0), -Out, 10, fix: true);
+        Assert.False(flight.ShipWithCrowd);
+        flight.Fly(at, new Vector3D(-50, 0, 0), 1, fix: true);
+        Assert.True(flight.ShipWithCrowd, "a ship stopping near the crowd must share its cluster");
     }
 
     [Fact]
     public void TurningBackJoinsTheCrowd()
     {
         // Out at 10 km/s for 1.5 s (15 km), then back at 50 m/s: the solo cluster still overlaps
-        // the crowd's, so the ship must be merged before it reaches the crowd.
+        // the crowd's, so the ship is merged as soon as it reads slow, 3 steps later.
         var flight = new Flight(new Vector3D(16000, 0, 0));
         var at = flight.Fly(new Vector3D(16000, 0, 0), Out, 1.5, fix: true);
         Assert.False(flight.ShipWithCrowd);
-        flight.Fly(at, new Vector3D(-50, 0, 0), 3, fix: true);
-        Assert.True(flight.ShipWithCrowd, "a slowed ship near the crowd must share its cluster");
+        flight.Fly(at, new Vector3D(-50, 0, 0), 4 / 60.0, fix: true);
+        Assert.True(
+            flight.ShipWithCrowd,
+            "slowed for 3 steps, the ship must share the crowd's cluster"
+        );
     }
 
     [Fact]
-    public void AsteroidAheadIsLeftToTheGame()
+    public void StoppingAtAnAsteroidJoinsIt()
     {
-        // A static asteroid on the path 25 km out: the ship must not fly into it in a cluster of
-        // its own, where it would not collide with it.
+        // A static body is in one Havok world only, so a solo cluster never has one: a ship that
+        // stops next to an asteroid must be merged into a cluster with it.
         var flight = new Flight(new Vector3D(16000, 0, 0));
-        var asteroid = flight.AddAsteroid(new Vector3D(41000, 0, 0), 1000);
-        flight.Fly(new Vector3D(16000, 0, 0), Out, 2, fix: true);
+        var asteroid = flight.AddAsteroid(new Vector3D(40000, 3000, 0), 1000);
+        var at = flight.Fly(new Vector3D(16000, 0, 0), Out, 2.5, fix: true);
+        Assert.DoesNotContain(asteroid, flight.ClusterOf(flight.Ship).Objects);
+        flight.Fly(at, new Vector3D(50, 0, 0), 1, fix: true);
         Assert.Contains(asteroid, flight.ClusterOf(flight.Ship).Objects);
     }
 
     [Fact]
-    public void AsteroidAsideDoesNotStopTheSoloCluster()
+    public void FlyingPastAnAsteroidLeavesTheCrowdAlone()
     {
         var flight = new Flight(new Vector3D(16000, 0, 0));
         var before = flight.CrowdActivations;
@@ -201,18 +218,22 @@ public class FastClusterMoveTest
     [Fact]
     public void SlowBodiesAreLeftToTheGame()
     {
+        // 1009 m/s: under the threshold plus its margin (a ship held at a 1000 m/s speed cap)
         var flight = new Flight(new Vector3D(16000, 0, 0));
-        var to = new Vector3D(16000, 0, 0) + new Vector3D(500 / 60.0, 0, 0);
-        Assert.False(
-            FastClusterMove.TryMove(
-                flight.Tree,
-                flight.Ship,
-                new BoundingBoxD(to - Half, to + Half),
-                new Vector3(500, 0, 0),
-                1,
-                out _
-            )
-        );
+        var moves = FastClusterMove.Moves;
+        flight.Fly(new Vector3D(16000, 0, 0), new Vector3D(1009, 0, 0), 30, fix: true);
+        Assert.Equal(moves, FastClusterMove.Moves);
+    }
+
+    [Fact]
+    public void ATeleportIsNotFast()
+    {
+        // One 50 km hop (respawn, admin move, jump drive) between still frames
+        var flight = new Flight(new Vector3D(16000, 0, 0));
+        var moves = FastClusterMove.Moves;
+        flight.Fly(new Vector3D(16000, 0, 0), Vector3D.Zero, 0.1, fix: true);
+        flight.Fly(new Vector3D(66000, 0, 0), Vector3D.Zero, 0.1, fix: true);
+        Assert.Equal(moves, FastClusterMove.Moves);
     }
 }
 #endif

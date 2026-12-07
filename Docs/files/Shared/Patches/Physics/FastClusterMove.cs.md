@@ -1,11 +1,11 @@
 # `Shared/Patches/Physics/FastClusterMove.cs`
 
-*Gives a body faster than 1010 m/s that leaves its Havok cluster a cluster of its own, instead of the game's `ReorderClusters` rebuilding every cluster around it.*
+*Gives a fast body that leaves its Havok cluster a cluster of its own, instead of the game's `ReorderClusters` rebuilding every cluster around it.*
 
 |  |  |
 | --- | --- |
 | **Module** | [Physics Patches](../../../../modules/physics.md) |
-| **Source** | [`FastClusterMove.cs`](../../../../../Shared/Patches/Physics/FastClusterMove.cs) (250 lines) |
+| **Source** | [`FastClusterMove.cs`](../../../../../Shared/Patches/Physics/FastClusterMove.cs) (225 lines) |
 | **Kind** | Internal static class |
 | **Role** | Performance fix logic, game-free |
 
@@ -13,20 +13,17 @@
 
 `MyClusterTree.MoveObject` reorders whenever a body's box leaves its cluster's box. The reorder removes every body within 10 km from its Havok world and adds it to a new one, awake, and splits the moving body off only about 20 km out. A ship at 10 km/s leaves its cluster about once a second, so a departure from a crowded place rebuilds the crowd two or three times.
 
-`TryMove` takes such a move instead: the fast body and the bodies overlapping its old or new box leave their cluster and go into a new one of `IdealClusterSize` around them. The old cluster keeps its other bodies. If any cluster the new box would overlap lies ahead of the body (its path enters the box, or it is inside the box and moving towards its center), `TryMove` declines and the game reorders as before, so the body joins that cluster and collides with what is there.
+`TryMove` takes such a move instead: the fast body and the fast bodies overlapping its old or new box leave their cluster and go into a new one of `IdealClusterSize` around them. The old cluster keeps its other bodies. The path is not checked: what moves a ship that fast does its own collision checks. When the body of a solo cluster slows down, the cluster is merged by the game's `ReorderClusters` if it overlaps other clusters or static bodies (static bodies are in one Havok world only, so a solo cluster never has them); otherwise it stays as a lone cluster.
 
-Static bodies (asteroid voxels, planet tree sectors) are not added to the solo cluster: a static body can be in only one Havok world, which the game's reorder picks. A static body whose box, grown by the ship's half size plus 100 m, contains the ship or lies on its path counts like a cluster ahead.
-
-A solo cluster that overlaps other clusters or static bodies is watched on every move of its body: once the body has been slower than 1010 m/s for 60 frames, or heads into one of the overlapped clusters, the game's `ReorderClusters` merges them. Bodies in different clusters don't collide, so a slowed ship must not stay apart from what it is in.
+"Fast" is the tick detector of the cluster plugin (`FastMotionTracker.Step`), fed by the moves the game reports: speed is the distance between two reported positions over the game frames between them, never the physics velocity. A body enters after `TickSteps` (3) steps in a row faster than the threshold plus `EnterMarginFraction` (1%), and leaves after 3 steps slower than `ExitFraction` (80%) of it. The threshold is the `FastClusterMoveSpeed` option, 1000 m/s by default: the cluster plugin's threshold (sync distance / 3 s) at the default 3000 m sync distance.
 
 ## Key members
 
 | Member | Kind | Description |
 | --- | --- | --- |
-| `TryMove` | Static method | Called before `MoveObject`. `true`: the move was handled (solo cluster made or merged back); `false`: the game's code runs. Takes the game frame as an argument, so tests drive it without a session. |
-| `StaticMargin` | Constant | 100 m added to the ship's half size around a static body's box. |
-| `MinSpeed` | Constant | 1010 m/s, above the common 1000 m/s speed caps. Speed is the larger of the reported velocity and the step since the last move. |
-| `SoloClusters` | Dictionary | Solo clusters still watched, with the last frame their body was fast. |
+| `TryMove` | Static method | Called before `MoveObject`. `true`: handled (solo cluster made, or merged back); `false`: the game's code runs. Takes the game frame and the threshold, so tests drive it without a session. |
+| `Step` | Static method | The tick detector for one body. |
+| `Reset` | Static method | Forgets all state, for a new tree (tests). |
 | `Moves` / `Carried` / `LeftInPlace` / `Merges` | Counters | Solo moves, bodies they carried, bodies left in place, merges back. |
 
 ## References

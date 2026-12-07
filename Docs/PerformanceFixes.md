@@ -805,26 +805,29 @@ around it through two or three rebuilds, and the woken grids keep the physics st
 slow for seconds after. On the Octahedron cluster every lane departure from Moon
 Station held the Moon's server at 0.25-0.6 sim speed for 4-10 seconds.
 
-With the fix, a body faster than 1010 m/s that leaves its cluster moves into a new
-cluster of its own, together with whatever overlaps its box (its subparts, docked
-or attached grids, a character standing in it). The cluster it leaves keeps its
-bodies and its Havok world. If the ship's path heads into another cluster (an
-arrival, a lane through a station), the game reorders as before, so the ship
-collides with what is there. A new cluster that still overlaps another one is
-merged back by the game's reorder once its ship slows below 1010 m/s for a second
-or turns towards the other cluster. Static bodies (asteroid voxels, planet tree
-sectors) can be in only one Havok world, so the new cluster doesn't get them: a
-ship heading into one is left to the game's reorder, like a ship heading into
-another cluster.
+With the fix, a fast body that leaves its cluster moves into a new cluster of its
+own, together with the fast bodies overlapping it (its subparts, docked grids, a
+character standing in it). The cluster it leaves keeps its bodies and its Havok
+world. While fast, the ship collides with nothing outside its own cluster: what
+moves a ship that fast (a warp drive, a gate tunnel) does its own collision
+checks. Once it slows down, its cluster is merged by the game's reorder with the
+clusters and static bodies (asteroids) it overlaps, so it collides with what is
+around where it stopped.
 
-Replaying the Moon server's 230-300 grids in the game's own `MyClusterTree`, a ship
-leaving Moon Station at 10 km/s made the game move 9500-9800 bodies (up to 970 per
-departure); with the fix 880-2260, and none above 20 per departure except when a
-small cluster lies ahead on the lane while the ship is still within 20 km of the
-crowd: then the game's reorder still takes the crowd with it, once instead of
-13 times. The plugin logs a line
-whenever a fast ship leaves a cluster with other bodies in it. Option:
-`FixFastClusterMoves`, on by default.
+"Fast" is the cluster plugin's detector, measured from positions over game frames
+and never from the physics velocity (a warp drive teleports the grid with no
+velocity): faster than `FastClusterMoveSpeed` (1000 m/s by default, the cluster
+plugin's threshold at the default sync distance) plus 1% for 3 frames in a row to
+enter, slower than 80% of that for 3 frames in a row to leave. A single teleport never counts, and neither does a ship
+held at a 1000 m/s speed cap.
+
+Replaying the Moon server's 230-320 grids (61 reports) in the game's own
+`MyClusterTree`, a ship leaving Moon Station at 10 km/s along three lanes made the
+game run 880-1100 reorders per lane, moving 36,000 bodies (up to 1078 per
+departure); with the fix there were no reorders, and only the ship itself moved
+between clusters (15-19 times per departure). The plugin logs a line whenever a
+fast ship leaves a cluster with other bodies in it. Options: `FixFastClusterMoves`,
+on by default, and `FastClusterMoveSpeed`.
 
 ## Cached MyGridConveyorSystem.Reachable
 

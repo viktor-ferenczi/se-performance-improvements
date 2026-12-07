@@ -336,13 +336,29 @@ public class Config : IPluginConfig
 
     [Checkbox(
         label: "Fix fast ships waking grids",
-        description: "A ship faster than 1010 m/s (Trade Lanes, speed or warp mods) that leaves its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km"
+        description: "A fast ship (Trade Lanes, warp drives) that leaves its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km"
     )]
     public bool FixFastClusterMoves
     {
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [Slider(
+        100f,
+        100000f,
+        10f,
+        SliderAttribute.SliderType.Float,
+        label: "Fast ship speed",
+        description: "A ship counts as fast above this speed (plus 1%) for 3 frames in a row, and as slow below 80% of it; the cluster's default",
+        enabledBy: nameof(FixFastClusterMoves),
+        unit: "m/s"
+    )]
+    public float FastClusterMoveSpeed
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 1000f;
 
     [Separator("Requires server restart")]
     [Checkbox(

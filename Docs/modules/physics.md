@@ -18,7 +18,7 @@ The third is how the game splits a fast ship off from the bodies around it. Each
 | --- | --- |
 | [`MyClusterTreePatch.cs`](../files/Shared/Patches/Physics/MyClusterTreePatch.cs.md) | Transpiler replacing the O(N×M) nested loop in `ReorderClusters` with an O(N+M) set-union algorithm. |
 | [`MyClusterTreeFastPatch.cs`](../files/Shared/Patches/Physics/MyClusterTreeFastPatch.cs.md) | Prefix on `MoveObject` handing fast bodies that leave their cluster to `FastClusterMove`. |
-| [`FastClusterMove.cs`](../files/Shared/Patches/Physics/FastClusterMove.cs.md) | Gives a fast body leaving its cluster a cluster of its own, and merges it back when it slows down or turns into another cluster. |
+| [`FastClusterMove.cs`](../files/Shared/Patches/Physics/FastClusterMove.cs.md) | Gives a fast body leaving its cluster a cluster of its own, and merges it back when it slows down. |
 | [`MyWindowsSystemPatch.cs`](../files/Shared/Patches/Physics/MyWindowsSystemPatch.cs.md) | Postfix answering `OptimalHavokThreadCount`, which decides how many worker threads the Havok job pool gets. |
 | [`PhysicsFixes.cs`](../files/Shared/Patches/Physics/PhysicsFixes.cs.md) | Shared utility: `SetClusterSize` keeps all `MyClusterTree` size statics consistent. |
 
