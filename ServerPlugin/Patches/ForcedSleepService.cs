@@ -241,6 +241,10 @@ public static class ForcedSleepService
     public static bool IsSlept(MyCubeGrid grid) =>
         grid != null && !m_slept.IsEmpty && m_slept.ContainsKey(grid.EntityId);
 
+    /// <summary>Published as "Performance.ForcedSleep.IsSlept"; a named static method, so the delegate
+    /// exposes no state.</summary>
+    private static bool IsGridSlept(long gridId) => m_slept.ContainsKey(gridId);
+
     /// <summary>A control changed on this grid: release its whole sleeping group and wake it.</summary>
     public static void Wake(MyCubeGrid grid, string reason) =>
         WakeGroup(grid, reason, ref m_wakeControl, m_controlReasons);
@@ -311,10 +315,7 @@ public static class ForcedSleepService
                 "Performance.ForcedSleep.ReleaseForTransfer",
                 (Action<long>)ReleaseForTransfer
             );
-            domain.SetData(
-                "Performance.ForcedSleep.IsSlept",
-                (Func<long, bool>)m_slept.ContainsKey
-            );
+            domain.SetData("Performance.ForcedSleep.IsSlept", (Func<long, bool>)IsGridSlept);
         }
         m_linear = config.SleepLinearSpeed;
         m_angular = config.SleepAngularSpeed;
