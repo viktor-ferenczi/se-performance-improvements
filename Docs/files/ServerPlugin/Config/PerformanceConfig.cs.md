@@ -35,6 +35,7 @@ Each property uses a C# 13 field keyword (`set => SetField(ref field, value)`) t
 | `FixTerminal` | Property | Skips the PB access walk when nothing it depends on changed. Default: `true`. |
 | `FixMemoryStats` | Property | Reads the process memory size for the statistics once per second. Default: `true`. |
 | `FixTargetGroups` | Property | Refreshes the turret target groups in linear instead of quadratic time. Default: `true`. |
+| `FixFastClusterMoves` | Property | Gives a ship faster than 1010 m/s leaving its physics cluster a cluster of its own instead of rebuilding the clusters around it. Default: `true`. |
 | `UpgradeImageSharp` | Property | Decodes planet maps and PNG textures with the bundled newer ImageSharp. Default: `true`. |
 | `SkipVoxelPreload` | Property | Skips loading the vanilla asteroid voxel files on start (needs restart). Default: `true`. |
 | `FixXmlDeserialization` | Property | Reuses the XML readers' name IDs so worlds, blueprints and definitions parse faster from XML. Default: `true`. |

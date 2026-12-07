@@ -361,6 +361,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "A ship faster than 1010 m/s (Trade Lanes, speed or warp mods) leaving its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km",
+        Parent = "simulation"
+    )]
+    public bool FixFastClusterMoves
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     // ---- Requires server restart ---------------------------------------
 
     [BoolOption("Faster MyClusterTree.ReorderClusters (needs restart)", Parent = "restart")]

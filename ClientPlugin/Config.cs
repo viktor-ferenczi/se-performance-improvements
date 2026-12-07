@@ -334,6 +334,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Fix fast ships waking grids",
+        description: "A ship faster than 1010 m/s (Trade Lanes, speed or warp mods) that leaves its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km"
+    )]
+    public bool FixFastClusterMoves
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Separator("Requires server restart")]
     [Checkbox(
         label: "Fix physics performance (needs restart)",

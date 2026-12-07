@@ -46,4 +46,22 @@
     <None Include="Shared\Patches\ScriptWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- FastClusterMove runs on the game's own MyClusterTree (VRage.Math, publicized like in the
+       plugins), so its test is built only where the game is installed. -->
+  <PropertyGroup Condition="Exists('$(Bin64)/VRage.Math.dll')">
+    <DefineConstants>$(DefineConstants);GAME_BIN64</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublicizerRuntimeStrategies>Unsafe;IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(Bin64)/VRage.Math.dll')">
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <Publicize Include="VRage.Math" />
+    <Reference Include="VRage.Math"><HintPath>$(Bin64)/VRage.Math.dll</HintPath></Reference>
+    <Reference Include="VRage.Library"><HintPath>$(Bin64)/VRage.Library.dll</HintPath></Reference>
+    <Compile Include="..\Shared\Patches\Physics\FastClusterMove.cs" Link="Shared\Patches\FastClusterMove.cs" />
+  </ItemGroup>
+
 </Project>

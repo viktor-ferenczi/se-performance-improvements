@@ -793,6 +793,33 @@ disabled on .NET Core, where it corrupted memory during world load. So on any cu
 Replaced an O(N*M) algorithm with one of better time complexity. Improves the load
 time of servers with many grids and potentially reduces lag as ships move around.
 
+## Fast ships leaving a crowd
+
+Havok simulates bodies in clusters of up to 20 km. When a body's box leaves its
+cluster's box, `MyClusterTree.MoveObject` runs `ReorderClusters`: it takes every
+cluster within 10 km of the body, removes all their bodies from their Havok worlds
+and adds them to new ones, awake. It splits the moving body off only about 20 km
+out. A ship at 10 km/s (Trade Lanes, speed and warp mods) leaves its cluster about
+once a second, so a ship leaving a station or a crowded base takes every grid
+around it through two or three rebuilds, and the woken grids keep the physics step
+slow for seconds after. On the Octahedron cluster every lane departure from Moon
+Station held the Moon's server at 0.25-0.6 sim speed for 4-10 seconds.
+
+With the fix, a body faster than 1010 m/s that leaves its cluster moves into a new
+cluster of its own, together with whatever overlaps its box (its subparts, docked
+or attached grids, a character standing in it). The cluster it leaves keeps its
+bodies and its Havok world. If the ship's path heads into another cluster (an
+arrival, a lane through a station), the game reorders as before, so the ship
+collides with what is there. A new cluster that still overlaps another one is
+merged back by the game's reorder once its ship slows below 1010 m/s for a second
+or turns towards the other cluster.
+
+Replaying the Moon server's 230-300 grids in the game's own `MyClusterTree`, a ship
+leaving Moon Station at 10 km/s made the game move 9500-9800 bodies (up to 970 per
+departure); with the fix 230-350 (up to 38 per departure). The plugin logs a line
+whenever a fast ship leaves a cluster with other bodies in it. Option:
+`FixFastClusterMoves`, on by default.
+
 ## Cached MyGridConveyorSystem.Reachable
 
 Caches the result of `Reachable` calls, because they are very numerous for grids
