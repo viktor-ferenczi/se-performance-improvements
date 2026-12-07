@@ -73,9 +73,10 @@ the `net48` client build also copies its `System.*` dependencies.
 ## Callbacks for other plugins
 
 While supported-grid sleep (`SleepSupportedGrids`) runs, the server plugin publishes
-`Performance.ForcedSleep.IsSlept` in the AppDomain data (`AppDomain.CurrentDomain.GetData`). It is a `Func<long, bool>`: call it
-on the game thread with a grid entity ID, and it returns true while supported-grid sleep holds
-that grid asleep. This tells a held grid from one the game put to sleep on its own.
+`Performance.ForcedSleep.IsSlept` in the AppDomain data (`AppDomain.CurrentDomain.GetData`). It
+is a `Func<long, bool>`: call it on the game thread with a grid entity ID, and it returns true
+while supported-grid sleep holds that grid asleep. This tells a held grid from one the game put
+to sleep on its own.
 
 - Only the non-static grids of a held group answer true. Its static grids answer false.
 - The service samples every 15 frames, so the answer can lag the grid's real state by up to
