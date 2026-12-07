@@ -64,8 +64,7 @@ namespace ServerPlugin.Patches;
 /// except <see cref="IsSlept"/> and <see cref="Wake"/>, which the patches may call from parallel updates.
 /// While running it publishes two callbacks in the AppDomain data, and clears both on stop:
 /// "Performance.ForcedSleep.ReleaseForTransfer" (Action&lt;long&gt;, for the cluster's freeze) and
-/// "Performance.ForcedSleep.IsSlept" (Func&lt;long, bool&gt;: a grid entity ID in, game thread, true while
-/// this service holds that grid asleep), so other plugins can tell a held grid from a naturally sleeping one.
+/// "Performance.ForcedSleep.IsSlept" (Func&lt;long, bool&gt;, for other plugins; see Docs/Development.md).
 /// </summary>
 public static class ForcedSleepService
 {
