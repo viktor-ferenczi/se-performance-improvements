@@ -211,6 +211,10 @@ namespace Shared.Patches
             // A frame counter going back is a new session
             if (!Motions.TryGetValue(key, out var m) || frame < m.Frame)
                 Motions[key] = m = new Motion();
+            // An awake grid reports its position during Havok's step and can teleport later in the
+            // same frame. Keep the first sample so the next frame's displacement includes that hop.
+            if (frame == m.Frame)
+                return m.Fast;
             var frames = m.Frame < 0 ? 0 : frame - m.Frame; // 0: the first position
             var previous = m.Position;
             m.Frame = frame;

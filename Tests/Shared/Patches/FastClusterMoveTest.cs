@@ -133,12 +133,36 @@ public class FastClusterMoveTest
         // Trade Lanes drives a lane ride (SE-2521). The game's MyCubeGrid.Teleport takes the bodies
         // out of the tree and adds them back (EnsureClusterSpace, then AddObject); with the fix, a
         // grid that reads fast is moved instead (SetWorldMatrix, physics on: MoveObject).
-        public Vector3D Teleport(Vector3D from, Vector3D velocity, double seconds, bool fix)
+        public Vector3D Teleport(
+            Vector3D from,
+            Vector3D velocity,
+            double seconds,
+            bool fix,
+            bool awake = false
+        )
         {
             var at = from;
             for (var f = 1; f <= seconds * 60; f++)
             {
                 Frame++;
+                if (awake)
+                {
+                    // Havok reports an active grid's current position before Trade Lanes advances it
+                    // in UpdateAfterSimulation. The physics step suppresses reorders during this pass.
+                    Tree.SuppressClusterReorder = true;
+                    var currentBox = new BoundingBoxD(at - Half, at + Half);
+                    foreach (var id in new[] { Ship, Subpart })
+                    {
+                        if (
+                            !(
+                                fix
+                                && FastClusterMove.TryMove(Tree, id, currentBox, Frame, 1000, out _)
+                            )
+                        )
+                            Tree.MoveObject(id, currentBox, Vector3.Zero);
+                    }
+                    Tree.SuppressClusterReorder = false;
+                }
                 at = from + velocity * f / 60.0;
                 var box = new BoundingBoxD(at - Half, at + Half);
                 var fast = false;
@@ -256,15 +280,17 @@ public class FastClusterMoveTest
         Assert.True(flight.CrowdActivations > before, "known positive: the game re-adds the crowd");
     }
 
-    [Fact]
-    public void TeleportedDepartureLeavesTheCrowdAlone()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TeleportedDepartureLeavesTheCrowdAlone(bool awake)
     {
         // SE-2521: Trade Lanes teleports the ship every frame; 1.20.0 saw no MoveObject and the
         // game reordered the crowd on every departure.
         var flight = new Flight(new Vector3D(16000, 0, 0));
         var crowdCluster = flight.ClusterOf(flight.Crowd[0].Id);
         var before = flight.CrowdActivations;
-        flight.Teleport(new Vector3D(16000, 0, 0), Out, 10, fix: true);
+        flight.Teleport(new Vector3D(16000, 0, 0), Out, 10, fix: true, awake: awake);
         Assert.Equal(before, flight.CrowdActivations);
         Assert.All(flight.Crowd, x => Assert.Same(crowdCluster, flight.ClusterOf(x.Id)));
         Assert.Same(flight.ClusterOf(flight.Ship), flight.ClusterOf(flight.Subpart));
@@ -280,6 +306,17 @@ public class FastClusterMoveTest
         Assert.False(flight.ShipWithCrowd);
         flight.Fly(at, new Vector3D(-50, 0, 0), 1, fix: true);
         Assert.True(flight.ShipWithCrowd, "a ship stopping near the crowd must share its cluster");
+    }
+
+    [Fact]
+    public void AwakeTeleportedShipRejoinsTheCrowdAtRest()
+    {
+        var from = new Vector3D(116000, 0, 0);
+        var flight = new Flight(from);
+        var at = flight.Teleport(from, -Out, 10, fix: true, awake: true);
+        Assert.False(flight.ShipWithCrowd);
+        flight.Fly(at, Vector3D.Zero, 4 / 60.0, fix: true);
+        Assert.True(flight.ShipWithCrowd);
     }
 
     [Fact]
