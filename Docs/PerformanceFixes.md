@@ -808,16 +808,18 @@ Station held the Moon's server at 0.25-0.6 sim speed for 4-10 seconds.
 With the fix, a fast body that leaves its cluster moves into a new cluster of its
 own, together with the fast bodies overlapping it (its subparts, docked grids, a
 character standing in it). The cluster it leaves keeps its bodies and its Havok
-world. While fast, the ship collides with nothing outside its own cluster: what
-moves a ship that fast (a warp drive, a gate tunnel) does its own collision
-checks. Once it slows down, its cluster is merged by the game's reorder with the
+world. While the ship occupies a solo cluster, Havok can resolve contacts only
+with other bodies in that world. Once it slows down, the game merges it with the
 clusters and static bodies (asteroids) it overlaps, so it collides with what is
 around where it stopped.
 
 Trade Lanes moves a ship with `MyCubeGrid.Teleport` every frame of a ride, which
 takes the grids out of the cluster tree and adds them back, and the re-add runs the
-same rebuild. Once such a grid reads fast, its teleports move it like any other
-move, with its physics on, so the fix above applies to them too.
+same rebuild. The detector keeps the first position reported each frame so an awake
+grid's physics update and its later teleport count as one sample. Fast teleports
+keep the ship's physics on when the group's swept bounds are clear. A hop through
+another body's bounds uses the game's teleport and its normal destination world.
+So do groups the mover cannot carry together and steps as large as a physics cluster.
 
 "Fast" is the cluster plugin's detector, measured from positions over game frames
 and never from the physics velocity (a warp drive teleports the grid with no
@@ -835,11 +837,9 @@ fast ship leaves a cluster with other bodies in it. Options: `FixFastClusterMove
 and `FastClusterMoveSpeed`.
 
 `FixFastClusterMoves` is on by default in the client plugin and off in the server
-plugin. While fast, a ship collides with nothing outside its own cluster, which is
-only right where what moves it that fast checks its collisions, like Trade Lanes or
-a warp drive. On a server with a speed mod above 1000 m/s, a ship or a grid missile
-flying that fast under its own physics would pass through asteroids and other grids,
-so a server admin turns it on only for the first kind.
+plugin. The swept-bounds check applies to repeated grid teleports. On a server
+with a speed mod, a ship or grid missile flying above the threshold under ordinary
+physics can pass through asteroids or grids in another Havok world.
 
 ## Cached MyGridConveyorSystem.Reachable
 
