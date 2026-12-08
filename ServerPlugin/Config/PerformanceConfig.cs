@@ -362,7 +362,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
-        "A fast ship leaving its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km. While fast it collides with nothing outside that cluster, so turn it on only where what moves ships that fast checks their collisions (Trade Lanes, warp drives), not for speed mods",
+        "A fast ship can leave its physics cluster without waking nearby grids. Repeated teleports use normal game placement when the next hop crosses another body. Ships moved by ordinary physics at these speeds can pass through bodies in other clusters.",
         Parent = "simulation"
     )]
     public bool FixFastClusterMoves

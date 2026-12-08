@@ -107,6 +107,21 @@ public class FastClusterMoveTest
                 false
             );
 
+        public HashSet<ulong> FastGroup(Vector3D at)
+        {
+            var group = new HashSet<ulong> { Ship, Subpart };
+            for (int tick = 0; tick <= FastClusterMove.TickSteps; tick++)
+                foreach (var id in group)
+                    FastClusterMove.StepTeleport(
+                        Tree,
+                        Tree.m_objectsData[id].EntityId,
+                        at + Out * tick / 60,
+                        tick,
+                        1000
+                    );
+            return group;
+        }
+
         public int CrowdActivations => Crowd.Sum(x => x.Body.Activations);
 
         public MyClusterTree.MyCluster ClusterOf(ulong id) => Tree.m_objectsData[id].Cluster;
@@ -169,7 +184,14 @@ public class FastClusterMoveTest
                 if (fix)
                     foreach (var entity in new long[] { 1000, 1001 })
                         fast |= FastClusterMove.StepTeleport(Tree, entity, at, Frame, 1000);
-                if (fast)
+                if (
+                    fast
+                    && FastClusterMove.IsTeleportPathClear(
+                        Tree,
+                        new HashSet<ulong> { Ship, Subpart },
+                        velocity / 60
+                    )
+                )
                 {
                     foreach (var id in new[] { Ship, Subpart })
                         if (!FastClusterMove.TryMove(Tree, id, box, Frame, 1000, out _))
@@ -306,6 +328,70 @@ public class FastClusterMoveTest
         Assert.False(flight.ShipWithCrowd);
         flight.Fly(at, new Vector3D(-50, 0, 0), 1, fix: true);
         Assert.True(flight.ShipWithCrowd, "a ship stopping near the crowd must share its cluster");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AwakeTeleportIntoAnotherBodyUsesGamePlacement(bool isStatic)
+    {
+        var from = new Vector3D(16000, 0, 0);
+        var flight = new Flight(from);
+        var target = from + Out * 6;
+        var obstacle = flight.Tree.AddObject(
+            new BoundingBoxD(target - 5, target + 5),
+            new Body { Static = isStatic },
+            null,
+            "obstacle",
+            3000,
+            false
+        );
+        var at = flight.Teleport(from, Out, 6 - 1 / 60.0, fix: true, awake: true);
+        Assert.NotSame(flight.ClusterOf(flight.Ship), flight.ClusterOf(obstacle));
+        var ship = flight.Ship;
+        flight.Teleport(at, Out, 1 / 60.0, fix: true, awake: true);
+        Assert.NotEqual(ship, flight.Ship);
+        Assert.Same(flight.ClusterOf(flight.Ship), flight.ClusterOf(obstacle));
+    }
+
+    [Fact]
+    public void SweepFindsMidHopObstacleOutsideTheOriginWorld()
+    {
+        var at = new Vector3D(16000, 0, 0);
+        var flight = new Flight(at);
+        var group = flight.FastGroup(at);
+        var hop = new Vector3D(19000, 0, 0);
+        var obstacle = at + hop - new Vector3D(100, 0, 0);
+        flight.Tree.AddObject(
+            new BoundingBoxD(obstacle - 5, obstacle + 5),
+            new Body(),
+            null,
+            "obstacle",
+            3000,
+            false
+        );
+        Assert.Equal(
+            ContainmentType.Disjoint,
+            flight.ClusterOf(flight.Ship).AABB.Contains(obstacle)
+        );
+        Assert.False(FastClusterMove.IsTeleportPathClear(flight.Tree, group, hop));
+        Assert.True(FastClusterMove.IsTeleportPathClear(flight.Tree, group, hop * .5));
+    }
+
+    [Fact]
+    public void LinkedBodiesOutsideCarryRangeUseGamePlacement()
+    {
+        var at = new Vector3D(16000, 0, 0);
+        var flight = new Flight(at);
+        var group = flight.FastGroup(at);
+        Assert.True(FastClusterMove.IsTeleportPathClear(flight.Tree, group, Out / 60));
+        var offset = new Vector3D(0, 0, 100);
+        flight.Tree.MoveObject(
+            flight.Subpart,
+            new BoundingBoxD(at + offset - Half, at + offset + Half),
+            Vector3.Zero
+        );
+        Assert.False(FastClusterMove.IsTeleportPathClear(flight.Tree, group, Out / 60));
     }
 
     [Fact]

@@ -27,8 +27,8 @@ namespace Shared.Patches
     //
     // While fast, the body collides with nothing outside its solo cluster: other clusters it
     // overlaps, and static bodies (asteroid voxels, planet tree sectors), which are in only one
-    // Havok world each. What moves a ship that fast (a warp drive, a gate tunnel) does its own
-    // collision checks, so the path is not checked here. Once the body slows down, a solo cluster
+    // Havok world each. For teleports, the caller leaves occupied sweeps to the game. Ordinary
+    // fast moves keep their existing solo-world behavior. Once the body slows down, a solo cluster
     // overlapping other clusters or static bodies is merged with them by the game's reorder, so the
     // ship collides with what is around where it stopped.
     //
@@ -102,6 +102,66 @@ namespace Shared.Patches
         {
             using (tree.m_clustersLock.AcquireExclusiveUsing())
                 return Step(entityId, center, frame, enterMps);
+        }
+
+        private static readonly List<MyClusterTree.MyCluster> SweepClusters =
+            new List<MyClusterTree.MyCluster>();
+
+        // Query the tree by the swept group bounds. Its old world may be nowhere near the
+        // destination. Static objects can also exist in the static tree without a Havok world.
+        internal static bool IsTeleportPathClear(
+            MyClusterTree tree,
+            HashSet<ulong> group,
+            Vector3D delta
+        )
+        {
+            if (group.Count == 0 || delta.AbsMax() >= MyClusterTree.IdealClusterSize.AbsMin())
+                return false;
+            using (tree.m_clustersLock.AcquireExclusiveUsing())
+            {
+                var sweep = BoundingBoxD.CreateInvalid();
+                MyClusterTree.MyCluster world = null;
+                BoundingBoxD? common = null;
+                foreach (var id in group)
+                {
+                    if (!tree.m_objectsData.TryGetValue(id, out var member))
+                        return false;
+                    if (group.Count > 1)
+                    {
+                        // TryMove carries fast bodies from the same world that overlap the departing
+                        // member. A common point means every pair overlaps before and after the hop.
+                        if (
+                            member.Cluster == null
+                            || (world != null && member.Cluster != world)
+                            || !IsFast(member)
+                            || (common.HasValue && !common.Value.Intersects(member.AABB))
+                        )
+                            return false;
+                        world = member.Cluster;
+                        common = common?.Intersect(member.AABB) ?? member.AABB;
+                    }
+                    sweep.Include(member.AABB);
+                }
+                sweep.Include(sweep + delta);
+                tree.m_staticTree.OverlapAllBoundingBox(ref sweep, Ids);
+                foreach (var id in Ids)
+                    if (!group.Contains(id) && tree.m_objectsData[id].AABB.Intersects(sweep))
+                        return false;
+
+                tree.m_clusterTree.OverlapAllBoundingBox(ref sweep, SweepClusters);
+                try
+                {
+                    foreach (var cluster in SweepClusters)
+                    foreach (var id in cluster.Objects)
+                        if (!group.Contains(id) && tree.m_objectsData[id].AABB.Intersects(sweep))
+                            return false;
+                    return true;
+                }
+                finally
+                {
+                    SweepClusters.Clear();
+                }
+            }
         }
 
         // A new tree (the unit tests): object ids start over

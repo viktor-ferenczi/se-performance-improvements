@@ -25,11 +25,18 @@ namespace Shared.Patches
     {
         private static readonly HashSet<IMyEntity> Entities = new HashSet<IMyEntity>();
 
+        private static readonly HashSet<ulong> Bodies = new HashSet<ulong>();
+
         [HarmonyPrefix]
         private static bool Prefix(MyCubeGrid __instance, MatrixD worldMatrix, object source)
         {
             var tree = MyPhysics.Clusters;
-            if (!MyClusterTreeFastPatch.Enabled || tree == null || tree.SingleCluster.HasValue)
+            if (
+                !MyClusterTreeFastPatch.Enabled
+                || tree == null
+                || tree.SingleCluster.HasValue
+                || tree.ForcedClusters
+            )
                 return true;
             var group = MyCubeGridGroups.Static.Physical.GetGroup(__instance);
             if (group == null)
@@ -51,7 +58,11 @@ namespace Shared.Patches
                 if (grid == __instance)
                     fast = gridFast;
             }
-            if (!fast || !Movable(group.Nodes))
+            if (
+                !fast
+                || !Movable(group.Nodes)
+                || !FastClusterMove.IsTeleportPathClear(tree, Bodies, delta)
+            )
                 return true;
 
             foreach (var entity in Entities)
@@ -81,6 +92,7 @@ namespace Shared.Patches
         )
         {
             Entities.Clear();
+            Bodies.Clear();
             foreach (var node in nodes)
             {
                 var grid = node.NodeData;
@@ -93,6 +105,8 @@ namespace Shared.Patches
             {
                 if (!(entity.Physics is MyPhysicsBody body))
                     continue;
+                if (body.ClusterObjectID != ulong.MaxValue)
+                    Bodies.Add(body.ClusterObjectID);
                 foreach (var constraint in body.Constraints)
                 {
                     var a = constraint.RigidBodyA?.GetEntity(0u);
