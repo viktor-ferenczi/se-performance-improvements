@@ -44,6 +44,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyClusterTreePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\FastClusterMove.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyClusterTreeFastPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyCubeGridTeleportFastPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyWindowsSystemPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PhysicsFixes.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\StuckGridsPatch.cs" />

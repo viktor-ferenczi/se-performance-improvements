@@ -128,6 +128,38 @@ public class FastClusterMoveTest
             }
             return at;
         }
+
+        // Moves the ship and its subpart by VELOCITY for SECONDS with a teleport per frame, the way
+        // Trade Lanes drives a lane ride (SE-2521). The game's MyCubeGrid.Teleport takes the bodies
+        // out of the tree and adds them back (EnsureClusterSpace, then AddObject); with the fix, a
+        // grid that reads fast is moved instead (SetWorldMatrix, physics on: MoveObject).
+        public Vector3D Teleport(Vector3D from, Vector3D velocity, double seconds, bool fix)
+        {
+            var at = from;
+            for (var f = 1; f <= seconds * 60; f++)
+            {
+                Frame++;
+                at = from + velocity * f / 60.0;
+                var box = new BoundingBoxD(at - Half, at + Half);
+                var fast = false;
+                if (fix)
+                    foreach (var entity in new long[] { 1000, 1001 })
+                        fast |= FastClusterMove.StepTeleport(Tree, entity, at, Frame, 1000);
+                if (fast)
+                {
+                    foreach (var id in new[] { Ship, Subpart })
+                        if (!FastClusterMove.TryMove(Tree, id, box, Frame, 1000, out _))
+                            Tree.MoveObject(id, box, velocity);
+                    continue;
+                }
+                Tree.RemoveObject(Subpart);
+                Tree.RemoveObject(Ship);
+                Tree.EnsureClusterSpace(box.GetInflated(MyClusterTree.MinimumDistanceFromBorder));
+                Ship = Tree.AddObject(box, new Body(), null, "ship", 1000, false);
+                Subpart = Tree.AddObject(box, new Body(), null, "subpart", 1001, false);
+            }
+            return at;
+        }
     }
 
     private static readonly Vector3D Out = new Vector3D(10000, 0, 0);
@@ -213,6 +245,59 @@ public class FastClusterMoveTest
         flight.Fly(new Vector3D(16000, 0, 0), Out, 10, fix: true);
         Assert.Equal(before, flight.CrowdActivations);
         Assert.False(flight.ShipWithCrowd);
+    }
+
+    [Fact]
+    public void GameTeleportsReorderTheCrowd()
+    {
+        var flight = new Flight(new Vector3D(16000, 0, 0));
+        var before = flight.CrowdActivations;
+        flight.Teleport(new Vector3D(16000, 0, 0), Out, 10, fix: false);
+        Assert.True(flight.CrowdActivations > before, "known positive: the game re-adds the crowd");
+    }
+
+    [Fact]
+    public void TeleportedDepartureLeavesTheCrowdAlone()
+    {
+        // SE-2521: Trade Lanes teleports the ship every frame; 1.20.0 saw no MoveObject and the
+        // game reordered the crowd on every departure.
+        var flight = new Flight(new Vector3D(16000, 0, 0));
+        var crowdCluster = flight.ClusterOf(flight.Crowd[0].Id);
+        var before = flight.CrowdActivations;
+        flight.Teleport(new Vector3D(16000, 0, 0), Out, 10, fix: true);
+        Assert.Equal(before, flight.CrowdActivations);
+        Assert.All(flight.Crowd, x => Assert.Same(crowdCluster, flight.ClusterOf(x.Id)));
+        Assert.Same(flight.ClusterOf(flight.Ship), flight.ClusterOf(flight.Subpart));
+        Assert.False(flight.ShipWithCrowd);
+    }
+
+    [Fact]
+    public void TeleportedArrivalJoinsTheCrowd()
+    {
+        // In by teleports at 10 km/s, then slow under its own physics: merged within 3 frames
+        var flight = new Flight(new Vector3D(116000, 0, 0));
+        var at = flight.Teleport(new Vector3D(116000, 0, 0), -Out, 10, fix: true);
+        Assert.False(flight.ShipWithCrowd);
+        flight.Fly(at, new Vector3D(-50, 0, 0), 1, fix: true);
+        Assert.True(flight.ShipWithCrowd, "a ship stopping near the crowd must share its cluster");
+    }
+
+    [Fact]
+    public void ASingleTeleportIsLeftToTheGame()
+    {
+        // A jump drive: one 50 km hop, then still. The game re-adds the ship as before.
+        var flight = new Flight(new Vector3D(16000, 0, 0));
+        var moves = FastClusterMove.Moves;
+        var ship = flight.Ship;
+        flight.Teleport(
+            new Vector3D(16000, 0, 0),
+            new Vector3D(50000 * 60, 0, 0),
+            1 / 60.0,
+            fix: true
+        );
+        flight.Teleport(new Vector3D(66000, 0, 0), Vector3D.Zero, 0.1, fix: true);
+        Assert.Equal(moves, FastClusterMove.Moves);
+        Assert.NotEqual(ship, flight.Ship);
     }
 
     [Fact]

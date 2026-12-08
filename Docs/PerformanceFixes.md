@@ -814,6 +814,11 @@ checks. Once it slows down, its cluster is merged by the game's reorder with the
 clusters and static bodies (asteroids) it overlaps, so it collides with what is
 around where it stopped.
 
+Trade Lanes moves a ship with `MyCubeGrid.Teleport` every frame of a ride, which
+takes the grids out of the cluster tree and adds them back, and the re-add runs the
+same rebuild. Once such a grid reads fast, its teleports move it like any other
+move, with its physics on, so the fix above applies to them too.
+
 "Fast" is the cluster plugin's detector, measured from positions over game frames
 and never from the physics velocity (a warp drive teleports the grid with no
 velocity): faster than `FastClusterMoveSpeed` (1000 m/s by default, the cluster

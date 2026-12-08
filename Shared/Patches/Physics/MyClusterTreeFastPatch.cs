@@ -14,6 +14,9 @@ namespace Shared.Patches
         private static bool enabled;
         private static double speed;
 
+        internal static bool Enabled => enabled;
+        internal static double Speed => speed;
+
         public static void Configure()
         {
             enabled = Common.Config.Enabled && Common.Config.FixFastClusterMoves;
