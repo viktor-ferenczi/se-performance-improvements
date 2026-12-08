@@ -32,6 +32,12 @@ namespace Shared.Patches
     // overlapping other clusters or static bodies is merged with them by the game's reorder, so the
     // ship collides with what is around where it stopped.
     //
+    // A teleport (MyCubeGrid.Teleport, which Trade Lanes calls every frame of a lane ride) takes the
+    // grids out of the tree and adds them back, and the game's EnsureClusterSpace and AddObject run
+    // the same reorder, without any MoveObject. Once such a grid reads fast, MyCubeGridTeleportFastPatch
+    // moves it the way SetWorldMatrix moves an active body instead, so the move comes here. Speeds
+    // are kept by entity id for that: the tree gives a re-added body a new object id (SE-2521).
+    //
     // FAST is the cluster plugin's tick detector (FastMotionTracker.Step), fed by the moves the game
     // reports here. The speed comes from positions over game frames, never from the physics
     // velocity: a warp drive teleports the grid ahead every tick with no velocity at all. A body
@@ -60,8 +66,9 @@ namespace Shared.Patches
             public bool Fast;
         }
 
-        // By cluster object id, guarded by the cluster lock of the game's one tree
-        private static readonly Dictionary<ulong, Motion> Motions = new Dictionary<ulong, Motion>();
+        // By entity id (a teleport re-adds the body under a new cluster object id), guarded by the
+        // cluster lock of the game's one tree
+        private static readonly Dictionary<long, Motion> Motions = new Dictionary<long, Motion>();
         private static long lastPrune;
 
         private static readonly HashSet<MyClusterTree.MyCluster> SoloClusters =
@@ -76,7 +83,26 @@ namespace Shared.Patches
             LeftInPlace,
             Merges;
 
-        internal static bool IsFast(ulong id) => Motions.TryGetValue(id, out var m) && m.Fast;
+        // An object without an entity id gets a key of its own, away from the entity ids
+        private static long Key(MyClusterTree.MyObjectData data) =>
+            data.EntityId != 0 ? data.EntityId : -(long)data.Id - 1;
+
+        private static bool IsFast(MyClusterTree.MyObjectData data) =>
+            Motions.TryGetValue(Key(data), out var m) && m.Fast;
+
+        // Called before the game teleports grid ENTITYID to CENTER (its box's center). True while the
+        // grid moves fast: then the teleport can move it like any other move, which TryMove handles.
+        internal static bool StepTeleport(
+            MyClusterTree tree,
+            long entityId,
+            Vector3D center,
+            long frame,
+            double enterMps
+        )
+        {
+            using (tree.m_clustersLock.AcquireExclusiveUsing())
+                return Step(entityId, center, frame, enterMps);
+        }
 
         // A new tree (the unit tests): object ids start over
         internal static void Reset()
@@ -113,7 +139,7 @@ namespace Shared.Patches
                 )
                     return false;
 
-                var fast = Step(id, aabb.Center, frame, enterMps);
+                var fast = Step(Key(data), aabb.Center, frame, enterMps);
                 if (tree.m_suppressClusterReorder)
                     return false;
 
@@ -146,7 +172,7 @@ namespace Shared.Patches
                         continue;
                     if (o.ActivationHandler == null || o.ActivationHandler.IsStaticForCluster)
                         continue;
-                    if (IsFast(other) && (o.AABB.Intersects(aabb) || o.AABB.Intersects(data.AABB)))
+                    if (IsFast(o) && (o.AABB.Intersects(aabb) || o.AABB.Intersects(data.AABB)))
                         carry.Add(o);
                     else
                         stay++;
@@ -180,11 +206,11 @@ namespace Shared.Patches
         }
 
         // FastMotionTracker.Step of the cluster plugin for one body: true while it is fast
-        private static bool Step(ulong id, Vector3D position, long frame, double enterMps)
+        private static bool Step(long key, Vector3D position, long frame, double enterMps)
         {
-            // A frame counter going back is a new session, with object ids starting over
-            if (!Motions.TryGetValue(id, out var m) || frame < m.Frame)
-                Motions[id] = m = new Motion();
+            // A frame counter going back is a new session
+            if (!Motions.TryGetValue(key, out var m) || frame < m.Frame)
+                Motions[key] = m = new Motion();
             var frames = m.Frame < 0 ? 0 : frame - m.Frame; // 0: the first position
             var previous = m.Position;
             m.Frame = frame;
