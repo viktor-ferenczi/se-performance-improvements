@@ -307,11 +307,14 @@ public interface IPluginConfig : INotifyPropertyChanged
     bool FixTargetGroups { get; set; }
 
     // A fast body leaving its Havok cluster gets a cluster of its own instead of
-    // a reorder that rebuilds and wakes every grid within 10 km (FastClusterMove)
+    // a reorder that rebuilds and wakes nearby grids (FastClusterMove)
     bool FixFastClusterMoves { get; set; }
 
     // Speed in m/s above which FixFastClusterMoves counts a body as fast
     float FastClusterMoveSpeed { get; set; }
+
+    // Reorder padding around each body's box, in meters
+    int PhysicsClusterPadding { get; set; }
 
     // Caches the result of MyWindTurbine.IsInAtmosphere
     bool FixWindTurbine { get; set; }

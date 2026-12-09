@@ -10,7 +10,7 @@ The second is a quadratic-time algorithm inside `MyClusterTree.ReorderClusters` 
 
 The third is how the game splits a fast ship off from the bodies around it. Each time a body leaves its cluster, `MyClusterTree.MoveObject` rebuilds every cluster within 10 km, waking every body in them, and a ship at 10 km/s does that about once a second until it is 20 km clear. [`MyClusterTreeFastPatch.cs`](../files/Shared/Patches/Physics/MyClusterTreeFastPatch.cs.md) hands such moves to [`FastClusterMove.cs`](../files/Shared/Patches/Physics/FastClusterMove.cs.md), which gives the ship a cluster of its own and leaves the others alone. A ship moved by `MyCubeGrid.Teleport` every frame (Trade Lanes) never reaches `MoveObject`, since each teleport takes it out of the tree and adds it back; [`MyCubeGridTeleportFastPatch.cs`](../files/Shared/Patches/Physics/MyCubeGridTeleportFastPatch.cs.md) moves such a grid with its physics on once it reads fast.
 
-[`PhysicsFixes.cs`](../files/Shared/Patches/Physics/PhysicsFixes.cs.md) is a shared utility that groups the `SetClusterSize` helper used to keep all `MyClusterTree` size statics in sync.
+[`PhysicsClusterSettings.cs`](../files/Shared/Patches/Physics/PhysicsClusterSettings.cs.md) applies the physics cluster padding from the local configuration or the current multiplayer server.
 
 ## Files
 
@@ -21,7 +21,7 @@ The third is how the game splits a fast ship off from the bodies around it. Each
 | [`MyCubeGridTeleportFastPatch.cs`](../files/Shared/Patches/Physics/MyCubeGridTeleportFastPatch.cs.md) | Prefix on `MyCubeGrid.Teleport` moving a fast grid group with its physics on, so its moves reach `FastClusterMove`. |
 | [`FastClusterMove.cs`](../files/Shared/Patches/Physics/FastClusterMove.cs.md) | Gives a fast body leaving its cluster a cluster of its own, and merges it back when it slows down. |
 | [`MyWindowsSystemPatch.cs`](../files/Shared/Patches/Physics/MyWindowsSystemPatch.cs.md) | Postfix answering `OptimalHavokThreadCount`, which decides how many worker threads the Havok job pool gets. |
-| [`PhysicsFixes.cs`](../files/Shared/Patches/Physics/PhysicsFixes.cs.md) | Shared utility: `SetClusterSize` keeps all `MyClusterTree` size statics consistent. |
+| [`PhysicsClusterSettings.cs`](../files/Shared/Patches/Physics/PhysicsClusterSettings.cs.md) | Applies the selected padding and handles the multiplayer override. |
 
 ## How it fits together
 
@@ -29,7 +29,7 @@ All patch classes have a static `Configure()` method called by the plugin on sta
 
 [`MyClusterTreePatch.cs`](../files/Shared/Patches/Physics/MyClusterTreePatch.cs.md) is the most architecturally complex: its transpiler rewrites a non-trivial IL sequence and delegates the replacement logic to `OptimizedImplementation`, which uses a per-thread `HashSet<ulong>` (`CollidedObjectKeysPool`) from a `ThreadLocal` pool. This avoids allocations on the hot path while remaining thread-safe.
 
-[`PhysicsFixes.cs`](../files/Shared/Patches/Physics/PhysicsFixes.cs.md) has no patch attributes of its own; it is a plain utility class called from outside the module (e.g., plugin configuration handlers) to adjust `MyClusterTree` cluster-size parameters as a group.
+[`PhysicsClusterSettings.cs`](../files/Shared/Patches/Physics/PhysicsClusterSettings.cs.md) sets the game’s ideal cluster size to twice the configured padding and keeps the stock border and split ratios. It reads the saved setting locally and holds the multiplayer override in memory.
 
 The `[EnsureCode]` attribute on each transpiler guards against game updates silently breaking the IL rewrite — if the target method's hash changes, the patch is skipped and a warning is logged rather than corrupting physics state. See [`EnsureCode.cs`](../files/Shared/Tools/EnsureCode.cs.md) and [`TranspilerHelpers.cs`](../files/Shared/Tools/TranspilerHelpers.cs.md) for the shared infrastructure.
 

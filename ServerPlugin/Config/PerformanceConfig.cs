@@ -383,6 +383,18 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = 1000f;
 
+    [IntOption(
+        ClusterPadding.Minimum,
+        ClusterPadding.Default,
+        "Padding in meters around bodies when the game rebuilds physics clusters. Clients running Performance use this value for the multiplayer session.",
+        Parent = "simulation"
+    )]
+    public int PhysicsClusterPadding
+    {
+        get;
+        set => SetField(ref field, value);
+    } = ClusterPadding.Default;
+
     // ---- Requires server restart ---------------------------------------
 
     [BoolOption("Faster MyClusterTree.ReorderClusters (needs restart)", Parent = "restart")]

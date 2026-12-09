@@ -793,6 +793,20 @@ disabled on .NET Core, where it corrupted memory during world load. So on any cu
 Replaced an O(N*M) algorithm with one of better time complexity. Improves the load
 time of servers with many grids and potentially reduces lag as ships move around.
 
+## Physics cluster padding
+
+Performance Settings on the client and the server's `PhysicsClusterPadding`
+option accept 500–10,000 m. Both default to the game's 10,000 m. The
+padding applies around each body during the game's normal cluster placement
+and reorder. Smaller values can create more, smaller worlds. Existing
+worlds use the new size rules the next time their placement changes.
+
+In multiplayer a Performance client asks the server for its setting. A reply
+from a Performance server overrides the slider's saved value for that
+session. The client refreshes the override every five seconds so a live
+server setting change or backend switch takes effect. On disconnect, or
+after 15 seconds without a valid reply, the client uses its own setting again.
+
 ## Fast ships leaving a crowd
 
 Havok simulates bodies in clusters of up to 20 km. When a body's box leaves its

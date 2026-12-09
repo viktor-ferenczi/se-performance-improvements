@@ -274,6 +274,7 @@ public class Plugin : IPlugin, ICommonPlugin
         try
         {
             Patches.ForcedSleepService.Stop();
+            PhysicsClusterSettings.Dispose();
             if (config != null)
                 config.PropertyChanged -= OnConfigChanged;
         }

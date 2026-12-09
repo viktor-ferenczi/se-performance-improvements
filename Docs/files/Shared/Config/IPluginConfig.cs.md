@@ -43,6 +43,7 @@ Most are `bool`. The exception is the Havok physics thread count, which is a `Ha
 | `ScriptLogThreadDecisions` | Property | Logs where each PB's script runs and why, when a PB is first seen and when that changes. |
 | `FixMemoryStats` | Property | Read the process memory size for the statistics once per second instead of every frame. |
 | `FixTargetGroups` | Property | Refresh the turret target groups in linear instead of quadratic time. |
+| `PhysicsClusterPadding` | Property | Local padding in meters used by the physics cluster tree (500–10,000, default 10,000). |
 | `FastClusterMoveSpeed` | Property | Speed in m/s above which `FixFastClusterMoves` counts a body as fast. |
 | `FixFastClusterMoves` | Property | Give a fast ship (Trade Lanes, warp drives) leaving its physics cluster a cluster of its own instead of rebuilding the clusters around it. |
 | `FixToolbar` | Property | Cache the terminal actions of block groups on the toolbar (client only). |

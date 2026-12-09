@@ -130,7 +130,7 @@ Every documented source file, grouped by module. See the [Handbook (TOC)](TOC.md
 | [`MyCubeGridTeleportFastPatch.cs`](files/Shared/Patches/Physics/MyCubeGridTeleportFastPatch.cs.md) | `Shared/Patches/Physics/MyCubeGridTeleportFastPatch.cs` | Prefix on `MyCubeGrid.Teleport` moving a fast grid group with its physics on, so its moves reach `FastClusterMove`. |
 | [`FastClusterMove.cs`](files/Shared/Patches/Physics/FastClusterMove.cs.md) | `Shared/Patches/Physics/FastClusterMove.cs` | Gives a fast body leaving its cluster a cluster of its own instead of rebuilding the clusters around it. |
 | [`MyWindowsSystemPatch.cs`](files/Shared/Patches/Physics/MyWindowsSystemPatch.cs.md) | `Shared/Patches/Physics/MyWindowsSystemPatch.cs` | Postfix answering `OptimalHavokThreadCount`, which decides how many worker threads the Havok physics job pool gets. |
-| [`PhysicsFixes.cs`](files/Shared/Patches/Physics/PhysicsFixes.cs.md) | `Shared/Patches/Physics/PhysicsFixes.cs` | Shared utility class exposing a helper to reconfigure `MyClusterTree` cluster-size parameters at runtime. |
+| [`PhysicsClusterSettings.cs`](files/Shared/Patches/Physics/PhysicsClusterSettings.cs.md) | `Shared/Patches/Physics/PhysicsClusterSettings.cs` | Applies local or server-supplied padding to the game’s cluster tree. |
 
 ## [Safe Zone Patches](modules/safe-zone.md)
 
