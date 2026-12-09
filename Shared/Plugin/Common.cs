@@ -15,7 +15,7 @@ public static class Common
     public static IPluginConfig Config { get; private set; }
 
     public static string GameVersion { get; private set; }
-    public const string PluginVersion = "1.20.1";
+    public const string PluginVersion = "1.20.2";
 
     public static string DataDir { get; private set; }
     public static string CacheDir { get; private set; }
