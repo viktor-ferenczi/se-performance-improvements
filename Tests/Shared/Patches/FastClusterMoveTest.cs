@@ -18,6 +18,7 @@ public class FastClusterMoveTest
     private sealed class Body : MyClusterTree.IMyActivationHandler
     {
         public int Activations;
+        public List<string> BatchEvents;
         public bool Static;
         public bool IsStaticForCluster => Static;
 
@@ -25,13 +26,17 @@ public class FastClusterMoveTest
 
         public void Deactivate(object userData) { }
 
-        public void ActivateBatch(object userData, ulong clusterObjectId) => Activations++;
+        public void ActivateBatch(object userData, ulong clusterObjectId)
+        {
+            Activations++;
+            BatchEvents?.Add("add");
+        }
 
-        public void DeactivateBatch(object userData) { }
+        public void DeactivateBatch(object userData) => BatchEvents?.Add("remove");
 
-        public void FinishAddBatch() { }
+        public void FinishAddBatch() => BatchEvents?.Add("finish add");
 
-        public void FinishRemoveBatch(object userData) { }
+        public void FinishRemoveBatch(object userData) => BatchEvents?.Add("finish remove");
     }
 
     private static readonly Vector3D Half = new Vector3D(15);
@@ -230,6 +235,40 @@ public class FastClusterMoveTest
         Assert.All(flight.Crowd, x => Assert.Same(crowdCluster, flight.ClusterOf(x.Id)));
         Assert.Same(flight.ClusterOf(flight.Ship), flight.ClusterOf(flight.Subpart));
         Assert.False(flight.ShipWithCrowd);
+    }
+
+    [Fact]
+    public void CarriedBodiesCompleteBothWorldBatchesTogether()
+    {
+        var at = new Vector3D(16000, 0, 0);
+        var flight = new Flight(at);
+        var events = new List<string>();
+        var source = flight.ClusterOf(flight.Ship).UserData;
+        foreach (var id in new[] { flight.Ship, flight.Subpart })
+            ((Body)flight.Tree.m_objectsData[id].ActivationHandler).BatchEvents = events;
+        flight.Tree.OnFinishBatch = world =>
+            events.Add(world == source ? "flush source" : "flush destination");
+
+        for (var tick = 0; tick < 120 && events.Count == 0; tick++)
+            at = flight.Fly(at, Out, 1 / 60.0, fix: true);
+
+        Assert.Equal(
+            new[]
+            {
+                "remove",
+                "remove",
+                "finish remove",
+                "finish remove",
+                "flush source",
+                "add",
+                "add",
+                "flush destination",
+                "finish add",
+                "finish add",
+            },
+            events
+        );
+        Assert.Same(flight.ClusterOf(flight.Ship), flight.ClusterOf(flight.Subpart));
     }
 
     [Fact]

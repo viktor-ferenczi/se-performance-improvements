@@ -269,15 +269,26 @@ namespace Shared.Patches
                     box.Include(o.AABB);
                 box.InflateToMinimum(MyClusterTree.IdealClusterSize);
 
+                // The game's batch callbacks carry a grid's child physics bodies (which have no
+                // tree IDs) and release constraints before their Havok world can be destroyed.
                 data.AABB = aabb;
                 foreach (var o in carry)
-                    tree.RemoveObjectFromCluster(o, batch: false);
+                    tree.RemoveObjectFromCluster(o, batch: true);
+                foreach (var o in carry)
+                {
+                    o.ActivationHandler.FinishRemoveBatch(from.UserData);
+                    o.Cluster = null;
+                }
+                tree.OnFinishBatch?.Invoke(from.UserData);
                 SoloClusters.Remove(from);
                 if (from.Objects.Count == 0)
                     tree.RemoveCluster(from);
                 var cluster = tree.CreateCluster(ref box);
                 foreach (var o in carry)
-                    tree.AddObjectToCluster(cluster, o.Id, o.EntityId, batch: false);
+                    tree.AddObjectToCluster(cluster, o.Id, o.EntityId, batch: true);
+                tree.OnFinishBatch?.Invoke(cluster.UserData);
+                foreach (var o in carry)
+                    o.ActivationHandler.FinishAddBatch();
 
                 if (SoloClusters.Count > 64)
                     SoloClusters.RemoveWhere(c => !tree.m_clusters.Contains(c));
