@@ -306,13 +306,6 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
-    // A fast body leaving its Havok cluster gets a cluster of its own instead of
-    // a reorder that rebuilds and wakes every grid within 10 km (FastClusterMove)
-    bool FixFastClusterMoves { get; set; }
-
-    // Speed in m/s above which FixFastClusterMoves counts a body as fast
-    float FastClusterMoveSpeed { get; set; }
-
     // Caches the result of MyWindTurbine.IsInAtmosphere
     bool FixWindTurbine { get; set; }
 
