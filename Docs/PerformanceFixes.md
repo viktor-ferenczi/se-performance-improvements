@@ -834,8 +834,7 @@ between clusters (15-19 times per departure). The plugin logs a line whenever a
 fast ship leaves a cluster with other bodies in it. Options: `FixFastClusterMoves`
 and `FastClusterMoveSpeed`.
 
-`FixFastClusterMoves` is on by default in the client plugin and off in the server
-plugin. While fast, a ship collides with nothing outside its own cluster, which is
+`FixFastClusterMoves` is off by default in both plugins. While fast, a ship collides with nothing outside its own cluster, which is
 only right where what moves it that fast checks its collisions, like Trade Lanes or
 a warp drive. On a server with a speed mod above 1000 m/s, a ship or a grid missile
 flying that fast under its own physics would pass through asteroids and other grids,
