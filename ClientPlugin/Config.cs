@@ -342,7 +342,7 @@ public class Config : IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = false;
+    } = true;
 
     [Slider(
         100f,

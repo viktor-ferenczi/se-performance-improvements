@@ -11,7 +11,7 @@
 
 ## Purpose
 
-Gated by `Config.FixFastClusterMoves` (off by default: a fast ship collides with nothing outside its own cluster), read in `Configure()`, so it can be switched during the game. When `FastClusterMove.TryMove` handles a move the game's `MoveObject` is skipped. A move that leaves other bodies in place logs one line with the position and the number of bodies the game would have rebuilt.
+Gated by `Config.FixFastClusterMoves` (on by default on the client, off on the server: a fast ship collides with nothing outside its own cluster), read in `Configure()`, so it can be switched during the game. When `FastClusterMove.TryMove` handles a move the game's `MoveObject` is skipped. A move that leaves other bodies in place logs one line with the position and the number of bodies the game would have rebuilt.
 
 ## Patch targets
 
