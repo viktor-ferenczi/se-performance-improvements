@@ -186,7 +186,7 @@ public class FastClusterMoveTest
                         fast |= FastClusterMove.StepTeleport(Tree, entity, at, Frame, 1000);
                 if (
                     fast
-                    && FastClusterMove.IsTeleportPathClear(
+                    && FastClusterMove.ShouldMoveTeleport(
                         Tree,
                         new HashSet<ulong> { Ship, Subpart },
                         velocity / 60
@@ -322,10 +322,10 @@ public class FastClusterMoveTest
     [Fact]
     public void TeleportedArrivalJoinsTheCrowd()
     {
-        // In by teleports at 10 km/s, then slow under its own physics: merged within 3 frames
+        // Native teleport rejoins the crowd as soon as its world can accept the group.
         var flight = new Flight(new Vector3D(116000, 0, 0));
         var at = flight.Teleport(new Vector3D(116000, 0, 0), -Out, 10, fix: true);
-        Assert.False(flight.ShipWithCrowd);
+        Assert.True(flight.ShipWithCrowd);
         flight.Fly(at, new Vector3D(-50, 0, 0), 1, fix: true);
         Assert.True(flight.ShipWithCrowd, "a ship stopping near the crowd must share its cluster");
     }
@@ -347,7 +347,6 @@ public class FastClusterMoveTest
             false
         );
         var at = flight.Teleport(from, Out, 6 - 1 / 60.0, fix: true, awake: true);
-        Assert.NotSame(flight.ClusterOf(flight.Ship), flight.ClusterOf(obstacle));
         var ship = flight.Ship;
         flight.Teleport(at, Out, 1 / 60.0, fix: true, awake: true);
         Assert.NotEqual(ship, flight.Ship);
@@ -362,6 +361,7 @@ public class FastClusterMoveTest
         var group = flight.FastGroup(at);
         var hop = new Vector3D(19000, 0, 0);
         var obstacle = at + hop - new Vector3D(100, 0, 0);
+        Assert.True(FastClusterMove.ShouldMoveTeleport(flight.Tree, group, hop));
         flight.Tree.AddObject(
             new BoundingBoxD(obstacle - 5, obstacle + 5),
             new Body(),
@@ -374,8 +374,7 @@ public class FastClusterMoveTest
             ContainmentType.Disjoint,
             flight.ClusterOf(flight.Ship).AABB.Contains(obstacle)
         );
-        Assert.False(FastClusterMove.IsTeleportPathClear(flight.Tree, group, hop));
-        Assert.True(FastClusterMove.IsTeleportPathClear(flight.Tree, group, hop * .5));
+        Assert.False(FastClusterMove.ShouldMoveTeleport(flight.Tree, group, hop));
     }
 
     [Fact]
@@ -384,25 +383,38 @@ public class FastClusterMoveTest
         var at = new Vector3D(16000, 0, 0);
         var flight = new Flight(at);
         var group = flight.FastGroup(at);
-        Assert.True(FastClusterMove.IsTeleportPathClear(flight.Tree, group, Out / 60));
+        var hop = new Vector3D(flight.ClusterOf(flight.Ship).AABB.Max.X - at.X, 0, 0);
+        Assert.True(FastClusterMove.ShouldMoveTeleport(flight.Tree, group, hop));
         var offset = new Vector3D(0, 0, 100);
         flight.Tree.MoveObject(
             flight.Subpart,
             new BoundingBoxD(at + offset - Half, at + offset + Half),
             Vector3.Zero
         );
-        Assert.False(FastClusterMove.IsTeleportPathClear(flight.Tree, group, Out / 60));
+        Assert.False(FastClusterMove.ShouldMoveTeleport(flight.Tree, group, hop));
     }
 
     [Fact]
     public void AwakeTeleportedShipRejoinsTheCrowdAtRest()
     {
-        var from = new Vector3D(116000, 0, 0);
-        var flight = new Flight(from);
-        var at = flight.Teleport(from, -Out, 10, fix: true, awake: true);
+        var at = new Vector3D(16000, 0, 0);
+        var flight = new Flight(at);
+        for (var tick = 0; tick < 120 && flight.ShipWithCrowd; tick++)
+            at = flight.Teleport(at, Out, 1 / 60.0, fix: true, awake: true);
         Assert.False(flight.ShipWithCrowd);
         flight.Fly(at, Vector3D.Zero, 4 / 60.0, fix: true);
         Assert.True(flight.ShipWithCrowd);
+    }
+
+    [Fact]
+    public void FastTeleportFarFromOtherWorldsUsesNativeReinsertion()
+    {
+        var from = new Vector3D(16000, 0, 0);
+        var flight = new Flight(from);
+        var at = flight.Teleport(from, Out, 6, fix: true, awake: true);
+        var before = flight.Ship;
+        flight.Teleport(at, Out, 1 / 60.0, fix: true, awake: true);
+        Assert.NotEqual(before, flight.Ship);
     }
 
     [Fact]

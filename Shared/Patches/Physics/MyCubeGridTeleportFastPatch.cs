@@ -61,7 +61,7 @@ namespace Shared.Patches
             if (
                 !fast
                 || !Movable(group.Nodes)
-                || !FastClusterMove.IsTeleportPathClear(tree, Bodies, delta)
+                || !FastClusterMove.ShouldMoveTeleport(tree, Bodies, delta)
             )
                 return true;
 

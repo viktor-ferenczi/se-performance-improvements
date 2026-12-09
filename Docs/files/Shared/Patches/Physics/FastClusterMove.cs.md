@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | `TryMove` | Static method | Called before `MoveObject`. `true`: handled (solo cluster made, or merged back); `false`: the game's code runs. Takes the game frame and the threshold, so tests drive it without a session. |
 | `Step` | Static method | Measures motion from the first position reported for each game frame. |
-| `IsTeleportPathClear` | Static method | Checks whether the group can move together and whether its next hop crosses a foreign body. |
+| `ShouldMoveTeleport` | Static method | Checks whether the group can move together and whether its next hop crosses a foreign body. |
 | `Reset` | Static method | Forgets all state, for a new tree (tests). |
 | `Moves` / `Carried` / `LeftInPlace` / `Merges` | Counters | Solo moves, bodies they carried, bodies left in place, merges back. |
 

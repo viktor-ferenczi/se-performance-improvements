@@ -109,7 +109,7 @@ namespace Shared.Patches
 
         // Query the tree by the swept group bounds. Its old world may be nowhere near the
         // destination. Static objects can also exist in the static tree without a Havok world.
-        internal static bool IsTeleportPathClear(
+        internal static bool ShouldMoveTeleport(
             MyClusterTree tree,
             HashSet<ulong> group,
             Vector3D delta
@@ -142,20 +142,46 @@ namespace Shared.Patches
                     }
                     sweep.Include(member.AABB);
                 }
-                sweep.Include(sweep + delta);
+                var destination = sweep + delta;
+                sweep.Include(destination);
                 tree.m_staticTree.OverlapAllBoundingBox(ref sweep, Ids);
                 foreach (var id in Ids)
                     if (!group.Contains(id) && tree.m_objectsData[id].AABB.Intersects(sweep))
                         return false;
 
-                tree.m_clusterTree.OverlapAllBoundingBox(ref sweep, SweepClusters);
+                // Native teleport removes the group, ensures space for the padded target and then
+                // re-adds it. Keep this lifecycle wherever it can only rebuild the ship itself.
+                var padded = destination.GetInflated(MyClusterTree.MinimumDistanceFromBorder);
+                var reorderArea = padded.GetInflated(MyClusterTree.IdealClusterSize / 2f);
+                reorderArea.Include(sweep);
+                tree.m_clusterTree.OverlapAllBoundingBox(ref reorderArea, SweepClusters);
                 try
                 {
+                    bool nearOtherWorld = false,
+                        fits = false;
+                    int targetWorlds = 0;
                     foreach (var cluster in SweepClusters)
-                    foreach (var id in cluster.Objects)
-                        if (!group.Contains(id) && tree.m_objectsData[id].AABB.Intersects(sweep))
-                            return false;
-                    return true;
+                    {
+                        bool survivesRemoval = false;
+                        foreach (var id in cluster.Objects)
+                        {
+                            if (group.Contains(id))
+                                continue;
+                            if (tree.m_objectsData[id].AABB.Intersects(sweep))
+                                return false;
+                            survivesRemoval = true;
+                        }
+                        if (!survivesRemoval)
+                            continue;
+                        nearOtherWorld = true;
+                        var contains = cluster.AABB.Contains(padded);
+                        if (contains != ContainmentType.Disjoint)
+                        {
+                            targetWorlds++;
+                            fits = contains == ContainmentType.Contains;
+                        }
+                    }
+                    return nearOtherWorld && !(targetWorlds == 1 && fits);
                 }
                 finally
                 {

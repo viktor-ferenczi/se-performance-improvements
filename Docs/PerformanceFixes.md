@@ -817,9 +817,10 @@ Trade Lanes moves a ship with `MyCubeGrid.Teleport` every frame of a ride, which
 takes the grids out of the cluster tree and adds them back, and the re-add runs the
 same rebuild. The detector keeps the first position reported each frame so an awake
 grid's physics update and its later teleport count as one sample. Fast teleports
-keep the ship's physics on when the group's swept bounds are clear. A hop through
-another body's bounds uses the game's teleport and its normal destination world.
-So do groups the mover cannot carry together and steps as large as a physics cluster.
+keep the ship's physics on only for a clear hop where native reinsertion could
+rebuild another occupied world. The game handles the rest of the ride, including
+open space, a target inside one existing world, occupied sweeps, groups the mover
+cannot carry together, and steps as large as a physics cluster.
 
 "Fast" is the cluster plugin's detector, measured from positions over game frames
 and never from the physics velocity (a warp drive teleports the grid with no
