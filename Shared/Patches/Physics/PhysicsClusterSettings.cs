@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using Sandbox.Engine.Multiplayer;
+using Sandbox.Engine.Physics;
 using Sandbox.Game.World;
 using Sandbox.ModAPI;
 using Shared.Config;
 using Shared.Plugin;
+using VRage;
 using VRage.Game.ModAPI;
 using VRageMath;
 using VRageMath.Spatial;
@@ -124,9 +126,12 @@ internal static class PhysicsClusterSettings
         // border and split ratios. The game's implicit teleport cutoff and maximum world
         // size are separate limits and retain their original values.
         var ideal = new Vector3(2f * padding);
-        MyClusterTree.IdealClusterSize = ideal;
-        MyClusterTree.MinimumDistanceFromBorder = ideal / 100f;
-        MyClusterTree.MaximumForSplit = 2f * ideal;
+        using (MyPhysics.Clusters?.m_clustersLock.AcquireExclusiveUsing())
+        {
+            MyClusterTree.IdealClusterSize = ideal;
+            MyClusterTree.MinimumDistanceFromBorder = ideal / 100f;
+            MyClusterTree.MaximumForSplit = 2f * ideal;
+        }
         appliedPadding = padding;
         appliedFromServer = fromServer;
         Common.Logger.Info(
