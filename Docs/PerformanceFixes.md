@@ -807,53 +807,17 @@ session. The client refreshes the override every five seconds so a live
 server setting change or backend switch takes effect. On disconnect, or
 after 15 seconds without a valid reply, the client uses its own setting again.
 
-## Fast ships leaving a crowd
+Smaller is not always faster. A cluster reaches only about the padding past its
+bodies, so a fast body leaves its cluster and starts a reorder more often: every
+0.5 s at 1 km/s with 500 m, against every 10 s with the default. Each reorder
+touches fewer neighbors, but the net effect has only been measured on a Trade
+Lanes departure, where 500 m still reordered the 120-grid crowd on both legs.
+Keep the default unless a test of your own world shows a gain.
 
-Havok simulates bodies in clusters of up to 20 km. When a body's box leaves its
-cluster's box, `MyClusterTree.MoveObject` runs `ReorderClusters`: it takes every
-cluster within 10 km of the body, removes all their bodies from their Havok worlds
-and adds them to new ones, awake. It splits the moving body off only about 20 km
-out. A ship at 10 km/s (Trade Lanes, speed and warp mods) leaves its cluster about
-once a second, so a ship leaving a station or a crowded base takes every grid
-around it through two or three rebuilds, and the woken grids keep the physics step
-slow for seconds after. On the Octahedron cluster every lane departure from Moon
-Station held the Moon's server at 0.25-0.6 sim speed for 4-10 seconds.
-
-With the fix, a fast body that leaves its cluster moves into a new cluster of its
-own, together with the fast bodies overlapping it (its subparts, docked grids, a
-character standing in it). The cluster it leaves keeps its bodies and its Havok
-world. While fast, the ship collides with nothing outside its own cluster: what
-moves a ship that fast (a warp drive, a gate tunnel) does its own collision
-checks. Once it slows down, its cluster is merged by the game's reorder with the
-clusters and static bodies (asteroids) it overlaps, so it collides with what is
-around where it stopped.
-
-Trade Lanes moves a ship with `MyCubeGrid.Teleport` every frame of a ride, which
-takes the grids out of the cluster tree and adds them back, and the re-add runs the
-same rebuild. Once such a grid reads fast, its teleports move it like any other
-move, with its physics on, so the fix above applies to them too.
-
-"Fast" is the cluster plugin's detector, measured from positions over game frames
-and never from the physics velocity (a warp drive teleports the grid with no
-velocity): faster than `FastClusterMoveSpeed` (1000 m/s by default, the cluster
-plugin's threshold at the default sync distance) plus 1% for 3 frames in a row to
-enter, slower than 80% of that for 3 frames in a row to leave. A single teleport never counts, and neither does a ship
-held at a 1000 m/s speed cap.
-
-Replaying the Moon server's 230-320 grids (61 reports) in the game's own
-`MyClusterTree`, a ship leaving Moon Station at 10 km/s along three lanes made the
-game run 880-1100 reorders per lane, moving 36,000 bodies (up to 1078 per
-departure); with the fix there were no reorders, and only the ship itself moved
-between clusters (15-19 times per departure). The plugin logs a line whenever a
-fast ship leaves a cluster with other bodies in it. Options: `FixFastClusterMoves`
-and `FastClusterMoveSpeed`.
-
-`FixFastClusterMoves` is on by default in the client plugin and off in the server
-plugin. While fast, a ship collides with nothing outside its own cluster, which is
-only right where what moves it that fast checks its collisions, like Trade Lanes or
-a warp drive. On a server with a speed mod above 1000 m/s, a ship or a grid missile
-flying that fast under its own physics would pass through asteroids and other grids,
-so a server admin turns it on only for the first kind.
+A server running Performance answers with its configured padding even when its
+plugin is otherwise disabled, so its clients follow the server. A client that
+joins builds its first clusters with its own setting while the world loads, and
+those keep their layout until their next reorder.
 
 ## Cached MyGridConveyorSystem.Reachable
 

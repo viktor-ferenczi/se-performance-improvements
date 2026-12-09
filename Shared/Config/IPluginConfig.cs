@@ -306,13 +306,6 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
-    // A fast body leaving its Havok cluster gets a cluster of its own instead of
-    // a reorder that rebuilds and wakes nearby grids (FastClusterMove)
-    bool FixFastClusterMoves { get; set; }
-
-    // Speed in m/s above which FixFastClusterMoves counts a body as fast
-    float FastClusterMoveSpeed { get; set; }
-
     // Reorder padding around each body's box, in meters
     int PhysicsClusterPadding { get; set; }
 

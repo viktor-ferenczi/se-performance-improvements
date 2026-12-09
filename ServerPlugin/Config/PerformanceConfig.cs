@@ -361,28 +361,6 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
-    [BoolOption(
-        "A fast ship leaving its physics cluster gets a cluster of its own, instead of rebuilding the clusters around it and waking every grid within 10 km. While fast it collides with nothing outside that cluster, so turn it on only where what moves ships that fast checks their collisions (Trade Lanes, warp drives), not for speed mods",
-        Parent = "simulation"
-    )]
-    public bool FixFastClusterMoves
-    {
-        get;
-        set => SetField(ref field, value);
-    } = false;
-
-    [FloatOption(
-        100f,
-        100000f,
-        "Speed in m/s above which a ship counts as fast (plus 1%, for 3 frames in a row); it counts as slow again below 80% of it. 1000 is the cluster plugin's threshold at the default sync distance",
-        Parent = "simulation"
-    )]
-    public float FastClusterMoveSpeed
-    {
-        get;
-        set => SetField(ref field, value);
-    } = 1000f;
-
     [IntOption(
         ClusterPadding.Minimum,
         ClusterPadding.Default,
