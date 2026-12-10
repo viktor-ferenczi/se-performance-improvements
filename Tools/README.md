@@ -89,3 +89,32 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## PendingStateSync
+
+Times `FixPendingStateSync` (SE-2602) on a Magnetar Interim server (Linux) with headless
+`--bare-bones` clients joining over DirectTransport, in a claimed test slot
+(`testing/parallel-test-work` in the workspace). `rig.env` and `rig.py` hold the paths and ports;
+override them in the environment. `probe-plugin` is a source-only plugin that logs every 10 s
+the tick times and the replication server's work per tick: `FilterStateSync` and `SendUpdate`
+ms, state syncs sent and requeued, objects created, and each client's dirty queue and objects
+still loading. With `PROBE_CHECK=1` it also counts the state groups of loaded objects that are
+dirty but in no queue, whose changes would never reach the client (lost, and stuck when lost
+10 s earlier too).
+
+```bash
+export SSS_SLOT=<slot> MAGNETAR=<Magnetar install>
+Tools/PendingStateSync/clients.sh setup 6
+PSS=1 Tools/PendingStateSync/ds.sh start <Conveyor Test Heavy world> && Tools/PendingStateSync/ds.sh wait
+Tools/PendingStateSync/clients.sh start 6
+python3 Tools/PendingStateSync/drive.py 6 240 <world>     # fly and teleport around the grids
+python3 Tools/PendingStateSync/repstats.py ~/.se-test/<task>-ds0/tick.log
+python3 Tools/PendingStateSync/ab.py <world> --runs 5 --cpus 0-7   # option off and on, interleaved
+```
+
+`ab.py` restarts the server for every run and has all clients arrive at the base at once a few
+times per run, from 20 km away. It prints the `SendUpdate` and `FilterStateSync` ms per tick from
+each arrival until the clients have every object, and how long that took, with min and median
+per option. The clients are game processes too, so `run-bench.sh` can't guard a timing run:
+use a host with nothing else running.
+

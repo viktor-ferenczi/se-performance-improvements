@@ -334,6 +334,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Fix state sync of loading objects",
+        description: "When hosting a multiplayer game: sets aside the state sync of objects a client is still loading, instead of putting it back into the queue every tick (MyReplicationServer.FilterStateSync)"
+    )]
+    public bool FixPendingStateSync
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Slider(
         ClusterPadding.Minimum,
         ClusterPadding.Default,

@@ -361,6 +361,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Set aside the state sync of objects a client is still loading, instead of putting it back into the queue every tick",
+        Parent = "simulation"
+    )]
+    public bool FixPendingStateSync
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [IntOption(
         ClusterPadding.Minimum,
         ClusterPadding.Default,

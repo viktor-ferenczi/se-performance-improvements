@@ -39,6 +39,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\MergeAndPaste\MyCubeGridPatchForMergeAndPaste.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\MergeAndPaste\MyGroupsPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\MergeAndPaste\MyResourceDistributorComponentPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Network\ParkedStateGroups.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Network\PendingStateSyncPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OptionalPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\PatchHelpers.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyClusterTreePatch.cs" />

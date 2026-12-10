@@ -306,6 +306,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
+    // Sets aside the state sync of objects a client is still loading, instead of requeuing it every tick
+    bool FixPendingStateSync { get; set; }
+
     // Reorder padding around each body's box, in meters
     int PhysicsClusterPadding { get; set; }
 
