@@ -864,6 +864,72 @@ Measured on that test world with the plugin's other fixes on, main thread frame
 time at idle went from about 2.9 ms to 2.4 ms, and the lock contention seen in the
 profiler dropped by two thirds. Cache hit rate 80 to 90%.
 
+## Conveyor searches without locks
+
+Option `FixConveyorSearch`, on by default. `ConveyorSearchPatch.cs`, `PathSearch.cs`
+(SE-2594).
+
+Every conveyor search of `MyGridConveyorSystem` walks the conveyor graph breadth first with
+a `MyPathFindingSystem<IMyConveyorEndpoint>`. The game keeps one of those per thread, so
+the `lock (Pathfinding)` around each search never waits. The waiting happens one level
+down: the search marks the endpoints it has visited with a timestamp in each endpoint's
+`MyPathfindingData`, and that timestamp is stored per thread in a `Dictionary<Thread, long>`
+under a lock on the endpoint. So every visit of every search takes a lock, and searches on
+several threads at once wait for each other on every endpoint they share. In the profiles
+of SE-2588 all of it shows as `Monitor.Enter` under `MyPathFindingSystem.Enumerator.MoveNext`:
+
+- "Shroom - Heavy conveyor system" (DS, 143 mods): the Nanite Control Facility mod checks
+  gas connections with `ComputeCanTransfer` on the main thread and on worker threads at the
+  same time; the main thread spent 1.1 to 2.2 ms per tick waiting, plus stalls of 300 ms
+  and more every few seconds.
+- "Conveyor Test Heavy" (DS): the main thread's `MyAssembler.GetMasterAssembler` waits for
+  the conveyor endpoint mapping that the game recomputes on worker threads
+  (`GetPushElementsForBlock`).
+
+`PathSearch<V>` is the game's enumerator rewritten with its own visited set, pooled per
+thread, so it takes no lock and never touches `MyPathfindingData`. It visits the vertices
+in the same order and calls the vertex filter and the traversal predicates on the same
+vertices and edges in the same order. The patch replaces every method of
+`MyGridConveyorSystem` that searches with the shared enumerator: `ComputeCanTransfer`, both
+`Reachable` overloads, `AppendReachableEndpoints`, `FindReachable`,
+`FindReachableInverted`, `ConveyorSystemItemAmount`, `GetPullElementsForBlock` and
+`GetPushElementsForBlock`. They set the same thread static traversal state (player, item,
+inverted conductivity) as the game. `ComputeCanTransfer` stops at the first endpoint found
+instead of collecting all of them. The prefixes run after the reachability cache of
+`FixConveyor` and leave its cache hits alone. Mods and other plugins reach the same
+methods through `IMyInventory.CanTransferItemTo`, `IsConnectedTo` and `TransferItemTo`,
+and Unified Storage calls `ComputeCanTransfer`, `Reachable` and `FindReachable` directly.
+
+How it was checked:
+
+- `PathSearchTest` compares `PathSearch` with the game's own `MyPathFindingSystem` on 4000
+  random graphs with one-way and broken edges, blocked vertices and edges and output
+  filters: the same vertices in the same order and the same predicate calls.
+- `Tools/ConveyorSearch/rig.py` and `client_test.py` load a world with the conveyor probe.
+  In one tick the probe runs a sample of all the queries above with the option off, then
+  on, and compares every result. Dedicated server: Conveyor Test Heavy (10669 endpoints)
+  448,200 results and Shroom (143 mods, 9531 endpoints) 298,800 results, no difference.
+  Offline client, Conveyor Test Heavy, with `FixConveyor` off and on: 224,100 results
+  each, no difference. The same queries took 25 to 40% less time on one thread.
+- Item flow: Conveyor Test Heavy on a dedicated server for 11 minutes with the option off,
+  on and off again. The inventory totals of every item type, taken every minute, were
+  identical in all three runs.
+
+Timing, `Tools/ConveyorSearch/ab.py`: Shroom on a dedicated server, 5 runs with the option
+off and 5 on, interleaved, each measured for 3 minutes after 90 s of warm-up, the server
+pinned to cores 0-3,12-15. These are provisional: the host ran other tests at the same time
+(load up to 42 on 24 threads). The final numbers are for SE-2608.
+
+| | option off | option on |
+| --- | --- | --- |
+| 10 s windows with a tick over 100 ms (of 18) | 10 to 14 | 0 to 4 |
+| longest tick | 332 to 1668 ms | 79 to 122 ms |
+| main thread busy time per tick, median of runs | 10.6 ms | 9.4 ms |
+| simulation updates per second | 46.8 to 58.3 | 58.6 to 60.0 |
+
+The stalls are gone; the average busy time changes much less, because most ticks did not
+wait before either.
+
 ## Toolbar block group actions
 
 While the player sits in a cockpit, the game refreshes every item of its toolbar

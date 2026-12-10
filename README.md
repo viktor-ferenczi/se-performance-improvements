@@ -41,6 +41,7 @@ the code that implements them is organized.
 - Cache wind turbine atmosphere checks
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
+- Conveyor searches on several threads at once (the game's own, and mods scanning in parallel) no longer wait for each other on every conveyor port they pass
 - Cache the toolbar actions of large block groups while seated
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups)

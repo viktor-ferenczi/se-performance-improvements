@@ -248,6 +248,7 @@ namespace Shared.Patches
             MyWindTurbinePatch.Update();
             MySolarGameLogicComponentPatch.Update();
             MyGridConveyorSystemPatch.Update();
+            ConveyorSearchPatch.Update();
             MyAssemblerPatch.Update();
             MyToolbarItemTerminalGroupPatch.Update();
             MyGridTerminalSystemPatch.Update();

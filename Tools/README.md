@@ -89,3 +89,26 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## ConveyorSearch
+
+Checks `FixConveyorSearch` (SE-2594): the conveyor search results must not change, and the main
+thread should wait less. `probe-plugin` is a source-only plugin (`ConveyorProbe.xml`) that writes
+into `CONVEYOR_PROBE_DIR`: `ticks.log` (tick rate, tick time and the main thread's busy time per
+tick in `MySession.Update`, every 10 s), `totals.tsv` (every item type's total over all
+inventories, every minute) and, with `CONVEYOR_PROBE_PASSES=N`, `compare.log`: N passes that run
+a sample of every patched query with the option off and on in the same tick and count the
+results that differ.
+
+- `rig.py <world> --tag NAME [--passes 3] [--option FixConveyorSearch=false] [--seconds 600]
+  [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot
+  (`CONVEYOR_SLOT`) with Performance from this checkout and the probe. Results go to
+  `~/.se-test/<task>-ds0/runs/NAME`.
+- `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
+  client with the client plugin, loaded through the Remote plugin. Needs httpx;
+  `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar
+  can't find it.
+- `ab.py <world> --name NAME [--runs 5] [--cpus LIST] [--bench]`: interleaved timing runs with
+  the option off and on; prints each run's main thread busy time per tick and the minimum and
+  median per side.
+- `flow.py <run dir>...`: the item totals of several runs at the last common minute.

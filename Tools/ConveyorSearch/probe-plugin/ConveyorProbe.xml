@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>conveyor-probe</Id>
+  <RepoId>local/conveyor-probe</RepoId>
+  <FriendlyName>Conveyor probe (FixConveyorSearch measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: compares conveyor search results with FixConveyorSearch off and on, logs tick times and inventory totals</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>
