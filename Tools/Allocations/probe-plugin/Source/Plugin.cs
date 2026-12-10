@@ -7,9 +7,9 @@ using System.Threading;
 using HarmonyLib;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
-using VRage.Game.Entity;
 using SpaceEngineers.Game.Entities.Blocks;
 using SpaceEngineers.Game.ModAPI.Ingame;
+using VRage.Game.Entity;
 using VRage.Plugins;
 using VRage.Utils;
 
