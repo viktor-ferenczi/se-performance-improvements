@@ -1,14 +1,14 @@
-"""Ore detector check (SE-1607): loads a world with Earth offline on a headless, isolated
+"""Ore detector check (SE-1607, DIS-0151): loads a world with Earth offline on a headless, isolated
 Pulsar client (Interim, .NET 10) with the client plugin of this checkout and the probe in
 probe-plugin, and prints the probe's summary. In an offline game the client is the server too,
-so this covers both sides. See probe-plugin/Source/Plugin.cs for what is checked.
+so this covers both features. See probe-plugin/Source/Plugin.cs for what is checked.
 
     ORE_SLOT=31 uv run --no-project --with httpx python3 client_test.py <world dir>
         [--reps N] [--timing-only] [--bench] [--taskset CPUS]
 
 --reps N       repetitions of each timed query, vanilla and patched interleaved (default 3; final
                numbers take at least 5, see the timing protocol of SE-2583)
---timing-only  only the vanilla/patched comparisons, no other checks
+--timing-only  only the vanilla/patched comparisons, no other checks (no GPS checks either)
 --bench        runs under run-bench.sh (alone with its game on the machine) instead of run-test.sh
 --taskset CPUS pins the client to these CPUs, e.g. 0-11 for the performance cores of msi
 The minimum and median job CPU per query of each spot and range are printed at the end.
@@ -39,7 +39,9 @@ TASK = (HOME / f".se-test/slots/{SLOT}/owner").read_text().strip()
 PULSAR = HOME / f".se-test/{TASK}-c0"
 APPDATA = HOME / f".se-test/{TASK}-c0-data"
 PROBE_DIR = APPDATA / "probe"
-OPTIONS = {"FixOreDetector": "true"}
+OPTIONS = {
+    "FixOreDetector": "true"
+}  # OreDetectorGps stays off: the probe turns it on after the off check
 
 
 def register_source(sources: Path, name: str, folder: Path, file: str) -> None:

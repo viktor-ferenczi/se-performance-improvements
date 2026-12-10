@@ -254,6 +254,7 @@ namespace Shared.Patches
             MyGridTerminalSystemPatch.Update();
             MyStorageExtensionsPatch.Update();
             MyOreDepositGroupPatch.Update();
+            OreGps.Update();
             MyGridTargetingPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
