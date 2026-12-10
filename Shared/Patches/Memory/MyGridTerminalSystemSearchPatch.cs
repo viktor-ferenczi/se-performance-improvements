@@ -35,7 +35,7 @@ namespace Shared.Patches
             () => Config.Enabled && Config.FixMemory
         );
 
-#if NET
+#if NETCOREAPP
         private static bool Prepare() => Optional.Prepare();
 
         public static void Update() => Optional.Update();
@@ -51,7 +51,7 @@ namespace Shared.Patches
 
         private static bool NameContains(StringBuilder name, string value)
         {
-#if NET
+#if NETCOREAPP
             var length = name.Length;
             var chars = buffer;
             if (chars == null || chars.Length < length)

@@ -1,5 +1,5 @@
 using System;
-#if NET
+#if NETCOREAPP
 using System.IO;
 #endif
 
@@ -10,13 +10,13 @@ namespace Shared.Tools;
 // thread's status it brings along. Returns -1 where it can't, so callers fall back.
 public static class ProcStatus
 {
-#if NET
+#if NETCOREAPP
     private static readonly byte[] Key = "VmData:"u8.ToArray();
 #endif
 
     public static long PrivateMemorySize()
     {
-#if NET
+#if NETCOREAPP
         if (!OperatingSystem.IsLinux())
             return -1;
 
@@ -37,7 +37,7 @@ public static class ProcStatus
 #endif
     }
 
-#if NET
+#if NETCOREAPP
     // "VmData:\t  123456 kB" in bytes, or -1
     public static long ParseVmData(ReadOnlySpan<byte> status)
     {
