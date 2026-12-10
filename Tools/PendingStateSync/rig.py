@@ -35,19 +35,23 @@ def spawn(client: RemoteAPI, timeout: float = 600) -> bool:
             pass
         try:
             screens = client.list_screens()
-            med = next((s.get("index", k) for k, s in enumerate(screens) if "Medical" in s.get("type", "")), None)
+            med = next((s["index"] for s in screens if "Medical" in s.get("type", "")), None)
             if med is not None:
-                # a new player picks a faction first (Join), then a spawn point
-                try:
+                controls = [c for c in client.get_screen(med)["controls"] if c.get("visible")]
+                buttons = {(c.get("properties") or {}).get("text") for c in controls if c["type"] == "MyGuiControlButton"}
+                table = next(c for c in controls if c["name"] == "Table")
+                rows = table["properties"]["rows"]
+                if "Join" in buttons:
+                    # a new player picks a faction first: the first one with a tag, not "No faction"
+                    row = next((r["index"] for r in rows if r["cells"][0]), 0)
+                    client.control_set("Table", row, screen=med)
+                    time.sleep(1)
                     client.control_click(text="Join", screen=med)
-                except Exception:
-                    pass
-                try:
-                    client.control_set("m_respawnsTable", 0, screen=med)
+                elif "Respawn" in buttons and rows:
+                    # then a spawn point
+                    client.control_set("Table", 0, screen=med)
                     time.sleep(1)
                     client.control_click(text="Respawn", screen=med)
-                except Exception:
-                    pass
         except Exception:
             pass
         time.sleep(3)
