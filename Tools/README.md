@@ -89,3 +89,26 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## OreDetector
+
+Checks the ore detector query within the range (SE-1607) and the ore GPS lines (DIS-0151) in
+game, with `probe-plugin` (source-only plugin, Id `ore-probe`) and a world with Earth and
+procedural asteroids, such as a Star System start.
+
+- `client_test.py` loads the world offline on a headless Pulsar client. At six Earth spots and
+  an asteroid it runs fresh ore detector queries with `FixOreDetector` off and on, at 50, 150
+  and 250 m, and compares the deposit cells, the cells read and the job time (`compare.tsv`).
+  It also checks a rotated asteroid, then builds an ore detector and checks its GPS lines,
+  their period, the mod storage and the trimming.
+- `mp_test.py` runs a Magnetar server with DirectTransport and the server plugin
+  (`OreDetectorGps` on) and the same client joining it with the client plugin (option left
+  off). The server builds three detectors, the client checks the lines it gets, sets one
+  detector's slider, and is refused on a detector it has no access to.
+
+```bash
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world>
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/mp_test.py <world> [earth1]
+```
+
+Both print PASS or FAIL lines and exit 1 on a failure.

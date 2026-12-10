@@ -1011,3 +1011,69 @@ Normal loads, where the sector comes from the `.sbsB5` and only the checkpoint a
 definitions are XML, gain less: the median of four loads went from 5.6 s to 5.2 s and from
 4.3 s to 4.1 s. The `.sbsB5` the game writes straight from the parsed XML sector was
 byte-identical with the fix off and on for both worlds.
+
+## Ore detector query within the range
+
+Option `FixOreDetector`, on by default. `MyOreDepositGroupPatch.cs`, `OreQuery.cs`,
+`OreQueryCells.cs` (SE-1607).
+
+An ore detector on the grid the local player controls queries the voxels around it every
+100 frames, on worker threads. `MyOreDepositGroup.UpdateDeposits` takes the bounding box of
+the detection sphere in 32 m cells and starts four `MyDepositQuery` jobs on its X and Y
+halves. Each half is `low..low+n` and `low+n..low+2n` with `n = (high - low) / 2`, so the
+middle column is read twice, and when `high - low` is odd the last column is never read.
+`MyDepositQuery.DoWork` reads every cell of its quarter, corners included: one LOD2 content
+read per cell, plus a LOD2 material read with `PreciseOrePositions` for every cell with
+rock. The corners hold about half the cells of the box, and they put ore markers on the HUD
+up to 1.7 times the range away.
+
+The patch replaces `UpdateDeposits` with the same logic that splits the box into
+`low..middle-1` and `middle..high`, and transpiles `DoWork` to call
+`OreQuery.ProcessCellInSphere` instead of `ProcessCell`. That skips every cell with no point
+within the range (an exact box to sphere distance), so every deposit within the range is
+still found. The box is placed with the voxel map's rotation. Vanilla places it along the
+world axes from `PositionLeftBottomCorner`, which reads the wrong part of a rotated
+asteroid; planets and the vanilla asteroids have no rotation, so for them the box is the
+same as before.
+
+Measured with `Tools/OreDetector/client_test.py` on an offline headless Linux client (a
+desktop also running other tests, so the times are rough), "Automatic Ore Pickup Test"
+world, six Earth surface spots and the largest asteroid, fresh detector components with
+the option off and on:
+
+| | cells read | job CPU per query |
+| --- | --- | --- |
+| Earth, 50 m | 64-144 -> 44-53 | 3-7 ms -> 2-3 ms |
+| Earth, 150 m | 1100-1584 -> 655-674 | 29-60 ms -> 19-29 ms |
+| Earth, 250 m | 4352-5508 -> 2612-2637 | 102-188 ms -> 65-100 ms |
+| asteroid, 250 m | 5524 -> 2627 | 197 ms -> 100 ms |
+
+Every deposit cell within the range that vanilla found was found again, with the same
+ores, at every spot and range. At one spot the patch found three more, in the column
+vanilla never reads. The farthest marker at 250 m went from up to 370 m to at most 284 m.
+
+## Ore GPS lines
+
+Option `OreDetectorGps`, off by default. `OreGps.cs`, `OreGpsList.cs` (DIS-0151).
+
+Each ore detector gets an **Ore GPS lines** slider and terminal property (`OreGpsLines`),
+0 to 100, 0 by default. With N above 0 the server queries the detector's range every 10
+seconds, give or take one so that detectors don't all query in the same frame, and keeps
+the N latest unique ore positions as GPS lines (`GPS:Iron:x:y:z:`) in the block's custom
+info. A position is unique per voxel map, 32 m cell and ore; a new one goes to the end and
+the oldest drops off. The query is the one above, so with `FixOreDetector` on it reads only
+the range. It needs the detector working, and it runs whether anyone sits in the grid or
+not.
+
+Vanilla never queries ores on a dedicated server, and the custom info is built separately
+by every game. So the server sends N and the lines on channel 57163 to the clients that run
+this plugin; they show both and send their slider changes back, which the server takes
+only from a player with access to the block. A client shows the slider only once the
+server said the feature is on. Players with a vanilla client see neither, but their
+scripts read the lines from `CustomInfo` on the server. N is kept in the block's mod
+storage under its own key. `MyModStorageComponent.Serialize` saves only the keys that a mod
+storage definition registers, so the patch takes the key out before it and adds it to the
+saved builder after it.
+
+The cost is one query per detector with lines every 10 seconds: about 8 ms of worker CPU
+per second for a 250 m detector on a planet, a tenth of that on an asteroid.
