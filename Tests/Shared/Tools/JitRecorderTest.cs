@@ -5,6 +5,11 @@ using Xunit;
 
 namespace Tests.Shared.Tools;
 
+// JIT events are process-wide: tests running in parallel would add their own compiles
+[CollectionDefinition(nameof(JitRecorderTests), DisableParallelization = true)]
+public class JitRecorderCollection { }
+
+[Collection(nameof(JitRecorderTests))]
 public class JitRecorderTests
 {
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -37,6 +42,8 @@ public class JitRecorderTests
         Assert.False(
             list.Contains(new MethodRef(generic.Module.ModuleVersionId, generic.MetadataToken))
         );
+        // Draining takes every event queued so far
+        recorder.DrainInto(list);
         Assert.Equal(0, recorder.Count);
     }
 }
