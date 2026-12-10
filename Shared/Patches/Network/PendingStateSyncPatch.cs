@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using HarmonyLib;
@@ -29,11 +30,13 @@ namespace Shared.Patches
     // 13 thousand of them for a 20 thousand block base, which made FilterStateSync take 4 to 9
     // ms per tick with 6 clients arriving, compared to 1.3 ms once they had the base.
     //
-    // This sets those entries aside per client and object instead, and queues them again once
-    // the client has the object, scheduled the same way the game reschedules an entry. Entries
-    // of objects the client confirmed are sent as before. The rest of FilterStateSync is the
-    // game's code, except that it reuses one list instead of taking a new one from the pool on
-    // every call without returning it.
+    // This sets those entries aside per client and object instead, and queues them again when
+    // the client confirms the object (ReplicableReady), scheduled the same way the game
+    // reschedules an entry. So the dirty entries of every object the client has are in its
+    // queue, as without the patch. Each FilterStateSync also queues the entries of objects
+    // confirmed some other way, by a plugin that clears IsPending itself. The rest of
+    // FilterStateSync is the game's code, except that it reuses one list instead of taking a new
+    // one from the pool on every call without returning it.
     //
     // Only the server runs this: dedicated servers, and hosted multiplayer games.
     [HarmonyPatch(typeof(MyReplicationServer))]
@@ -67,6 +70,9 @@ namespace Shared.Patches
 
         private static readonly List<MyStateDataEntry> Taken = new List<MyStateDataEntry>();
 
+        // Entries let go of, to queue again
+        private static readonly List<MyStateDataEntry> Released = new List<MyStateDataEntry>();
+
         [HarmonyPrefix]
         [HarmonyPatch(nameof(MyReplicationServer.FilterStateSync))]
         private static bool FilterStateSyncPrefix(MyReplicationServer __instance, MyClient client)
@@ -83,9 +89,13 @@ namespace Shared.Patches
 
             server.ApplyDirtyGroups();
 
+            // Objects the client has by now without a ReplicableReady
             ParkedByClient.TryGetValue(client, out var parked);
             if (parked != null && parked.Count != 0)
-                parked.ReleaseReady(entry => Schedule(server, client, entry));
+            {
+                parked.TakeReady(Released);
+                ScheduleReleased(server, client);
+            }
 
             var sent = 0;
             MyPacketDataBitStreamBase data = null;
@@ -172,6 +182,87 @@ namespace Shared.Patches
             list.Clear();
         }
 
+        // The client confirms an object: its entries go back into the queue at once, so they are
+        // there like without the patch even while FilterStateSync does not run for the client
+        // (it waits for acks while the client is busy loading). The prefix reads the object's id
+        // ahead of the game and puts the packet back where it was.
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(MyReplicationServer.ReplicableReady))]
+        private static void ReplicableReadyPrefix(
+            MyReplicationServer __instance,
+            MyPacket packet,
+            out ReadyObject __state
+        )
+        {
+            __state = default;
+            if (ParkedByClient.Count == 0)
+                return;
+            if (
+                !__instance.m_clientStates.TryGetValue(packet.Sender, out var client)
+                || !ParkedByClient.ContainsKey(client)
+            )
+                return;
+
+            var stream = packet.BitStream;
+            var position = stream.BitPosition;
+            try
+            {
+                var id = stream.ReadNetworkId();
+                if (__instance.GetObjectByNetworkId(id) is IMyReplicable replicable)
+                    __state = new ReadyObject(client, replicable);
+            }
+            catch
+            {
+                // A broken packet: the game's own read reports it
+            }
+            finally
+            {
+                stream.SetBitPositionRead(position);
+            }
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MyReplicationServer.ReplicableReady))]
+        private static void ReplicableReadyPostfix(
+            MyReplicationServer __instance,
+            ReadyObject __state
+        )
+        {
+            if (
+                __state.Client != null
+                && ParkedByClient.TryGetValue(__state.Client, out var parked)
+                && parked.TakeIfReady(__state.Replicable, Released)
+            )
+                ScheduleReleased(__instance, __state.Client);
+        }
+
+        private readonly struct ReadyObject
+        {
+            public readonly MyClient Client;
+            public readonly IMyReplicable Replicable;
+
+            public ReadyObject(MyClient client, IMyReplicable replicable)
+            {
+                Client = client;
+                Replicable = replicable;
+            }
+        }
+
+        // Queues the released entries again. Queueing may remove objects for the client (ones out
+        // of its range), whose entries are then skipped, and their parked entries dropped.
+        private static void ScheduleReleased(MyReplicationServer server, MyClient client)
+        {
+            try
+            {
+                foreach (var entry in Released)
+                    Schedule(server, client, entry);
+            }
+            finally
+            {
+                Released.Clear();
+            }
+        }
+
         // Queued again the way the game requeues a taken entry: if the client still has the group
         // and it is still dirty for the client
         private static void Schedule(
@@ -214,7 +305,10 @@ namespace Shared.Patches
             if (MyMultiplayer.Static?.ReplicationLayer is MyReplicationServer server)
             {
                 foreach (var pair in ParkedByClient)
-                    pair.Value.ReleaseAll(entry => Schedule(server, pair.Key, entry));
+                {
+                    pair.Value.TakeAll(Released);
+                    ScheduleReleased(server, pair.Key);
+                }
             }
 
             ParkedByClient.Clear();
