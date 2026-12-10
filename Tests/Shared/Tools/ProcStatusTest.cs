@@ -18,16 +18,19 @@ public class ProcStatusTest
         Assert.Equal(-1, ProcStatus.ParseVmData(Encoding.ASCII.GetBytes("Name:\ttest\n")));
     }
 
-    // The same value as Process.PrivateMemorySize64, give or take what moved in between
+    // The same value as Process.PrivateMemorySize64. Other tests run in parallel and grow the
+    // heap, so the read is bracketed by two reads of the reference, with some slack.
     [Fact]
     public void MatchesProcessOnLinux()
     {
         if (!OperatingSystem.IsLinux())
             return;
 
-        var expected = Process.GetCurrentProcess().PrivateMemorySize64;
+        const long slack = 16 * 1024 * 1024;
+        var before = Process.GetCurrentProcess().PrivateMemorySize64;
         var actual = ProcStatus.PrivateMemorySize();
-        Assert.InRange(actual, expected - 16 * 1024 * 1024, expected + 16 * 1024 * 1024);
+        var after = Process.GetCurrentProcess().PrivateMemorySize64;
+        Assert.InRange(actual, Math.Min(before, after) - slack, Math.Max(before, after) + slack);
     }
 
     [Fact]
