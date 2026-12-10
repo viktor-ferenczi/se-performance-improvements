@@ -474,6 +474,11 @@ class Client:
                             self.api.control_click(text="Respawn", screen=index)
                         except Exception:  # noqa: BLE001 -- a joining player gets Join
                             self.api.control_click(text="Join", screen=index)
+                    elif table:
+                        # A new player joining a server picks a faction first: its table has
+                        # the factions, and Join spawns the player
+                        self.api.control_set(table, 0, screen=index)
+                        self.api.control_click(text="Join", screen=index)
             except Exception:  # noqa: BLE001 -- screens come and go while spawning
                 pass
             time.sleep(2)

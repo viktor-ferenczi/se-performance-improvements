@@ -119,7 +119,10 @@ How much game-thread time the JIT costs once a world is loaded, and which method
   `arrivals.tsv` lists the arrivals; `arrivals.py LABEL=<probe dir> ...` sums the game thread's
   JIT and the longest update in the 10 s after each. Every run deletes the method list
   `PrecompileMethods` recorded before (`--keep-method-list` keeps it), so the runs compare
-  first arrivals.
+  first arrivals. `rig.py stream <world> --spawn N` measures streaming instead: a vanilla DS
+  with Direct Transport and a headless client that joins it. The server's probe spawns the
+  prefabs 1.5 km above the client's player, so they reach the client by replication, and
+  `arrivals.py LABEL=<client probe>,<server probe>` lines them up with the client's ticks.
 - `analyze.cs` (`dotnet run analyze.cs -- <trace> <out dir>`, also takes an ETW `.etl`) writes
   `report.md`: ticks over budget and the JIT share of them, JIT by phase, thread and tier
   (tier 0, OSR, instrumented, tier 1), JIT per minute of play, the ticks and methods with the
