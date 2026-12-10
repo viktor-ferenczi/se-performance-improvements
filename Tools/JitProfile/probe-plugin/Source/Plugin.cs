@@ -158,6 +158,13 @@ public static class Probe
             long loadMs = (long)
                 (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
             ProbeEvents.Log.Ready(loadMs);
+            // Starting a profile again saves the one recorded so far: the game's own
+            // StartProfile at startup records the load, and on Linux no exit path saves it
+            if (Environment.GetEnvironmentVariable("JIT_PROBE_WRITE_PROFILE") == "1")
+            {
+                System.Runtime.ProfileOptimization.StartProfile("Startup.profile");
+                Log("multicore JIT profile written");
+            }
             Log(
                 FormattableString.Invariant(
                     $"world ready after {loadMs / 1000.0:F1} s; game thread JIT {threadJit / 1000.0:F0} ms in {threadMethods} methods, process JIT {allJit / 1000.0:F0} ms in {allMethods} methods, GC pauses {pause / 1000.0:F0} ms"

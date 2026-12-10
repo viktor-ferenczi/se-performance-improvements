@@ -13,6 +13,10 @@ analyze.cs.
 --bench     runs under run-bench.sh (alone on the machine) instead of run-test.sh; use it when the
             tick times matter, not only the JIT counts and methods
 --no-trace  only the probe: ticks.tsv and the probe.log summaries, no method names
+--write-profile  makes the probe save the multicore JIT profile (Startup.profile) recorded from
+            startup until the world is ready; the next run plays it back
+--keep-profile   keeps the Startup.profile an earlier run left; by default it is deleted first,
+            so a run doesn't depend on the one before
 --env NAME=VALUE  sets an environment variable for the game only (repeatable), for example
             DOTNET_TC_QuickJitForLoops=0 or DOTNET_TieredPGO=0 to try the runtime's JIT knobs
 Client only:
@@ -154,6 +158,7 @@ class Server:
     data = root / "data"
     probe = root / "probe"
     log = root / "server.log"
+    data_root = data
     marker = str(config)
 
     def configure(self, world: Path, performance: bool, options: list[str]) -> None:
@@ -238,6 +243,7 @@ class Client:
     appdata = HOME / f".se-test/{TASK}-c0-data"
     root = appdata
     probe = appdata / "probe"
+    data_root = appdata
     log = appdata / "launch.out"
     marker = str(appdata)
     port = 25000 + 10 * SLOT
@@ -532,6 +538,8 @@ def main():
     ap.add_argument("--no-trace", action="store_true")
     ap.add_argument("--ram", default=None, help="GiB for the RAM guard (default 6)")
     ap.add_argument("--env", action="append", default=[])
+    ap.add_argument("--write-profile", action="store_true")
+    ap.add_argument("--keep-profile", action="store_true")
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--tour", type=int, default=0)
     args = ap.parse_args()
@@ -543,6 +551,10 @@ def main():
         target.render = not args.no_render
     stop(None, target.marker)
     target.configure(args.world.resolve(), args.performance, args.option)
+    if not args.keep_profile:
+        (target.data_root / "ProfileOptimization/Startup.profile").unlink(
+            missing_ok=True
+        )
     shutil.rmtree(target.probe, ignore_errors=True)
     target.probe.mkdir(parents=True)
 
@@ -556,6 +568,7 @@ def main():
             **dict(e.split("=", 1) for e in args.env),
             "JIT_PROBE_DIR": str(target.probe),
             "JIT_PROBE_SECONDS": str(args.seconds),
+            "JIT_PROBE_WRITE_PROFILE": "1" if args.write_profile else "0",
         },
         stdout=open(target.log, "w"),
         stderr=subprocess.STDOUT,
