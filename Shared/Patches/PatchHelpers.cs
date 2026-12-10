@@ -211,6 +211,7 @@ namespace Shared.Patches
         {
             MySandboxGamePatchForVoxelPreload.Configure();
             XmlSerializationReaderPatch.Configure();
+            PhysicsClusterSettings.ApplyLocal();
         }
 
         // Called after loading configuration, but before patching
@@ -235,17 +236,17 @@ namespace Shared.Patches
             // MyTerminalBlockPatch.Configure();
 
             Statistics.Configure();
-
-            // FIXME: Make this configurable!
-            // PhysicsFixes.SetClusterSize(3000f);
         }
 
         // Called on every update
         public static void PatchUpdates()
         {
+            PhysicsClusterSettings.Update();
             MyDefinitionIdToStringPatch.Update();
             MySafeZonePatch.Update();
             MySessionComponentSafeZonesPatch.Update();
+            SafeZoneLoopPatch.Update();
+            MyEntity3DSoundEmitterPatch.Update();
             MyWindTurbinePatch.Update();
             MySolarGameLogicComponentPatch.Update();
             MyGridConveyorSystemPatch.Update();
@@ -257,6 +258,20 @@ namespace Shared.Patches
             MyGridTargetingPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
+            MyReplicationServerPatch.Update();
+            MyLandingGearPatch.Update();
+            MySessionComponentSmartUpdaterPatch.Update();
+            MyInventoryPatch.Update();
+            MyHudMarkerRenderPatch.Update();
+            MyHudLocationMarkersPatch.Update();
+            MyTextsPatch.Update();
+            MyHudMarkerRenderScenarioPatch.Update();
+            MyThrustPatch.Update();
+            MyRefineryPatch.Update();
+            MyInventoryVolumePatch.Update();
+            MySessionUpdateComponentsPatch.Update();
+            MyGridTerminalSystemSearchPatch.Update();
+            InventoryMassPatch.Update();
             ScriptRunner.Update();
             ScriptScheduler.Update();
             ScriptQuota.Update();

@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>sleep-probe</Id>
+  <RepoId>local/sleep-probe</RepoId>
+  <FriendlyName>Sleep probe (SE-2601 measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: counts the forced sleep checks per tick and logs tick times</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>
