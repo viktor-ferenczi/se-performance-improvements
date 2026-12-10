@@ -186,6 +186,8 @@ behavior:
   them, but it never returned the groups and the grouped markers to its pool, so it made new
   ones every frame. They now go back to the pool after the draw. This was about half of the
   client's allocations near a base with many antennas.
+  Sorting the markers of a group compared their types with `Enum.CompareTo`, which boxes
+  both values on every comparison. The sort now compares the numbers behind the enum.
 
 Two of the plugin's own patches allocated too: the linear target group refresh below made a
 delegate and a closure per grid it grouped, the largest single source on a server with many
