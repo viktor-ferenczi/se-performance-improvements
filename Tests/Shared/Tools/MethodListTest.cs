@@ -87,9 +87,9 @@ public class MethodListTests
         // A token of no method in this module
         list.Add(new MethodRef(Ref(nameof(Target)).Mvid, 0x06ffffff), "Tests", "");
 
-        var result = list.Prepare(MethodList.LoadedModules(), CancellationToken.None);
+        var result = MethodList.Prepare(list.Methods, MethodList.LoadedModules(), CancellationToken.None);
         Assert.Equal(1, result.Prepared);
-        Assert.Equal(1, result.NotLoaded);
+        Assert.Single(result.NotLoaded);
         Assert.Equal(1, result.Failed);
     }
 }

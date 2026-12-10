@@ -54,7 +54,9 @@ public static class MethodPrecompiler
     private static readonly object FileLock = new object();
 
     private static bool sessionActive;
+    private static bool subscribed;
     private static CancellationTokenSource cancel;
+    private static ManualResetEventSlim worldReady;
     private static string listPath;
     private static long nextFlush;
 
@@ -63,24 +65,43 @@ public static class MethodPrecompiler
     private static JitRecorder recorder;
 #endif
 
+    private static bool Enabled => Config.Enabled && Config.PrecompileMethods;
+
     // Called on every update from the main thread
     public static void Update()
     {
-        var active =
-            Config.Enabled && Config.PrecompileMethods && MySession.Static?.Ready == true;
+        if (!subscribed)
+        {
+            // Raised on the game thread by every kind of session load, once the definitions
+            // and the mods' scripts are loaded, before the entities are
+            // (by reflection: the publicized game assembly makes the plain event name
+            // ambiguous with its backing field)
+            subscribed = true;
+            Action loading = () =>
+            {
+                if (Enabled)
+                    StartSession();
+            };
+            Action unloading = EndSession;
+            typeof(MySession).GetEvent("OnLoading").AddEventHandler(null, loading);
+            typeof(MySession).GetEvent("OnUnloading").AddEventHandler(null, unloading);
+        }
 
-        if (!active)
+        if (!Enabled)
         {
             if (sessionActive)
                 EndSession();
             return;
         }
 
-        if (!sessionActive)
-        {
-            StartSession();
+        if (MySession.Static?.Ready != true)
             return;
-        }
+
+        // Turned on in the middle of a session
+        if (!sessionActive)
+            StartSession();
+
+        worldReady.Set();
 
         var now = Stopwatch.GetTimestamp();
         if (now < nextFlush)
@@ -94,6 +115,9 @@ public static class MethodPrecompiler
 
     private static void StartSession()
     {
+        if (sessionActive)
+            EndSession();
+
         sessionActive = true;
         nextFlush = Stopwatch.GetTimestamp() + FlushIntervalMs * Stopwatch.Frequency / 1000;
 
@@ -101,8 +125,10 @@ public static class MethodPrecompiler
         var types = WarmupTypes();
 
         cancel = new CancellationTokenSource();
+        worldReady = new ManualResetEventSlim();
         var token = cancel.Token;
-        var thread = new Thread(() => Run(types, token))
+        var ready = worldReady;
+        var thread = new Thread(() => Run(types, ready, token))
         {
             Name = "Performance precompile",
             IsBackground = true,
@@ -113,9 +139,11 @@ public static class MethodPrecompiler
 
     private static void EndSession()
     {
+        if (!sessionActive)
+            return;
+
         sessionActive = false;
-        cancel?.Cancel();
-        cancel = null;
+        cancel.Cancel();
 
         var recorded = DrainRecorder();
 #if NETCOREAPP
@@ -129,7 +157,10 @@ public static class MethodPrecompiler
             Save(recorded);
     }
 
-    private static void Run(List<Type> types, CancellationToken token)
+    // Starts while the world loads: the listed methods of the assemblies loaded by then, and
+    // the serializers. Once the world is ready, the methods of the assemblies loaded since,
+    // like those of mods compiled late, then the recording starts.
+    private static void Run(List<Type> types, ManualResetEventSlim ready, CancellationToken token)
     {
         try
         {
@@ -140,18 +171,24 @@ public static class MethodPrecompiler
             lock (FileLock)
                 list = MethodList.Read(listPath);
 
-            var modules = MethodList.LoadedModules();
-            var result = list.Prepare(modules, token);
+            var first = MethodList.Prepare(list.Methods, MethodList.LoadedModules(), token);
             var listMs = stopwatch.ElapsedMilliseconds;
 
             var warmed = WarmUpSerializers(types, token);
             var warmupMs = stopwatch.ElapsedMilliseconds - listMs;
 
+            ready.Wait(token);
+            var second = MethodList.Prepare(first.NotLoaded, MethodList.LoadedModules(), token);
+
             Log.Info(
-                $"Precompiled {result.Prepared} listed methods in {listMs} ms ({result.NotLoaded} not loaded, {result.Failed} failed), warmed up the serializers of {warmed} of {types.Count} types in {warmupMs} ms"
+                $"Precompiled {first.Prepared} listed methods in {listMs} ms while loading and {second.Prepared} more once the world was ready ({second.NotLoaded.Count} not loaded, {first.Failed + second.Failed} failed), warmed up the serializers of {warmed} of {types.Count} types in {warmupMs} ms"
             );
 
             StartRecorder(token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The session ended first
         }
         catch (Exception e)
         {
@@ -251,14 +288,18 @@ public static class MethodPrecompiler
         }
     }
 
-    // The object builder types to warm up: every block type defined in the world, and the
-    // grid and character which hold them
+    // The object builder types to warm up: every block type defined in the world, the grid and
+    // character which hold them, and the root objects of a save
     private static List<Type> WarmupTypes()
     {
         var types = new HashSet<Type>
         {
             typeof(MyObjectBuilder_CubeGrid),
             typeof(MyObjectBuilder_Character),
+            // What a save writes
+            typeof(MyObjectBuilder_Sector),
+            typeof(MyObjectBuilder_Checkpoint),
+            typeof(MyObjectBuilder_SessionSettings),
         };
 
         try

@@ -165,31 +165,34 @@ public sealed class MethodList
         return modules;
     }
 
-    public struct PrepareResult
+    public sealed class PrepareResult
     {
         public int Prepared;
-        public int NotLoaded;
         public int Failed;
+
+        // The methods of the assemblies which were not loaded, to try again later
+        public readonly List<MethodRef> NotLoaded = new List<MethodRef>();
     }
 
     // Compiles every listed method of the loaded assemblies. Methods of assemblies which are not
     // loaded are skipped, never loaded from here. RuntimeHelpers.PrepareMethod compiles the
     // method (on .NET the same tier 0 code its first call would get) without running it or its
     // type's static constructor, and does nothing to a method which is already compiled.
-    public PrepareResult Prepare(
+    public static PrepareResult Prepare(
+        IEnumerable<MethodRef> methods,
         IReadOnlyDictionary<Guid, Module> modules,
         CancellationToken cancel
     )
     {
         var result = new PrepareResult();
-        foreach (var method in entries.Keys)
+        foreach (var method in methods)
         {
             if (cancel.IsCancellationRequested)
                 break;
 
             if (!modules.TryGetValue(method.Mvid, out var module))
             {
-                result.NotLoaded++;
+                result.NotLoaded.Add(method);
                 continue;
             }
 
@@ -212,8 +215,8 @@ public sealed class MethodList
             catch (Exception)
             {
                 // A missing dependency, a method the runtime refuses to compile on its own
-                // (for example one with a generic context) or anything else the list cannot
-                // know about. The game compiles it on first call as before.
+                // or anything else the list cannot know about. The game compiles it on first
+                // call as before.
                 result.Failed++;
             }
         }
