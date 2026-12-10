@@ -256,6 +256,11 @@ namespace Shared.Patches
             MyGridTargetingPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
+            MyReplicationServerPatch.Update();
+            MyLandingGearPatch.Update();
+            MySessionComponentSmartUpdaterPatch.Update();
+            MyInventoryPatch.Update();
+            MyHudMarkerRenderPatch.Update();
             ScriptRunner.Update();
             ScriptScheduler.Update();
             ScriptQuota.Update();
