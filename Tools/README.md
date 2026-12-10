@@ -107,7 +107,11 @@ How much game-thread time the JIT costs once a world is loaded, and which method
   `--seconds` after the world is ready: JIT, loader, GC suspension, contention, exception and
   tiering events, and the runtime's multicore JIT (ProfileOptimization) events. The client
   renders headless at minimal quality (`--no-render` to skip), spawns its player through the
-  respawn screen and, with `--tour S`, teleports it to the largest grids one after another.
+  respawn screen and, with `--tour S`, teleports it to the largest grids one after another. It
+  has no Steam login, so it takes the world's mods from the Workshop folder or from a server run
+  of the same world in the same slot. `--env NAME=VALUE` sets runtime knobs such as
+  `DOTNET_TieredPGO=0`, `--write-profile` saves the multicore JIT profile at world ready (no exit
+  path saves it on Linux) and `--keep-profile` lets the next run play it back.
 - `analyze.cs` (`dotnet run analyze.cs -- <trace> <out dir>`, also takes an ETW `.etl`) writes
   `report.md`: ticks over budget and the JIT share of them, JIT by phase, thread and tier
   (tier 0, OSR, instrumented, tier 1), JIT per minute of play, the ticks and methods with the
@@ -122,4 +126,6 @@ JIT_SLOT=<slot> uv run --no-project --with httpx python3 Tools/JitProfile/rig.py
 
 Run it with and without a change (`--performance --option ...`) and compare the reports. The
 `JitInfo` totals and the trace's JIT events on the game thread agree within a few percent; the
-trace adds the event overhead to the tick times, so use `--no-trace` for tick times alone.
+trace adds the event overhead to the tick times, so use `--no-trace` for tick times alone. For
+timing runs use `--bench` (the machine to itself) and `--cpus` to pin the game to the performance
+cores, for example `--cpus 0-11` on a CPU whose cores 12 and up are efficiency cores.
