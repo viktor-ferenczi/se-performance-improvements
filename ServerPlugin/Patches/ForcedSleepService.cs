@@ -62,6 +62,9 @@ namespace ServerPlugin.Patches;
 /// cluster's own copy of this service keeps that one.
 /// Game thread only (Plugin.Update and the cluster's freeze, which calls <see cref="ReleaseForTransfer"/>),
 /// except <see cref="IsSlept"/> and <see cref="Wake"/>, which the patches may call from parallel updates.
+/// While running it publishes two callbacks in the AppDomain data, and clears both on stop:
+/// "Performance.ForcedSleep.ReleaseForTransfer" (Action&lt;long&gt;, for the cluster's freeze) and
+/// "Performance.ForcedSleep.IsSlept" (Func&lt;long, bool&gt;, for other plugins; see Docs/Development.md).
 /// </summary>
 public static class ForcedSleepService
 {
@@ -217,6 +220,7 @@ public static class ForcedSleepService
         running = false;
         MySession.OnUnloading -= Stop;
         AppDomain.CurrentDomain.SetData("Performance.ForcedSleep.ReleaseForTransfer", null);
+        AppDomain.CurrentDomain.SetData("Performance.ForcedSleep.IsSlept", null);
         foreach (var record in m_slept.Values)
         foreach (var grid in Release(record.Group))
             if (wake && grid.Physics?.Enabled == true && !Frozen(grid.EntityId))
@@ -235,6 +239,10 @@ public static class ForcedSleepService
     /// <summary>True while the grid is held asleep; the patches skip the game's wake calls for it.</summary>
     public static bool IsSlept(MyCubeGrid grid) =>
         grid != null && !m_slept.IsEmpty && m_slept.ContainsKey(grid.EntityId);
+
+    /// <summary>Published as "Performance.ForcedSleep.IsSlept"; a named static method, so the delegate
+    /// exposes no state.</summary>
+    private static bool IsGridSlept(long gridId) => m_slept.ContainsKey(gridId);
 
     /// <summary>A control changed on this grid: release its whole sleeping group and wake it.</summary>
     public static void Wake(MyCubeGrid grid, string reason) =>
@@ -306,6 +314,7 @@ public static class ForcedSleepService
                 "Performance.ForcedSleep.ReleaseForTransfer",
                 (Action<long>)ReleaseForTransfer
             );
+            domain.SetData("Performance.ForcedSleep.IsSlept", (Func<long, bool>)IsGridSlept);
         }
         m_linear = config.SleepLinearSpeed;
         m_angular = config.SleepAngularSpeed;
