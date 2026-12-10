@@ -1,7 +1,8 @@
 # Tools
 
-Measurement tools for running programmable block (PB) scripts on a worker thread (SE-626).
-They are not part of the plugin build. Linux only so far.
+Measurement tools for the plugin's features, such as running programmable block (PB) scripts on
+a worker thread (SE-626) and the JIT work (SE-2584). They are not part of the plugin build. Linux
+only so far.
 
 ## PbScan
 
@@ -89,6 +90,77 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## JitProfile
+
+How much game-thread time the JIT costs once a world is loaded, and which methods cause it
+(SE-2584), on a Magnetar server or an offline headless Pulsar client, .NET 10.
+
+- `probe-plugin` is a source-only plugin (Id `jit-probe`). Around every `MySession.Update` after
+  the world is ready it reads `JitInfo` for the game thread and the process and the GC pause
+  total, writes one line per tick to `ticks.tsv`, a summary every 600 ticks to `probe.log`, and a
+  `JitProbe` EventSource tick event that puts trace events into ticks. On .NET Framework the
+  `JitInfo` columns are -1 and an ETW trace has to supply the JIT time.
+- `rig.py server|client <world>` starts the server or client in a claimed test slot
+  (`testing/parallel-test-work` in the workspace), with the probe and optionally Performance
+  (`--performance`, `--option NAME=VALUE`), and records a `dotnet-trace` from process start until
+  `--seconds` after the world is ready: JIT, loader, GC suspension, contention, exception and
+  tiering events, and the runtime's multicore JIT (ProfileOptimization) events. The client
+  renders headless at minimal quality (`--no-render` to skip), spawns its player through the
+  respawn screen and, with `--tour S`, teleports it to the largest grids one after another. It
+  has no Steam login, so it takes the world's mods from the Workshop folder or from a server run
+  of the same world in the same slot. `--env NAME=VALUE` sets runtime knobs such as
+  `DOTNET_TieredPGO=0`, `--write-profile` saves the multicore JIT profile at world ready (no exit
+  path saves it on Linux) and `--keep-profile` lets the next run play it back.
+- `analyze.cs` (`dotnet run analyze.cs -- <trace> <out dir>`, also takes an ETW `.etl`) writes
+  `report.md`: ticks over budget and the JIT share of them, JIT by phase, thread and tier
+  (tier 0, OSR, instrumented, tier 1), JIT per minute of play, the ticks and methods with the
+  most game-thread JIT, multicore JIT activity and runtime suspensions. `methods.tsv` lists every
+  compiled method, `precompile.tsv` the game thread's first compiles after load (what SE-2585
+  would compile at load), `ticks.tsv` every tick.
+
+```bash
+JIT_SLOT=<slot> python3 Tools/JitProfile/rig.py server <world dir> --seconds 900
+JIT_SLOT=<slot> uv run --no-project --with httpx python3 Tools/JitProfile/rig.py client <world dir> --seconds 900 --tour 30
+```
+
+Run it with and without a change (`--performance --option ...`) and compare the reports. The
+`JitInfo` totals and the trace's JIT events on the game thread agree within a few percent; the
+trace adds the event overhead to the tick times, so use `--no-trace` for tick times alone. For
+timing runs use `--bench` (the machine to itself) and `--cpus` to pin the game to the performance
+cores, for example `--cpus 0-11` on a CPU whose cores 12 and up are efficiency cores.
+
+## Allocations
+
+Garbage per simulation tick (SE-2589), on an isolated Magnetar server (`rig.py`) or an offline
+headless Pulsar client (`client_test.py`), both .NET 10 (Interim). `probe-plugin` is a
+source-only plugin. Once the world is ready it skips `--warmup` ticks, measures `--ticks` ticks
+and writes `result.tsv` and per-600-tick `periods.tsv`: bytes allocated by the process and by
+the game thread alone, GCs per generation and GC pause time. The rigs print them per tick.
+`--trace N` then records a `dotnet-trace` gc-verbose profile for N seconds, and `AllocReport`
+ranks its allocation sites, split into the game thread and the rest with `--tid` (the probe logs
+the game thread's id).
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label after [--vanilla] [--trace 30]
+PERFORMANCE=<other checkout> ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label before
+ALLOC_SLOT=<slot> uv run --no-project --with httpx python3 Tools/Allocations/client_test.py <world> --label after
+dotnet run -c Release --project Tools/Allocations/AllocReport -- <results>/trace.nettrace --tid <id> [--stacks MyObjectBuilder_Ore]
+```
+
+The probe also writes `state.tsv`, behavior counters to compare a fix with the code it
+replaces: landing gear lock modes and searches, the mass, volume and items of all block
+inventories and of the refinery outputs, thruster flame damage, the HUD's location markers and
+a hash of every localized text. `ab.py` (SE-2592) runs the before/after A/B: each world with
+the `--before` checkout and with this one, interleaved, `--repeats` times, optionally pinned
+with `--cpus`, then prints min and median of each figure and which counters differ.
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/ab.py --before <other checkout> --worlds <world>... [--side ds client] [--repeats 5] [--cpus 0-3,12-15]
+```
+
+Allocation counts can share the machine with other tests; GC pause times are only comparable
+between runs on an otherwise idle machine (`--bench` on the server rig).
 
 ## SleepLocks
 
