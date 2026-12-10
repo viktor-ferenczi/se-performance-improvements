@@ -225,6 +225,26 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Safe zones check the entities inside them every tick without looking each of them up by id",
+        Parent = "simulation"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Skip the sound emitter updates of blocks, the dedicated server plays no sound",
+        Parent = "simulation"
+    )]
+    public bool FixDsSoundEmitters
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [BoolOption("Cache the result of MyWindTurbine.IsInAtmosphere", Parent = "simulation")]
     public bool FixWindTurbine
     {
