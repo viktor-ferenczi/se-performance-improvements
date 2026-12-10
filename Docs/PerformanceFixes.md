@@ -1090,3 +1090,60 @@ the world's mods; the client's load time includes a second, XML load of the worl
 too much to compare. The client's process JIT during load is up to 1.8 s higher with the
 feature on: that is the worker's own compiling, on another core. The protobuf warmup of the save's root objects took a 22 ms compile off
 the client's first autosave.
+
+
+## Precompiling arriving grids
+
+When a grid arrives, its block types may bring code that hasn't run yet in the session: a
+block class the world doesn't use, its components, mod game logic. A grid streamed to a
+client, pasted, spawned from a prefab or blueprint, projected or moved in from another server
+is created by `MyCubeGrid.Init`, which for all of these runs off the game thread (on the
+entity creation thread or a parallel task). The game thread then adds the grid to the scene,
+and the first `OnAddedToScene`, update and terminal calls of each new class are compiled there.
+
+`PrecompileArrivingGrids` (`GridPrecompiler`) hooks `MyCubeGrid.Init`. For each block
+definition not seen in an earlier arrival of the session it takes the block class
+(`MyCubeBlockFactory`), the components of the block's entity container definition and the game
+logic classes attached to it (`MyScriptManager` entity scripts, so mod game logic too). A
+worker compiles their methods while `Init` runs, with those of their base classes (down to
+`MyCubeBlock`, `MyEntity` and `MyGameLogicComponent`), their nested classes (lambdas) and the
+classes of their fields, one level deep. It goes level by level, so the block classes come
+before what they reference, on a quarter of the cores (at most four threads), because a small
+grid goes live about a quarter of a second after it starts to arrive. Everything is derived
+from the object builder on the receiving side, so it needs no protocol change, and a server
+transfer (such as a cluster handover) is covered like any other arrival. Both runtimes.
+
+`RuntimeHelpers.PrepareMethod` has a catch on .NET: it silently compiles nothing for a method
+that has no stable entry point yet, which includes every interface method implemented by a
+final (non-overriding) method of a class, such as `IMyParallelUpdateable.UpdateFlags` or
+`IMyControllableEntity.ControlContext`. That was 122 of the 200 methods of
+`MyFlightMovementBlock`. Asking for the method's function pointer first creates the entry
+point; `TypePrecompiler.Prepare` does that, and the method list of `PrecompileMethods` goes
+through it too.
+
+What stays on the game thread: generic instantiations, network and protobuf serializers, PB
+scripts, grid systems and session components the walk doesn't reach, OSR compiles, and
+whatever a grid calls before the worker gets to it.
+
+### Measurements
+
+Linux, .NET 10, `Tools/JitProfile` with `--spawn 8` on 8-core VMs that were not exclusive, so
+tick times are provisional; the JIT counts and times are not affected. The probe spawns 8
+prefabs that bring block types the world doesn't have, 20 s apart, alternating
+`MyPrefabManager.SpawnPrefab` and `MyEntities.CreateFromObjectBuilderParallel`, and
+`arrivals.py` sums the game thread's JIT in the 10 s after each. DS: FunctionalScenario (12
+mods), nobody connected. Client: Annacska (vanilla), offline, no rendering. Three interleaved
+off/on pairs each, `PrecompileMethods` on with an empty method list in both arms (first
+arrivals of the session).
+
+| | DS off | DS on | client off | client on |
+|---|---:|---:|---:|---:|
+| game-thread JIT after the 8 arrivals | 122-125 ms | 94-104 ms | 100-113 ms | 59-64 ms |
+| methods compiled on the game thread | 1,617-1,643 | 1,017-1,033 | 1,197-1,212 | 602-607 |
+| longest update | 74-81 ms | 75-87 ms | 189-195 ms | 180-220 ms |
+| worker, per session | | 0.57-0.59 s, 23.8k methods | | 0.57-0.60 s, 24.1k methods |
+
+The longest updates are the work of adding large grids to the scene, not the JIT, and don't
+change. The first arrival, while the worker is busiest, can still show as much JIT as without
+the feature; the later ones show most of the gain. Client streaming goes through the same
+`MyCubeGrid.Init` on the entity creation thread but was not measured here.
