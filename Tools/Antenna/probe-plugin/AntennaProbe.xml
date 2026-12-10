@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>antenna-probe</Id>
+  <RepoId>local/antenna-probe</RepoId>
+  <FriendlyName>Antenna probe (FixAntennaRefresh regression check)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: compares every radio antenna's broadcaster and receiver sets with a fresh computation after each update, times the antenna updates and stirs the world</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

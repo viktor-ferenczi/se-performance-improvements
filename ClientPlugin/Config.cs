@@ -187,10 +187,37 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Faster safe zone entity checks",
+        description: "Safe zones check the entities inside them every tick without looking each of them up by id"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    // Server only: offline and hosted games play sound
+    public bool FixDsSoundEmitters
+    {
+        get => false;
+        set { }
+    }
+
+    [Checkbox(
         label: "Fix wind turbine performance",
         description: "Caches the result of MyWindTurbine.IsInAtmosphere"
     )]
     public bool FixWindTurbine
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Skip idle landing gear lock searches",
+        description: "Skips the landing gear and magnetic plate lock search while nothing they could lock to is near them"
+    )]
+    public bool FixLandingGear
     {
         get;
         set => SetField(ref field, value);
@@ -223,6 +250,16 @@ public class Config : IPluginConfig
     } = 1f;
 
     [Checkbox(
+        label: "Skip empty thruster flame damage checks",
+        description: "Skips the physics query of a thruster flame's damage check while nothing it could damage is in the flame"
+    )]
+    public bool FixThrusterDamage
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Fix voxel performance",
         description: "Reduces memory allocations in IMyStorageExtensions.GetMaterialAt"
     )]
@@ -231,6 +268,26 @@ public class Config : IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [Checkbox(
+        label: "Ore detector reads only its range",
+        description: "Ore detectors read only the voxels within their range, instead of the whole box around it, about twice as much. Saves background CPU, mostly on planets."
+    )]
+    public bool FixOreDetector
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Ore detector GPS lines",
+        description: "Ore detectors list the positions of the ores they found as GPS lines in their detailed info, for scripts and the Copy ore GPS button. Set the number of lines on each ore detector. Only in offline games and multiplayer games hosted by this client; on a server it depends on the server's setting."
+    )]
+    public bool OreDetectorGps
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
 
     [Checkbox(
         label: "Fix frequent memory allocations",
@@ -268,6 +325,16 @@ public class Config : IPluginConfig
         get => false;
         set { }
     }
+
+    [Checkbox(
+        label: "Inventory mass updates",
+        description: "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid"
+    )]
+    public bool FixInventoryMass
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 
     [Checkbox(
         label: "Separate stuck grids",
@@ -329,6 +396,16 @@ public class Config : IPluginConfig
         description: "Refreshes the turret target groups in linear instead of quadratic time (MyGridTargeting.RefreshGridConnections)"
     )]
     public bool FixTargetGroups
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Fix antenna refresh",
+        description: "Refreshes a radio antenna's broadcaster and receiver sets only when something in range changed, and at least once per second (MyRadioAntenna.UpdateAfterSimulation10)"
+    )]
+    public bool FixAntennaRefresh
     {
         get;
         set => SetField(ref field, value);
