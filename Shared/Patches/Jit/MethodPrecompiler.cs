@@ -15,10 +15,10 @@ using Shared.Config;
 using Shared.Logging;
 using Shared.Plugin;
 using Shared.Tools;
+using VRage;
 using VRage.Game;
 using VRage.ObjectBuilders;
 using VRage.ObjectBuilders.Private;
-using VRage;
 
 namespace Shared.Patches.Jit;
 

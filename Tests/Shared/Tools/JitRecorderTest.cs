@@ -34,7 +34,9 @@ public class JitRecorderTests
 
         Assert.True(list.Contains(expected));
         var generic = typeof(JitRecorderTests).GetMethod(nameof(Generic))!;
-        Assert.False(list.Contains(new MethodRef(generic.Module.ModuleVersionId, generic.MetadataToken)));
+        Assert.False(
+            list.Contains(new MethodRef(generic.Module.ModuleVersionId, generic.MetadataToken))
+        );
         Assert.Equal(0, recorder.Count);
     }
 }

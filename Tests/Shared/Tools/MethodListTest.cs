@@ -28,13 +28,17 @@ public class MethodListTests
             var list = new MethodList();
             Assert.True(list.Add(Ref(nameof(Target)), "Tests", "Tests::Target"));
             Assert.False(list.Add(Ref(nameof(Target)), "Tests", "again"));
-            Assert.True(list.Add(new MethodRef(Guid.NewGuid(), 0x06000001), "Other\tAssembly", "A::B"));
+            Assert.True(
+                list.Add(new MethodRef(Guid.NewGuid(), 0x06000001), "Other\tAssembly", "A::B")
+            );
             list.Write(path);
 
             var read = MethodList.Read(path);
             Assert.Equal(2, read.Count);
             Assert.True(read.Contains(Ref(nameof(Target))));
-            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".*.tmp"));
+            Assert.Empty(
+                Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".*.tmp")
+            );
         }
         finally
         {
@@ -45,12 +49,18 @@ public class MethodListTests
     [Fact]
     public void ReadSkipsBrokenLinesAndMissingFiles()
     {
-        Assert.Equal(0, MethodList.Read(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())).Count);
+        Assert.Equal(
+            0,
+            MethodList.Read(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())).Count
+        );
 
         var path = Path.GetTempFileName();
         try
         {
-            File.WriteAllText(path, $"garbage\n{Guid.NewGuid()}\tnothex\n{Guid.NewGuid()}\t06000002\n");
+            File.WriteAllText(
+                path,
+                $"garbage\n{Guid.NewGuid()}\tnothex\n{Guid.NewGuid()}\t06000002\n"
+            );
             Assert.Equal(1, MethodList.Read(path).Count);
         }
         finally
@@ -87,7 +97,11 @@ public class MethodListTests
         // A token of no method in this module
         list.Add(new MethodRef(Ref(nameof(Target)).Mvid, 0x06ffffff), "Tests", "");
 
-        var result = MethodList.Prepare(list.Methods, MethodList.LoadedModules(), CancellationToken.None);
+        var result = MethodList.Prepare(
+            list.Methods,
+            MethodList.LoadedModules(),
+            CancellationToken.None
+        );
         Assert.Equal(1, result.Prepared);
         Assert.Single(result.NotLoaded);
         Assert.Equal(1, result.Failed);
