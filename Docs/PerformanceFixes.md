@@ -917,8 +917,9 @@ creates none.
 Why off: SE-2588's profile charged 0.11 ms per tick on a dedicated server (0.17
 on a client) to `InternalEqualMethodHandles` under
 `MyRefinery.ChangeRequirementsToResults` in "Conveyor Test Heavy". Counting the
-lookups in that world shows 3.8 per tick with 1.5 delegate compares each, about
-44 ns per compare in the game: 0.0002 ms per tick in all. The profile's figure
+lookups in that world shows 3.8 per tick on the server (7.4 offline on the
+client) with 1.5 delegate compares each, about 43 ns per compare in the game:
+0.0002 ms per tick on the server, 0.0005 on the client. The profile's figure
 comes from samples landing on the native call's safe point, not from time spent
 there. The fix brings a lookup from about 37 ns to 4 ns, which no tick timing can
 show. See SE-2599 and `Tools/EventLookup`.

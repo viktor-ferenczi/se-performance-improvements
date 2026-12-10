@@ -94,6 +94,15 @@ namespace Shared.Patches
             if (table == swept && on == sweptOn && count == sweptTypes)
                 return;
 
+            // Off, with none of this layer's tables swapped: leave the game's dictionaries alone
+            if (!on && !(table == swept && sweptOn))
+            {
+                swept = table;
+                sweptTypes = count;
+                sweptOn = false;
+                return;
+            }
+
             // Only the tables added since the last sweep, unless the layer or the option changed
             var from = table == swept && on == sweptOn ? sweptTypes : 0;
             if (from == 0)
