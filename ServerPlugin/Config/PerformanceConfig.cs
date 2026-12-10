@@ -178,6 +178,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Compile game methods on a worker thread once the world is ready, so the first spawn, save or fight does not stall the game while they compile. The list of methods is learned while the server runs and kept in the compilation cache",
+        Parent = "worldload"
+    )]
+    public bool PrecompileMethods
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     // ---- Simulation -----------------------------------------------------
 
     // Every default here must be the same in every process. Quasar records the defaults in

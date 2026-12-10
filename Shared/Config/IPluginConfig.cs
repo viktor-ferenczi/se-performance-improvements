@@ -300,6 +300,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Sets up the XML readers' name IDs once per file instead of once per block
     bool FixXmlDeserialization { get; set; }
 
+    // Compiles game methods on a worker thread once a world is ready, before their first call
+    // on the game thread (Shared.Patches.Jit.MethodPrecompiler)
+    bool PrecompileMethods { get; set; }
+
     // Caches frequent recalculations in safe zones
     bool FixSafeZone { get; set; }
 
