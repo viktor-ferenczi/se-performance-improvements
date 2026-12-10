@@ -14,7 +14,9 @@ namespace Shared.Patches
     // which creates a Process object and parses /proc/<pid>/stat and status on every call:
     // about half a millisecond per frame on the main thread, client and server alike.
     //
-    // The value is refreshed at most once per second and served from the cache in between.
+    // The value is refreshed at most once per second and served from the cache in between. On
+    // Linux the refresh reads VmData from /proc/self/status itself, the value .NET returns there,
+    // since the Process object allocates tens of kilobytes per read.
     //
     // 4d18b11a is the game's body. 4a3cb737 is the body LinuxCompat's preloader writes on Linux
     // (Process.GetCurrentProcess().PrivateMemorySize64), pinned by LinuxCompatBodyHashTest.
@@ -44,6 +46,16 @@ namespace Shared.Patches
             if (Common.Plugin.Tick < refreshAt)
             {
                 __result = cached;
+                return false;
+            }
+
+            // On Linux the same value straight from /proc/self/status, without the garbage of
+            // a Process object (SE-2589)
+            var size = ProcStatus.PrivateMemorySize();
+            if (size >= 0)
+            {
+                __result = cached = size;
+                refreshAt = Common.Plugin.Tick + RefreshTicks;
                 return false;
             }
 

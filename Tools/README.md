@@ -129,3 +129,253 @@ Run it with and without a change (`--performance --option ...`) and compare the 
 trace adds the event overhead to the tick times, so use `--no-trace` for tick times alone. For
 timing runs use `--bench` (the machine to itself) and `--cpus` to pin the game to the performance
 cores, for example `--cpus 0-11` on a CPU whose cores 12 and up are efficiency cores.
+
+## Allocations
+
+Garbage per simulation tick (SE-2589), on an isolated Magnetar server (`rig.py`) or an offline
+headless Pulsar client (`client_test.py`), both .NET 10 (Interim). `probe-plugin` is a
+source-only plugin. Once the world is ready it skips `--warmup` ticks, measures `--ticks` ticks
+and writes `result.tsv` and per-600-tick `periods.tsv`: bytes allocated by the process and by
+the game thread alone, GCs per generation and GC pause time. The rigs print them per tick.
+`--trace N` then records a `dotnet-trace` gc-verbose profile for N seconds, and `AllocReport`
+ranks its allocation sites, split into the game thread and the rest with `--tid` (the probe logs
+the game thread's id).
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label after [--vanilla] [--trace 30]
+PERFORMANCE=<other checkout> ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label before
+ALLOC_SLOT=<slot> uv run --no-project --with httpx python3 Tools/Allocations/client_test.py <world> --label after
+dotnet run -c Release --project Tools/Allocations/AllocReport -- <results>/trace.nettrace --tid <id> [--stacks MyObjectBuilder_Ore]
+```
+
+The probe also writes `state.tsv`, behavior counters to compare a fix with the code it
+replaces: landing gear lock modes and searches, the mass, volume and items of all block
+inventories and of the refinery outputs, thruster flame damage, the HUD's location markers and
+a hash of every localized text. `ab.py` (SE-2592) runs the before/after A/B: each world with
+the `--before` checkout and with this one, interleaved, `--repeats` times, optionally pinned
+with `--cpus`, then prints min and median of each figure and which counters differ.
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/ab.py --before <other checkout> --worlds <world>... [--side ds client] [--repeats 5] [--cpus 0-3,12-15]
+```
+
+Allocation counts can share the machine with other tests; GC pause times are only comparable
+between runs on an otherwise idle machine (`--bench` on the server rig).
+
+## SleepLocks
+
+Measures the forced sleep checks that `ForcedSleepPatch` makes from parallel updates (SE-2601).
+`probe-plugin` is a source-only plugin (`SleepProbe.xml`) that writes into `SLEEP_PROBE_DIR`:
+`ticks.log` (tick rate, tick time and the main thread's busy time per tick, every 10 s) and,
+with `SLEEP_PROBE_COUNT=1`, `calls.log`: the calls per tick of every game method whose
+Performance prefix asks `ForcedSleepService`, how many ran on the main thread and from how many
+threads. Counting adds prefixes, so leave it off in timing runs.
+
+- `rig.py <world> --tag NAME [--perf DIR] [--count] [--option NAME=VALUE] [--seconds 600]
+  [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot (`SLEEP_SLOT`)
+  with the probe and the Performance checkout `--perf` (default: this one). Results go to
+  `~/.se-test/<task>-ds0/runs/NAME`.
+- `ab.py <world> --name NAME --before DIR [--after DIR] [--runs 5] [--seconds 180] [--cpus LIST]
+  [--bench]`: interleaved timing runs of two checkouts, such as a worktree of `main` and this
+  branch; prints each run's main thread busy time per tick and the minimum and median per side.
+
+## DsSkips
+
+Rig for the safe zone loop fix (`FixSafeZoneLoop`) and the dedicated server sound emitter skip
+(`FixDsSoundEmitters`), SE-2600. `probe-plugin` (Id `dsskips-probe`) times
+`MySafeZone.UpdateBeforeSimulation` and `MyEntity3DSoundEmitter.Update` per tick, logs what each
+safe zone contains, counts what the zone loops did, and with `DSSKIPS_PROBE_CHECK` compares the
+entities each zone acts on, computed the vanilla way and from the fix's cache. With
+`DSSKIPS_PROBE_STIR` it converts contained grids between static and dynamic, toggles zones and
+blacklists a contained grid, so the cache has changes to follow.
+
+- `rig.py <world> --tag NAME [--check 30 --checks 300] [--stir 120] [--option ...]`: an isolated
+  Magnetar server in a claimed slot (`DSSKIPS_SLOT`) with Performance from this checkout and the
+  probe. Prints mismatches (there must be none) and the log sizes.
+- `client_test.py <world> --tag NAME [...]`: the same offline on a headless Pulsar client.
+- `ab.py <world> --name NAME [--runs 5] [--cpus ...] [--bench]`: interleaved off/on runs; per
+  run the zone loop, emitter and main thread time per tick, then min and median per side.
+
+## InventoryMass
+
+Inventory mass updates (`FixInventoryMass`, SE-2598) on an isolated Magnetar server or an offline
+headless client, in a claimed test slot (`testing/parallel-test-work` in the workspace).
+
+- `probe-plugin` is a source-only plugin. It logs every 10 s the time spent in
+  `MyCubeGrid.UpdateInventoryMass` per tick and the main thread's busy time. With the option on
+  it compares, every `--every` ticks, the patch's mass properties of each ship with the game's
+  own computation from scratch, bit for bit. `--scenario` runs a fixed sequence instead: fill and
+  empty inventories, convert the largest static grid to a ship and back, a static grid joining a
+  shared inertia tensor, a pilot entering and leaving a cockpit (client only), and records the
+  mass state of every grid after each step.
+- `rig.py` (server) and `client_test.py` (offline client) start the game with this checkout's
+  plugin and the probe; `compare_steps.py` compares the scenario of an option-off run with an
+  option-on run; `ab.py` runs interleaved off/on timing runs and prints min and median.
+
+```bash
+MASS_SLOT=<slot> python3 Tools/InventoryMass/rig.py <world> --tag off --option FixInventoryMass=false --scenario
+MASS_SLOT=<slot> python3 Tools/InventoryMass/rig.py <world> --tag on --option FixInventoryMass=true --scenario
+python3 Tools/InventoryMass/compare_steps.py ~/.se-test/<task>-ds0/runs/off ~/.se-test/<task>-ds0/runs/on
+MASS_SLOT=<slot> python3 Tools/InventoryMass/ab.py <world> --name ab --runs 5 --cpus 0-3,12-15 [--convert] [--bench]
+
+## OreDetector
+
+Checks the ore detector query within the range (SE-1607) and the ore GPS lines (SE-2607) in
+game, with `probe-plugin` (source-only plugin, Id `ore-probe`) and a world with Earth and
+procedural asteroids, such as a Star System start.
+
+- `client_test.py` loads the world offline on a headless Pulsar client. At six Earth spots and
+  an asteroid it runs fresh ore detector queries with `FixOreDetector` off and on, at 50, 150
+  and 250 m, and compares the deposit cells, the cells read and the job time (`compare.tsv`).
+  It also checks a rotated asteroid, then builds an ore detector: with `OreDetectorGps` off
+  (the default) setting its N must change nothing; then it turns the option on and checks the
+  GPS lines, their period, the copy button, the mod storage and the trimming. At the end it
+  prints the minimum and median job CPU per query of each spot and range. For timing,
+  `--reps N` repeats each query N times with vanilla and patched interleaved, `--timing-only`
+  skips the other checks, `--bench` takes the machine through `run-bench.sh`, and
+  `--taskset CPUS` pins the client.
+- `mp_test.py` runs a Magnetar server with DirectTransport and the server plugin
+  (`OreDetectorGps` on) and the same client joining it with the client plugin (option left
+  off). The server builds three detectors, the client checks the lines it gets, sets one
+  detector's slider, presses the copy button, and is refused on a detector it has no access
+  to. A PB on the server copies a detector's custom info into its custom data, which must hold
+  the same lines.
+
+```bash
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world>
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world> \
+    --reps 5 --timing-only --bench --taskset 0-11
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/mp_test.py <world> [earth1]
+```
+
+Both print PASS or FAIL lines and exit 1 on a failure.
+
+## LandingGear
+
+Regression and timing rig for skipping idle landing gear lock searches (`FixLandingGear`,
+SE-2596). `probe-plugin` (Id `gear-probe`) is a source-only plugin for Magnetar and Pulsar. It
+writes into `GEAR_PROBE_DIR`:
+
+- `modes.tsv`: every LockMode change of every landing gear and magnetic plate, by frame.
+- `stats.tsv` and a `SUMMARY` line: searches, searches the fix skipped, shadow checks and
+  violations, and per frame the time of `MySession.Update`, of the queued Havok queries
+  (`MyPhysics.ExecuteParallelRayCasts`) and of `FindBodyParallel` itself.
+- With `GEAR_PROBE_VERIFY=1` (default) every skipped search is repeated as a synchronous Havok
+  box query with the game's own `CanAttachTo`, at the start of the next physics step, which is
+  when the game runs the queued query. A lock target found there is logged as a `VIOLATION`. The
+  searches the fix kept are checked the same way, as a control.
+- With `GEAR_PROBE_SCENARIO=1` it unlocks and pushes ships, pushes free ships toward their
+  neighbors and flips auto-lock every 5 s. It also copies 10 ships with gears to empty space,
+  lets them fall asleep, then puts a static armor cube across each one's lock box (auto-lock on
+  for every second ship), and later unlocks the gears and removes the cubes. Those entity ids are
+  fixed, so two runs compare.
+
+Scripts, in a claimed test slot (`GEAR_SLOT`, see `testing/parallel-test-work` in the workspace):
+
+- `rig.py <world> --fix on|off [--scenario] [--no-verify] [--cpus LIST] [--trace S]`: an isolated
+  Magnetar server with Performance from this checkout and the probe. `MAGNETAR` names the
+  Magnetar install.
+- `client.py <world> --fix on|off [--scenario] [--no-verify] [--cpus LIST]`: the same on an
+  offline headless Pulsar client, loading the world through the Remote plugin.
+  `GEAR_PULSAR_TEMPLATE` is the Pulsar folder the client folder is first made from.
+- `compare.py <run A> <run B> [--slack FRAMES]`: compares the LockMode traces of two runs.
+- `ab.py <world> [--reps 5] [--cpus LIST]`: interleaved off and on runs without the shadow check,
+  min and median of the per-frame times. Final numbers follow the timing protocol: an exclusive
+  host pinned to its performance cores, at least 5 repeats, the minimum reported.
+
+## ThrusterDamage
+
+Regression and timing rig for skipping empty thruster flame damage checks (`FixThrusterDamage`,
+SE-2603). `probe-plugin` is a source-only plugin (`FlameProbe.xml`) that times the session
+update, `ThrustDamageAsync` and `ThrustDamageShapeCast`, and checks every flame cast the fix
+skips (fix on) or would skip (fix off) against the game's own Havok query: a skipped cast that
+would have damaged something is a violation. With `--scenario` it puts 18 static test rigs far
+from the world's ships, each with an ion thruster firing or idling at a target: a block of its own
+grid, an armor cube, a cargo container or a character, at several distances.
+It writes `damage.tsv` (every thruster damage dealt), `hits.tsv` (what the flames' queries found)
+and `targets.tsv` (the targets' health every 10 seconds).
+
+- `rig.py <world> --fix on|off [--scenario] [--replicate] [--disable] [--no-verify]`: an isolated
+  Magnetar server in a claimed test slot (`FLAME_SLOT`). `--replicate` marks every grid as seen
+  by a player: a server runs the flame checks every 100 frames only for grids near a connected
+  player, and every 3600 frames or never for the rest. `--disable` skips the damage path, the
+  most any fix could save.
+- `client.py <world> --fix on|off [...]`: the same on a headless offline Pulsar client, loaded
+  through the Remote plugin.
+- `compare.py <run A> <run B>`: target health, damage dealt and query hits of two scenario runs.
+- `ab.py <world> [--compare fix|disable] [--client] [--replicate] [--reps 5] [--cpus LIST]`:
+  interleaved timing runs, min and median per side.
+
+## Antenna
+
+Regression and timing rig for the antenna refresh fix (`FixAntennaRefresh`, SE-2597).
+`probe-plugin` is a source-only plugin. After every `MyRadioAntenna.UpdateAfterSimulation10` it
+computes the antenna's broadcaster and receiver sets the way the game does and compares them
+with the sets the antenna has, and checks that the found/lost bookkeeping left nothing behind.
+Every 10 seconds it logs one `AntennaProbe:` line: whether the fix is applied, the number of
+antenna updates and checks, the mismatches, the fix's refreshes and skips, the time spent in
+antenna updates and in `MySession.Update` per tick, and what the stirring did.
+`ANTENNA_PROBE_STIR=N` stirs the world: about every 2 s N grids with antennas move (ships get a new
+velocity, static grids jump up to 300 m) and N antennas get a new radius, broadcasting or power
+state, and about every 30 s one grid with an antenna is deleted. `ANTENNA_PROBE_CHECK=0` turns the comparison off for timing runs.
+
+- `rig.py check <world> [--fix on|off] [--stir N] [--seconds 300]`: an isolated Magnetar server
+  in a claimed test slot (`ANTENNA_SLOT`) with Performance from this checkout and the probe;
+  prints the probe lines and PASS when no update differed.
+- `rig.py ab <world> [--reps 5] [--seconds 120] [--cpus LIST] [--bench]`: alternates the fix off
+  and on, without the comparison, and prints the minimum and median of the antenna update time
+  and of `MySession.Update` per tick. `--cpus` pins the server with `taskset`.
+- `client_test.py <world> [--fix on|off] [--stir N] [--seconds 300]`: the check on a headless
+  offline Pulsar client with the client plugin, loaded through the Remote plugin. Needs httpx.
+
+## ConveyorSearch
+
+Checks `FixConveyorSearch` (SE-2594): the conveyor search results must not change, and the main
+thread should wait less. `probe-plugin` is a source-only plugin (`ConveyorProbe.xml`) that writes
+into `CONVEYOR_PROBE_DIR`: `ticks.log` (tick rate, tick time and the main thread's busy time per
+tick in `MySession.Update`, every 10 s), `totals.tsv` (every item type's total over all
+inventories, every minute) and, with `CONVEYOR_PROBE_PASSES=N`, `compare.log`: N passes that run
+a sample of every patched query with the option off and on in the same tick and count the
+results that differ.
+
+- `rig.py <world> --tag NAME [--passes 3] [--option FixConveyorSearch=false] [--seconds 600]
+  [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot
+  (`CONVEYOR_SLOT`) with Performance from this checkout and the probe. Results go to
+  `~/.se-test/<task>-ds0/runs/NAME`.
+- `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
+  client with the client plugin, loaded through the Remote plugin. Needs httpx;
+  `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar
+  can't find it.
+- `ab.py <world> --name NAME [--runs 5] [--cpus LIST] [--bench]`: interleaved timing runs with
+  the option off and on; prints each run's main thread busy time per tick and the minimum and
+  median per side.
+- `flow.py <run dir>...`: the item totals of several runs at the last common minute.
+
+## PendingStateSync
+
+Times `FixPendingStateSync` (SE-2602) on a Magnetar Interim server (Linux) with headless
+`--bare-bones` clients joining over DirectTransport, in a claimed test slot
+(`testing/parallel-test-work` in the workspace). `rig.env` and `rig.py` hold the paths and ports;
+override them in the environment. `probe-plugin` is a source-only plugin that logs every 10 s
+the tick times and the replication server's work per tick: `FilterStateSync` and `SendUpdate`
+ms, state syncs sent and requeued, objects created, and each client's dirty queue and objects
+still loading. With `PROBE_CHECK=1` it also counts the state groups of loaded objects that are
+dirty but in no queue, whose changes would never reach the client (lost, and stuck when lost
+10 s earlier too).
+
+```bash
+export SSS_SLOT=<slot> MAGNETAR=<Magnetar install>
+Tools/PendingStateSync/clients.sh setup 6
+PSS=1 Tools/PendingStateSync/ds.sh start <Conveyor Test Heavy world> && Tools/PendingStateSync/ds.sh wait
+Tools/PendingStateSync/clients.sh start 6
+python3 Tools/PendingStateSync/drive.py 6 240 <world>     # fly and teleport around the grids
+python3 Tools/PendingStateSync/repstats.py ~/.se-test/<task>-ds0/tick.log
+python3 Tools/PendingStateSync/ab.py <world> --runs 5 --cpus 0-7   # option off and on, interleaved
+```
+
+`ab.py` restarts the server and the clients for every run and has all clients arrive at the base at once a few
+times per run, from 20 km away. It prints the `SendUpdate` and `FilterStateSync` ms per tick from
+each arrival until the clients have every object, and how long that took, with min and median
+per option. The clients are game processes too, so `run-bench.sh` can't guard a timing run:
+use a host with nothing else running.
+
