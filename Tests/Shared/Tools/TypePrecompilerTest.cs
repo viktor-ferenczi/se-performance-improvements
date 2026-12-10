@@ -49,6 +49,50 @@ public class TypePrecompilerTests
         private static extern int getpid();
     }
 
+    public class Component
+    {
+        private readonly Part part = new Part();
+
+        public int Run() => part.Work();
+    }
+
+    public class Part
+    {
+        private readonly Deeper deeper = new Deeper();
+
+        public int Work() => deeper.Value + 1;
+    }
+
+    public class Deeper
+    {
+        public int Value = 1;
+    }
+
+    public class Holder
+    {
+        private Component component = new Component();
+        private System.Collections.Generic.List<Part> parts = new();
+        private Action callback;
+        private IDisposable handle;
+
+        public int Use() => component.Run() + parts.Count;
+    }
+
+    public class Box<T>
+    {
+        public T Value;
+
+        public T Get() => Value;
+    }
+
+    public class GenericHolder
+    {
+        private Box<string> strings = new Box<string>();
+        private Box<int> ints = new Box<int>();
+
+        public int Count() => ints.Get();
+    }
+
     public abstract class AbstractArriving : Seen
     {
         public abstract void Abstract();
@@ -105,6 +149,39 @@ public class TypePrecompilerTests
         var done = new HashSet<Type>();
         Assert.NotEmpty(TypePrecompiler.NewMethods(typeof(Arriving), done, _ => false));
         Assert.Empty(TypePrecompiler.NewMethods(typeof(Arriving), done, _ => false));
+    }
+
+    [Fact]
+    public void FollowsFieldTypesToTheGivenDepth()
+    {
+        bool Bcl(Type t) => t.Assembly == typeof(object).Assembly;
+
+        var shallow = Names(TypePrecompiler.NewMethods(typeof(Holder), new HashSet<Type>(), Bcl));
+        Assert.Contains("Holder::Use", shallow);
+        Assert.DoesNotContain("Component::Run", shallow);
+
+        var done = new HashSet<Type>();
+        var deep = Names(TypePrecompiler.NewMethods(typeof(Holder), done, Bcl, fieldDepth: 2));
+        Assert.Contains("Component::Run", deep);
+        Assert.Contains("Part::Work", deep);
+        Assert.DoesNotContain("Deeper::.ctor", deep);
+        // The runtime's own classes and delegates and interfaces are not followed
+        Assert.DoesNotContain(typeof(System.Collections.Generic.List<Part>), done);
+        Assert.DoesNotContain(typeof(Action), done);
+    }
+
+    [Fact]
+    public void PreparesMethodsOfClosedGenericClasses()
+    {
+        var methods = TypePrecompiler.NewMethods(
+            typeof(GenericHolder),
+            new HashSet<Type>(),
+            _ => false,
+            fieldDepth: 1
+        );
+        var names = Names(methods);
+        Assert.Contains("Box`1::Get", names);
+        Assert.Equal(methods.Count, TypePrecompiler.Prepare(methods, CancellationToken.None));
     }
 
     [Fact]

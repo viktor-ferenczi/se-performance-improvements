@@ -33,10 +33,13 @@ namespace Shared.Patches.Jit;
 // The block types come from the object builder, so the receiving side derives the code to
 // compile on its own: for each block type and subtype new to the session, the block class the
 // game creates for it and the game logic classes mods and the game attach to it. Their methods
-// and those of their base classes and nested classes (lambdas) are compiled with
-// RuntimeHelpers.PrepareMethod on a worker while Init runs. The walk up the base classes stops
-// at a class the world already had when it became ready, and at MyCubeBlock and
-// MyGameLogicComponent, whose code every world runs anyway.
+// are compiled with RuntimeHelpers.PrepareMethod on a worker while Init runs, with those of
+// their base classes, their nested classes (lambdas) and the classes of their fields, two
+// levels deep (the components a block creates, like the safe zone entity or the AI block's
+// target search). The walk stops at MyCubeBlock, MyEntity and MyGameLogicComponent, whose code
+// every world runs anyway, and at the runtime's own classes. A class already in the world is
+// still walked the first time a new block type uses it: most of a block class's code runs only
+// when the block does something, and the world's copies may never have.
 //
 // Both runtimes. On .NET the methods get the tier 0 code their first call would get, on .NET
 // Framework the fully optimized code. A small grid can go live before the worker is done; the
@@ -67,7 +70,7 @@ public static class GridPrecompiler
         public readonly List<Type> Pending = new List<Type>();
         public bool Running;
 
-        // Classes compiled or present at world ready, used only by the worker after seeding
+        // Classes compiled so far, used only by the worker
         public readonly HashSet<Type> Done = new HashSet<Type>();
     }
 
@@ -99,33 +102,23 @@ public static class GridPrecompiler
         old?.Cancel.Cancel();
     }
 
-    // The block types of the world when it becomes ready, and the classes behind them: their
-    // code has run, so grids with only these block types have nothing new to compile
+    // The block types of the world when it becomes ready: grids with only these have nothing
+    // new to compile
     private static State Seed()
     {
         var stopwatch = Stopwatch.StartNew();
         var seeded = new State();
-        var types = new List<Type>();
         foreach (var entity in MyEntities.GetEntities())
         {
             if (entity is not MyCubeGrid grid)
                 continue;
 
             foreach (var block in grid.GetFatBlocks())
-            {
-                var id = block.BlockDefinition.Id;
-                if (seeded.Blocks.Add(id))
-                    AddClasses(id.TypeId, id.SubtypeName, types);
-            }
-        }
-
-        foreach (var type in types)
-        {
-            for (var t = type; t != null && seeded.Done.Add(t); t = t.BaseType) { }
+                seeded.Blocks.Add(block.BlockDefinition.Id);
         }
 
         Log.Info(
-            $"Grid precompiler: {seeded.Blocks.Count} block types and {seeded.Done.Count} classes in the world, listed in {stopwatch.ElapsedMilliseconds} ms"
+            $"Grid precompiler: {seeded.Blocks.Count} block types in the world, listed in {stopwatch.ElapsedMilliseconds} ms"
         );
         return seeded;
     }
@@ -232,7 +225,14 @@ public static class GridPrecompiler
                 var methods = new List<MethodBase>();
                 var classes = current.Done.Count;
                 foreach (var type in batch)
-                    methods.AddRange(TypePrecompiler.NewMethods(type, current.Done, IsShared));
+                {
+                    methods.AddRange(
+                        TypePrecompiler.NewMethods(type, current.Done, IsShared, FieldDepth)
+                    );
+                }
+
+                if (methods.Count == 0)
+                    continue;
 
                 var prepared = TypePrecompiler.Prepare(methods, token);
                 Log.Info(
@@ -248,11 +248,23 @@ public static class GridPrecompiler
         }
     }
 
-    // Base classes every world runs the code of, and the runtime's own
-    private static bool IsShared(Type type) =>
-        type == typeof(MyCubeBlock)
-        || type == typeof(MyEntity)
-        || type == typeof(MyGameLogicComponent)
-        || type == typeof(MyEntityComponentBase)
-        || type.Assembly == typeof(object).Assembly;
+    private const int FieldDepth = 2;
+
+    // Base classes every world runs the code of, and the runtime's own classes
+    private static bool IsShared(Type type)
+    {
+        if (
+            type == typeof(MyCubeBlock)
+            || type == typeof(MyEntity)
+            || type == typeof(MyGameLogicComponent)
+            || type == typeof(MyEntityComponentBase)
+        )
+            return true;
+
+        var assembly = type.Assembly.GetName().Name;
+        return assembly == "mscorlib"
+            || assembly == "netstandard"
+            || assembly.StartsWith("System", StringComparison.Ordinal)
+            || assembly.StartsWith("Microsoft", StringComparison.Ordinal);
+    }
 }

@@ -19,16 +19,62 @@ public static class TypePrecompiler
 
     // The methods of the type and of its base types, up to the first one which is done already
     // or where stop says so, together with those of their nested types (the compiler puts
-    // lambdas, closures and iterators there). The types walked are added to done.
-    public static List<MethodBase> NewMethods(Type type, HashSet<Type> done, Func<Type, bool> stop)
+    // lambdas, closures and iterators there). With fieldDepth above zero the types of their
+    // fields are walked the same way, to that depth: the components and helpers a block
+    // creates. The types walked are added to done.
+    public static List<MethodBase> NewMethods(
+        Type type,
+        HashSet<Type> done,
+        Func<Type, bool> stop,
+        int fieldDepth = 0
+    )
     {
         var methods = new List<MethodBase>();
-        for (var t = type; t != null && !stop(t) && done.Add(t); t = t.BaseType)
-            AddMethods(t, methods, done);
+        var next = new List<Type> { type };
+        for (var depth = 0; depth <= fieldDepth && next.Count != 0; depth++)
+        {
+            var walked = new List<Type>();
+            foreach (var root in next)
+            {
+                for (var t = root; t != null && !stop(t) && done.Add(t); t = t.BaseType)
+                {
+                    walked.Add(t);
+                    AddMethods(t, methods, done, walked);
+                }
+            }
+
+            next = new List<Type>();
+            foreach (var t in walked)
+            {
+                foreach (var field in t.GetFields(Declared))
+                {
+                    var fieldType = field.FieldType;
+                    if (HasCode(fieldType) && !done.Contains(fieldType))
+                        next.Add(fieldType);
+                }
+            }
+        }
+
         return methods;
     }
 
-    private static void AddMethods(Type type, List<MethodBase> methods, HashSet<Type> done)
+    // Classes and structs with methods of their own, not arrays, pointers, interfaces,
+    // delegates, enums or primitives
+    private static bool HasCode(Type type) =>
+        !type.IsInterface
+        && !type.IsArray
+        && !type.IsPointer
+        && !type.IsByRef
+        && !type.IsEnum
+        && !type.IsPrimitive
+        && !typeof(Delegate).IsAssignableFrom(type);
+
+    private static void AddMethods(
+        Type type,
+        List<MethodBase> methods,
+        HashSet<Type> done,
+        List<Type> walked
+    )
     {
         // Open generic types can't be compiled without type arguments
         if (type.ContainsGenericParameters)
@@ -50,7 +96,10 @@ public static class TypePrecompiler
         foreach (var nested in type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
         {
             if (done.Add(nested))
-                AddMethods(nested, methods, done);
+            {
+                walked.Add(nested);
+                AddMethods(nested, methods, done, walked);
+            }
         }
     }
 
@@ -81,7 +130,15 @@ public static class TypePrecompiler
 
             try
             {
-                RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                // A method of a closed generic class needs the class's type arguments
+                var declaring = method.DeclaringType;
+                if (declaring != null && declaring.IsGenericType)
+                    RuntimeHelpers.PrepareMethod(
+                        method.MethodHandle,
+                        Array.ConvertAll(declaring.GetGenericArguments(), t => t.TypeHandle)
+                    );
+                else
+                    RuntimeHelpers.PrepareMethod(method.MethodHandle);
                 prepared++;
             }
             catch (Exception)
