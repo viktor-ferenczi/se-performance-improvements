@@ -68,6 +68,7 @@ public class Plugin : IPlugin
     private string lastStep = "start";
     private bool converted;
     private int mismatchesTotal;
+    private int notApplied;
     private long comparedTotal;
 
     private MyCubeGrid platform;
@@ -88,6 +89,7 @@ public class Plugin : IPlugin
     private static PropertyInfo optionProperty;
     private static object config;
     private static MethodInfo combineForProbe;
+    private static MethodInfo staleBlocksForProbe;
 
     private static readonly MethodInfo CollectBlockInventories = AccessTools.Method(
         typeof(MyGridShape),
@@ -157,7 +159,7 @@ public class Plugin : IPlugin
                     {
                         Write(
                             "compare.log",
-                            $"done mismatches={mismatchesTotal} compared={comparedTotal}\n"
+                            $"done mismatches={mismatchesTotal} compared={comparedTotal} not_applied={notApplied}\n"
                         );
                     }
                     step++;
@@ -234,6 +236,10 @@ public class Plugin : IPlugin
             optionProperty = config?.GetType().GetProperty("FixInventoryMass");
             combineForProbe = patch.GetMethod(
                 "CombineForProbe",
+                BindingFlags.NonPublic | BindingFlags.Static
+            );
+            staleBlocksForProbe = patch.GetMethod(
+                "StaleBlocksForProbe",
                 BindingFlags.NonPublic | BindingFlags.Static
             );
             return optionProperty != null && combineForProbe != null;
@@ -330,10 +336,27 @@ public class Plugin : IPlugin
         && a.CenterOfMass.Equals(b.CenterOfMass)
         && a.InertiaTensor.Equals(b.InertiaTensor);
 
+    // Performance skips all its patches when another plugin changed a method it checks, so the
+    // option can be on while nothing is patched in. Comparing then would only compare the probe's
+    // own cache with the game.
+    private static bool PatchApplied() =>
+        Harmony
+            .GetPatchInfo(AccessTools.Method(typeof(MyGridShape), "UpdateMassFromInventories"))
+            ?.Prefixes.Any(p => p.PatchMethod.DeclaringType?.Name == "InventoryMassPatch") == true;
+
     private void Compare(string label)
     {
         if (!OptionOn())
             return;
+        if (!PatchApplied())
+        {
+            notApplied++;
+            Write(
+                "compare.log",
+                $"NOT APPLIED tick={tick} step={label}: InventoryMassPatch is not patched in, see the Performance log for conflicting code changes\n"
+            );
+            return;
+        }
 
         int grids = 0,
             blocks = 0,
@@ -343,6 +366,12 @@ public class Plugin : IPlugin
             if (!Computed(grid))
                 continue;
             var shape = grid.Physics.Shape;
+            if (staleBlocksForProbe != null)
+            {
+                var stale = (List<string>)staleBlocksForProbe.Invoke(null, new object[] { shape });
+                foreach (var line in stale)
+                    Write("compare.log", $"STALE tick={tick} step={label} {line}\n");
+            }
             var args = new object[] { shape, 0f };
             var patched = (HkMassProperties)combineForProbe.Invoke(null, args);
             var vanilla = Vanilla(shape, grid.Inventories, out var vanillaPilot);
