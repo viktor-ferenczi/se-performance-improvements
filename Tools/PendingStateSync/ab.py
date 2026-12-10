@@ -23,6 +23,7 @@ import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -83,9 +84,9 @@ def wait_probe(pred, timeout, what):
 
 
 def alive():
-    """Respawns the clients that died"""
-    for api in apis:
-        if not rig.spawn(api):
+    """Respawns the clients that died, all at once"""
+    with ThreadPoolExecutor(len(apis)) as pool:
+        if not all(pool.map(rig.spawn, apis)):
             raise TimeoutError("no character")
 
 
@@ -100,9 +101,7 @@ def run(option):
     sh(f"{WRAP} se1 8 -- {DS} start {a.world}", PSS=1 if option else 0, CPUS=a.cpus)
     sh(f"{DS} wait 1500")
     sh(f"{CLIENTS} start {a.clients}")
-    for api in apis:
-        if not rig.spawn(api):
-            raise TimeoutError("no character")
+    alive()
     # they may spawn anywhere: bring them to the base, wait until they have it, then start
     # the cycles from far away
     teleport_all(BASE, 15)
@@ -132,7 +131,14 @@ results = {False: [], True: []}
 with open(a.out, "a") as out:
     for i in range(a.runs):
         for option in {"both": (False, True), "on": (True,), "off": (False,)}[a.options]:
-            cycles = run(option)
+            try:
+                cycles = run(option)
+            except TimeoutError as e:
+                # once more if something else stopped the server under the run
+                if sh(f"{DS} status").startswith("running"):
+                    raise
+                print(f"run {i} {'on ' if option else 'off'}: the server stopped during the run ({e}), again", flush=True)
+                cycles = run(option)
             for c in cycles:
                 results[option].append(c)
                 out.write(json.dumps(dict(option=option, run=i, **c)) + "\n")

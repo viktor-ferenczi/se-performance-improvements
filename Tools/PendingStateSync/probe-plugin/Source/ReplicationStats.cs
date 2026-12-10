@@ -124,14 +124,18 @@ public static class ReplicationStats
     > LastLost = new();
     public static long LostTotal,
         StuckTotal;
-    private static int Checks,
+    private static string LastCheckError;
+    private static int CheckErrors,
+        Checks,
         LostChecks,
         LostMax,
         HeldMax;
 
-    // FixPendingStateSync's parked entries per client, if the Performance plugin is loaded
+    // FixPendingStateSync's parked entries per client, if the Performance plugin is loaded:
+    // ParkedStateGroups.parked (owner -> Parked) and Parked.Entries
     private static IDictionary parkedByClient;
-    private static MethodInfo parkedContains;
+    private static FieldInfo parkedOwners,
+        parkedEntries;
 
     private static bool IsParked(object c, MyStateDataEntry e)
     {
@@ -140,14 +144,19 @@ public static class ReplicationStats
             var t = AccessTools.TypeByName("Shared.Patches.PendingStateSyncPatch");
             parkedByClient =
                 t == null
-                    ? new System.Collections.Hashtable()
+                    ? new Hashtable()
                     : (IDictionary)AccessTools.Field(t, "ParkedByClient").GetValue(null);
         }
         if (!parkedByClient.Contains(c))
             return false;
         var parked = parkedByClient[c];
-        parkedContains ??= parked.GetType().GetMethod("Contains");
-        return (bool)parkedContains.Invoke(parked, new object[] { e.Owner, e });
+        parkedOwners ??= AccessTools.Field(parked.GetType(), "parked");
+        var owners = (IDictionary)parkedOwners.GetValue(parked);
+        if (!owners.Contains(e.Owner))
+            return false;
+        var owner = owners[e.Owner];
+        parkedEntries ??= AccessTools.Field(owner.GetType(), "Entries");
+        return ((IList)parkedEntries.GetValue(owner)).Contains(e);
     }
 
     private static System.Collections.Generic.HashSet<MyStateDataEntry> Lost(
@@ -300,7 +309,9 @@ public static class ReplicationStats
             sb.Append(
                 $" checks={Checks} lost_checks={LostChecks} lost_max={LostMax} held_max={HeldMax}"
             );
-            Checks = LostChecks = LostMax = HeldMax = 0;
+            if (CheckErrors > 0)
+                sb.Append($" check_errors={CheckErrors} check_error={LastCheckError}");
+            Checks = LostChecks = LostMax = HeldMax = CheckErrors = 0;
         }
         return sb.ToString();
     }

@@ -49,9 +49,6 @@ namespace Shared.Patches
                 p.Entries.Add(entry);
         }
 
-        public bool Contains(TOwner owner, TEntry entry) =>
-            parked.TryGetValue(owner, out var p) && p.Entries.Contains(entry);
-
         // The owner is gone for the client
         public void Remove(TOwner owner) => parked.Remove(owner);
 

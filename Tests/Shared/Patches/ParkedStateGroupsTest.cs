@@ -128,9 +128,11 @@ namespace Tests.Shared.Patches
             confirmed.IsPending = false;
             Assert.True(parked.TakeIfReady("block", taken));
             Assert.Equal(new[] { "inventory" }, taken);
-            Assert.False(parked.Contains("block", "inventory"));
-            Assert.True(parked.Contains("other", "other entry"));
             Assert.False(parked.TakeIfReady("unknown", taken));
+
+            var rest = new List<string>();
+            parked.TakeAll(rest);
+            Assert.Equal(new[] { "other entry" }, rest);
         }
 
         // Queueing a released entry again may remove other objects for the client (SE-2602
