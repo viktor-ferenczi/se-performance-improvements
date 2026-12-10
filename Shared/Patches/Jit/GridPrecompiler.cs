@@ -229,7 +229,8 @@ public static class GridPrecompiler
                 // the classes of their fields
                 var stopwatch = Stopwatch.StartNew();
                 var classes = current.Done.Count;
-                int methods = 0, prepared = 0;
+                int methods = 0,
+                    prepared = 0;
                 foreach (
                     var level in TypePrecompiler.Levels(batch, current.Done, IsShared, FieldDepth)
                 )

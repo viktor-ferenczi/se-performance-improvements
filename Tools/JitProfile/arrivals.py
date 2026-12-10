@@ -40,7 +40,9 @@ def measure(probe: Path, window: float) -> list[dict]:
                 "live_after_ticks": int(arrival["done_frame"]) - start,
                 "jit_ms": sum(float(t["jit_interval_ms"]) for t in inside),
                 "jit_methods": sum(int(t["jit_interval_methods"]) for t in inside),
-                "max_update_ms": max((float(t["update_ms"]) for t in inside), default=0),
+                "max_update_ms": max(
+                    (float(t["update_ms"]) for t in inside), default=0
+                ),
                 "over_16": sum(float(t["update_ms"]) > 1000 / 60 for t in inside),
             }
         )

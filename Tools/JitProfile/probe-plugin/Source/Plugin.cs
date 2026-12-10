@@ -10,12 +10,12 @@ using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
 using VRage;
+using VRage.FileSystem;
 using VRage.Game;
 using VRage.Game.ModAPI;
 using VRage.ObjectBuilders;
-using VRageMath;
-using VRage.FileSystem;
 using VRage.Plugins;
+using VRageMath;
 
 namespace JitProbe;
 
@@ -365,7 +365,8 @@ public static class Arrivals
                     have.Add(block.BlockDefinition.Id);
         }
 
-        var candidates = new List<(MyPrefabDefinition Prefab, HashSet<MyDefinitionId> Ids, int Blocks)>();
+        var candidates =
+            new List<(MyPrefabDefinition Prefab, HashSet<MyDefinitionId> Ids, int Blocks)>();
         foreach (var prefab in MyDefinitionManager.Static.GetPrefabDefinitions().Values)
         {
             try
@@ -412,7 +413,12 @@ public static class Arrivals
 
         Probe.Log(
             $"arrivals: picked {picks.Count} prefabs in {stopwatch.ElapsedMilliseconds} ms: "
-                + string.Join(", ", picks.Select(p => $"{p.Prefab.Id.SubtypeName} ({p.NewTypes} new block types, {p.Blocks} blocks)"))
+                + string.Join(
+                    ", ",
+                    picks.Select(p =>
+                        $"{p.Prefab.Id.SubtypeName} ({p.NewTypes} new block types, {p.Blocks} blocks)"
+                    )
+                )
         );
         Write("index\tprefab\tpath\tnew_types\tblocks\tspawn_frame\tspawn_t_s\tdone_frame\n");
     }

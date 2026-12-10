@@ -126,10 +126,8 @@ public static class TypePrecompiler
             return false;
 
         var implementation = method.GetMethodImplementationFlags();
-        return (
-                implementation
-                & (MethodImplAttributes.InternalCall | MethodImplAttributes.Runtime)
-            ) == 0;
+        return (implementation & (MethodImplAttributes.InternalCall | MethodImplAttributes.Runtime))
+            == 0;
     }
 
     // Compiles the methods, in their order, on the calling thread and threads - 1 thread pool
