@@ -188,6 +188,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Compile the code of blocks new to the world on a worker thread while a grid is pasted, spawned or moved in, before it goes live, so the server does not stall compiling it",
+        Parent = "worldload"
+    )]
+    public bool PrecompileArrivingGrids
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     // ---- Simulation -----------------------------------------------------
 
     // Every default here must be the same in every process. Quasar records the defaults in

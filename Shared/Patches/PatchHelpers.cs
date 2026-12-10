@@ -262,6 +262,7 @@ namespace Shared.Patches
             ScriptRoots.Update();
             ScriptStandIns.Update();
             Jit.MethodPrecompiler.Update();
+            Jit.GridPrecompiler.Update();
             // MyCubeBlockPatch.Update();
             // MyTerminalBlockPatch.Update();
 
