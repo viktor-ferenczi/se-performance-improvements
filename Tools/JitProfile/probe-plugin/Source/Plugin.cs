@@ -167,6 +167,22 @@ public static class Probe
             long loadMs = (long)
                 (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
             ProbeEvents.Log.Ready(loadMs);
+            // Wall clock of t_s = 0, to line up a client's ticks with a server's arrivals
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(
+                Path.Combine(Dir, "ready_epoch.txt"),
+                FormattableString.Invariant(
+                    $"{(DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds:F3}\n"
+                )
+            );
+            if (Environment.GetEnvironmentVariable("JIT_PROBE_GRIDS") == "1")
+                MyEntities.OnEntityAdd += entity =>
+                {
+                    if (entity is MyCubeGrid grid)
+                        Log(
+                            $"grid added: {grid.DisplayName}, {grid.BlocksCount} blocks, frame {frame}"
+                        );
+                };
             // Starting a profile again saves the one recorded so far: the game's own
             // StartProfile at startup records the load, and on Linux no exit path saves it
             if (Environment.GetEnvironmentVariable("JIT_PROBE_WRITE_PROFILE") == "1")
@@ -269,6 +285,25 @@ public static class Arrivals
         : 0;
     private static readonly double Start = Seconds("JIT_PROBE_SPAWN_START", 60);
     private static readonly double Every = Seconds("JIT_PROBE_SPAWN_EVERY", 20);
+
+    // On a server with a client joined (rig.py stream): spawn 1.5 km above the first player
+    // with a character, 800 m apart, so the grids stream to that client; the schedule counts
+    // from when that player is found
+    private static readonly bool NearPlayer =
+        Environment.GetEnvironmentVariable("JIT_PROBE_SPAWN_NEAR_PLAYER") == "1";
+    private static double origin = double.NaN;
+    private static Vector3D center;
+    private static readonly Vector3D[] Directions =
+    {
+        new Vector3D(1, 0, 0),
+        new Vector3D(-1, 0, 0),
+        new Vector3D(0, 0, 1),
+        new Vector3D(0, 0, -1),
+        new Vector3D(0.7, 0, 0.7),
+        new Vector3D(-0.7, 0, -0.7),
+        new Vector3D(0.7, 0, -0.7),
+        new Vector3D(-0.7, 0, 0.7),
+    };
     private const int MaxBlocks = 4000;
 
     private static List<(MyPrefabDefinition Prefab, int NewTypes, int Blocks)> picks;
@@ -284,20 +319,31 @@ public static class Arrivals
         if (Count <= 0)
             return;
 
+        if (double.IsNaN(origin))
+        {
+            if (!NearPlayer)
+                origin = 0;
+            else if (!FindPlayer(t))
+                return;
+        }
+
+        var since = t - origin;
         if (picks == null)
         {
             // Loading the prefab files takes a while: well before the first arrival
-            if (t < Start - 15)
+            if (since < Start - 15)
                 return;
             Pick();
         }
 
-        if (next >= picks.Count || t < Start + next * Every)
+        if (next >= picks.Count || since < Start + next * Every)
             return;
 
         var (prefab, newTypes, blocks) = picks[next];
         var index = next++;
-        var position = new Vector3D(150000 + 5000 * index, 150000, 150000);
+        var position = NearPlayer
+            ? center + 800 * Directions[index % Directions.Length]
+            : new Vector3D(150000 + 5000 * index, 150000, 150000);
         var parallel = index % 2 == 1;
         var spawnFrame = frame;
         Action done = () =>
@@ -324,6 +370,30 @@ public static class Arrivals
         {
             Probe.Log($"arrival {index} {prefab.Id.SubtypeName} failed: {e.Message}");
         }
+    }
+
+    private static bool FindPlayer(double t)
+    {
+        var player = MySession
+            .Static.Players.GetOnlinePlayers()
+            .FirstOrDefault(p => p.Character != null && !p.Character.IsDead);
+        if (player == null)
+            return false;
+
+        var position = player.Character.PositionComp.GetPosition();
+        var gravity =
+            Sandbox.Game.GameSystems.MyGravityProviderSystem.CalculateNaturalGravityInPoint(
+                position
+            );
+        var up = gravity.LengthSquared() > 0.01f ? -Vector3D.Normalize(gravity) : Vector3D.Up;
+        center = position + 1500 * up;
+        origin = t;
+        Probe.Log(
+            FormattableString.Invariant(
+                $"arrivals: player {player.DisplayName} at {position.X:F0} {position.Y:F0} {position.Z:F0}, spawning around {center.X:F0} {center.Y:F0} {center.Z:F0} from {t + Start:F0} s"
+            )
+        );
+        return true;
     }
 
     private static void SpawnParallel(MyPrefabDefinition prefab, Vector3D position, Action done)
