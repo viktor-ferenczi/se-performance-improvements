@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Xml;
+using Sandbox;
 using Sandbox.Definitions;
 using Sandbox.Game.World;
 using Shared.Config;
@@ -54,6 +55,7 @@ public static class MethodPrecompiler
     private static readonly object FileLock = new object();
 
     private static bool sessionActive;
+    private static bool recording;
     private static bool subscribed;
     private static CancellationTokenSource cancel;
     private static ManualResetEventSlim worldReady;
@@ -94,12 +96,23 @@ public static class MethodPrecompiler
             return;
         }
 
+        // The first update after loading. Recording from here on catches the methods the
+        // first frames compile, before the world counts as ready ten frames later.
+        if (sessionActive && !recording && MySandboxGame.IsGameReady)
+        {
+            recording = true;
+            StartRecorder();
+        }
+
         if (MySession.Static?.Ready != true)
             return;
 
         // Turned on in the middle of a session
         if (!sessionActive)
+        {
             StartSession();
+            return;
+        }
 
         worldReady.Set();
 
@@ -119,6 +132,7 @@ public static class MethodPrecompiler
             EndSession();
 
         sessionActive = true;
+        recording = false;
         nextFlush = Stopwatch.GetTimestamp() + FlushIntervalMs * Stopwatch.Frequency / 1000;
 
         // The definitions are read here on the game thread, a mod may still change them later
@@ -159,7 +173,7 @@ public static class MethodPrecompiler
 
     // Starts while the world loads: the listed methods of the assemblies loaded by then, and
     // the serializers. Once the world is ready, the methods of the assemblies loaded since,
-    // like those of mods compiled late, then the recording starts.
+    // like those of mods compiled late.
     private static void Run(List<Type> types, ManualResetEventSlim ready, CancellationToken token)
     {
         try
@@ -183,8 +197,6 @@ public static class MethodPrecompiler
             Log.Info(
                 $"Precompiled {first.Prepared} listed methods in {listMs} ms while loading and {second.Prepared} more once the world was ready ({second.NotLoaded.Count} not loaded, {first.Failed + second.Failed} failed), warmed up the serializers of {warmed} of {types.Count} types in {warmupMs} ms"
             );
-
-            StartRecorder(token);
         }
         catch (OperationCanceledException)
         {
@@ -241,15 +253,11 @@ public static class MethodPrecompiler
         return recorded;
     }
 
-    private static void StartRecorder(CancellationToken token)
+    private static void StartRecorder()
     {
 #if NETCOREAPP
         lock (RecorderLock)
-        {
-            // The session may have ended while the warmup ran
-            if (!token.IsCancellationRequested && recorder == null)
-                recorder = new JitRecorder();
-        }
+            recorder ??= new JitRecorder();
 #endif
     }
 
