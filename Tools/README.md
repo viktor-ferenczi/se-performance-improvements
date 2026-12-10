@@ -1,7 +1,7 @@
 # Tools
 
-Measurement tools for running programmable block (PB) scripts on a worker thread (SE-626).
-They are not part of the plugin build. Linux only so far.
+Measurement tools for the plugin's fixes. They are not part of the plugin build. Linux only so
+far.
 
 ## PbScan
 
@@ -89,3 +89,24 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## Allocations
+
+Garbage per simulation tick (SE-2589), on an isolated Magnetar server (`rig.py`) or an offline
+headless Pulsar client (`client_test.py`), both .NET 10 (Interim). `probe-plugin` is a
+source-only plugin. Once the world is ready it skips `--warmup` ticks, measures `--ticks` ticks
+and writes `result.tsv` and per-600-tick `periods.tsv`: bytes allocated by the process and by
+the game thread alone, GCs per generation and GC pause time. The rigs print them per tick.
+`--trace N` then records a `dotnet-trace` gc-verbose profile for N seconds, and `AllocReport`
+ranks its allocation sites, split into the game thread and the rest with `--tid` (the probe logs
+the game thread's id).
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label after [--vanilla] [--trace 30]
+PERFORMANCE=<other checkout> ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label before
+ALLOC_SLOT=<slot> uv run --no-project --with httpx python3 Tools/Allocations/client_test.py <world> --label after
+dotnet run -c Release --project Tools/Allocations/AllocReport -- <results>/trace.nettrace --tid <id>
+```
+
+Allocation counts can share the machine with other tests; GC pause times are only comparable
+between runs on an otherwise idle machine (`--bench` on the server rig).

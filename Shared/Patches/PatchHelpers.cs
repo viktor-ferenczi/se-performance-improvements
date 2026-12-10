@@ -261,6 +261,7 @@ namespace Shared.Patches
             MySessionComponentSmartUpdaterPatch.Update();
             MyInventoryPatch.Update();
             MyHudMarkerRenderPatch.Update();
+            MyGridTerminalSystemSearchPatch.Update();
             ScriptRunner.Update();
             ScriptScheduler.Update();
             ScriptQuota.Update();

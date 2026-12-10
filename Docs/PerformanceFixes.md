@@ -155,6 +155,37 @@ but introduced a
 as a result, so the fix to `MyDefinitionId.ToString` has been put back into this
 plugin.
 
+## Fewer allocations in tick hot paths
+
+A per-tick allocation profile (SE-2589, `Tools/Allocations`) of a dedicated server and an
+offline client on large test worlds showed where the garbage of a running world comes from.
+These fixes run with the other memory allocation fixes (`FixMemory`) and change no game
+behavior:
+
+- **Landing gears.** Every landing gear searches for something to lock onto every 10th tick,
+  one parallel box query per lock position. The game makes a callback and a closure for each
+  query, and another pair to get the result back to the main thread. The queries now use
+  pooled objects whose callbacks are made once. With many parked ships this was a quarter
+  of all allocations on the server.
+- **Smart updater.** The server tells each grid whether another grid is within 3 km, every
+  tick, and made a new list for each grid's query. With hundreds of ships close together the
+  list grows to hundreds of entries per grid. The query now fills one reused list.
+- **Replication server.** For every state group that changed in a tick, the server walks its
+  clients, and each walk of the client dictionary allocated an enumerator, also with nobody
+  connected. The clients are now copied once per tick into a reused list.
+- **Inventory removal.** `MyInventory.RemoveItems` made the closure of its "spawn the removed
+  items" callback on every call. Removals that don't spawn anything, which is every item
+  moved by conveyors and production, now skip it.
+- **HUD markers** (client). When markers are close together on the screen the HUD groups
+  them, but it never returned the groups and the grouped markers to its pool, so it made new
+  ones every frame. They now go back to the pool after the draw. This was about half of the
+  client's allocations near a base with many antennas.
+
+Two of the plugin's own patches allocated too: the linear target group refresh below made a
+delegate and a closure per grid it grouped, the largest single source on a server with many
+grids near turrets, and the master assembler cache made a new list each time it refreshed.
+Both now reuse their buffers.
+
 ## Linear target group refresh
 
 A grid with turrets refreshes its
