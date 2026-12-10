@@ -361,7 +361,11 @@ the tick times and the replication server's work per tick: `FilterStateSync` and
 ms, state syncs sent and requeued, objects created, and each client's dirty queue and objects
 still loading. With `PROBE_CHECK=1` it also counts the state groups of loaded objects that are
 dirty but in no queue, whose changes would never reach the client (lost, and stuck when lost
-10 s earlier too).
+10 s earlier too), and how many of those the option still holds back (held).
+`PROBE_CHECK_EVERY=N` adds a check every N ticks and logs the worst one of each 10 s line
+(`lost_max`, `held_max`): entries held back for a short time slip between the 10 s checks.
+Checking every tick slows the server to about 20 updates per second with 6 clients at the base,
+so it is for functional runs only.
 
 ```bash
 export SSS_SLOT=<slot> MAGNETAR=<Magnetar install>
@@ -378,4 +382,12 @@ times per run, from 20 km away. It prints the `SendUpdate` and `FilterStateSync`
 each arrival until the clients have every object, and how long that took, with min and median
 per option. The clients are game processes too, so `run-bench.sh` can't guard a timing run:
 use a host with nothing else running.
+
+The functional check: every arrival of 6 clients at once has thousands of objects confirmed in
+a few seconds, so lost state groups show up there if anywhere. It runs the option on only,
+5 runs of 3 arrivals, and prints `lost` and `held` per arrival, which must be 0:
+
+```bash
+PROBE_CHECK=1 PROBE_CHECK_EVERY=1 python3 Tools/PendingStateSync/ab.py <world> --options on --runs 5 --cycles 3
+```
 

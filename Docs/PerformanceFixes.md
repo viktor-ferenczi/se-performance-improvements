@@ -339,13 +339,16 @@ per tick on average while some client was loading it and 1.6 ms otherwise. Five 
 at once dropped the server to 46 updates per second.
 
 With **FixPendingStateSync** (on by default) the server sets those entries aside per client and
-object, and queues them again once the client has the object, the same way the game requeues
-an entry it took. Entries of objects the client has are sent as before, and the rest of
+object, and queues them again as soon as the client confirms the object, the same way the game
+requeues an entry it took. So the dirty state of every object a client has is in its queue,
+as without the option. Entries of objects the client has are sent as before, and the rest of
 `FilterStateSync` is the game's code. It also reuses one list per call instead of taking a new
 one from the pool every time and never returning it. In the same test `FilterStateSync` took
 2.5 ms per tick while clients were loading the base and 0.9 ms otherwise, the server sent about
 as many state syncs per tick (313 against 339 while loading, 211 against 213 otherwise), and no
-state group of a loaded object was left out of the queue with the option off or on.
+state group of a loaded object was left out of the queue with the option off or on. The rig's
+check that looks at every tick while 6 clients arrive at the base together found none either,
+in 15 arrivals with the option on and 3 with it off.
 
 It runs on dedicated servers and in hosted multiplayer games. Turning the option off puts the
 entries set aside back into the game's queue. The rig is `Tools/PendingStateSync`.
