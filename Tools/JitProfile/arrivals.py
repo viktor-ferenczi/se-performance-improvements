@@ -3,9 +3,9 @@
     python3 arrivals.py [--window S] LABEL=PROBE_DIR [LABEL=PROBE_DIR ...]
 
 Each PROBE_DIR is a rig run's probe folder with ticks.tsv and arrivals.tsv (rig.py --spawn N).
-For every arrival it sums the game thread's JIT time and methods over the ticks from the spawn
-to WINDOW seconds later (from the tick after the spawn) (default 10) and takes the longest update in them. Prints one table row
-per run with the totals over all arrivals, then one row per arrival and run.
+For every arrival it sums the game thread's JIT time and methods over the ticks from the one
+after the spawn to WINDOW seconds later (default 10) and takes the longest update in them.
+Prints one table row per run with the totals over all arrivals, then one row per arrival and run.
 """
 
 import argparse

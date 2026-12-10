@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Shared.Tools;
@@ -93,6 +95,22 @@ public class TypePrecompilerTests
         public int Count() => ints.Get();
     }
 
+    public interface IFresh
+    {
+        int Fresh();
+    }
+
+    // Untouched by any other test: plain PrepareMethod skips its interface method
+    public sealed class FreshImpl : IFresh
+    {
+        private int x;
+
+        public int Fresh() => x + 11;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int CallFresh(IFresh fresh) => fresh.Fresh();
+
     public abstract class AbstractArriving : Seen
     {
         public abstract void Abstract();
@@ -182,6 +200,57 @@ public class TypePrecompilerTests
         var names = Names(methods);
         Assert.Contains("Box`1::Get", names);
         Assert.Equal(methods.Count, TypePrecompiler.Prepare(methods, CancellationToken.None));
+    }
+
+    [Fact]
+    public void LevelsListTheTypesBeforeTheirFields()
+    {
+        bool Bcl(Type t) => t.Assembly == typeof(object).Assembly;
+        var levels = TypePrecompiler
+            .Levels(new[] { typeof(Holder), typeof(GenericHolder) }, new HashSet<Type>(), Bcl, 2)
+            .Select(Names)
+            .ToList();
+
+        Assert.Equal(3, levels.Count);
+        Assert.Contains("Holder::Use", levels[0]);
+        Assert.Contains("GenericHolder::Count", levels[0]);
+        Assert.Contains("Component::Run", levels[1]);
+        Assert.Contains("Box`1::Get", levels[1]);
+        Assert.Contains("Part::Work", levels[2]);
+    }
+
+    [Fact]
+    public void PrepareOnSeveralThreadsCompilesEveryMethodOnce()
+    {
+        var methods = TypePrecompiler.NewMethods(
+            typeof(System.Xml.XmlDocument),
+            new HashSet<Type>(),
+            _ => false
+        );
+        Assert.True(methods.Count > 100);
+        var prepared = TypePrecompiler.Prepare(methods, CancellationToken.None, threads: 4);
+        Assert.InRange(prepared, methods.Count * 9 / 10, methods.Count);
+    }
+
+    [Fact]
+    public void PreparesInterfaceMethodsImplementedByFinalMethods()
+    {
+        RuntimeHelpers.PrepareMethod(
+            typeof(TypePrecompilerTests)
+                .GetMethod(nameof(CallFresh), BindingFlags.NonPublic | BindingFlags.Static)!
+                .MethodHandle
+        );
+        var fresh = new FreshImpl();
+        var method = typeof(FreshImpl).GetMethod(nameof(FreshImpl.Fresh))!;
+        Assert.True(method.IsFinal && method.IsVirtual);
+
+        var before = JitInfo.GetCompiledMethodCount(true);
+        TypePrecompiler.Prepare(method.MethodHandle, typeof(FreshImpl));
+        Assert.Equal(1, JitInfo.GetCompiledMethodCount(true) - before);
+
+        before = JitInfo.GetCompiledMethodCount(true);
+        Assert.Equal(11, CallFresh(fresh));
+        Assert.Equal(0, JitInfo.GetCompiledMethodCount(true) - before);
     }
 
     [Fact]

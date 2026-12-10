@@ -113,8 +113,9 @@ public static class GridPrecompiler
             if (entity is not MyCubeGrid grid)
                 continue;
 
-            foreach (var block in grid.GetFatBlocks())
-                seeded.Blocks.Add(block.BlockDefinition.Id);
+            if (SeedWorld)
+                foreach (var block in grid.GetFatBlocks())
+                    seeded.Blocks.Add(block.BlockDefinition.Id);
         }
 
         Log.Info(
@@ -221,23 +222,23 @@ public static class GridPrecompiler
                     current.Pending.Clear();
                 }
 
+                // Level by level, so the classes of the blocks themselves are compiled before
+                // the classes of their fields
                 var stopwatch = Stopwatch.StartNew();
-                var methods = new List<MethodBase>();
                 var classes = current.Done.Count;
-                foreach (var type in batch)
+                int methods = 0, prepared = 0;
+                foreach (
+                    var level in TypePrecompiler.Levels(batch, current.Done, IsShared, FieldDepth)
+                )
                 {
-                    methods.AddRange(
-                        TypePrecompiler.NewMethods(type, current.Done, IsShared, FieldDepth)
-                    );
+                    methods += level.Count;
+                    prepared += TypePrecompiler.Prepare(level, token, Threads);
                 }
 
-                if (methods.Count == 0)
-                    continue;
-
-                var prepared = TypePrecompiler.Prepare(methods, token);
-                Log.Info(
-                    $"Grid precompiler: compiled {prepared} of {methods.Count} methods of {current.Done.Count - classes} new classes in {stopwatch.ElapsedMilliseconds} ms"
-                );
+                if (methods != 0)
+                    Log.Info(
+                        $"Grid precompiler: compiled {prepared} of {methods} methods of {current.Done.Count - classes} new classes in {stopwatch.ElapsedMilliseconds} ms"
+                    );
             }
         }
         catch (Exception e)
@@ -248,7 +249,19 @@ public static class GridPrecompiler
         }
     }
 
-    private const int FieldDepth = 2;
+    // A grid can go live a quarter of a second after it starts to arrive, so a few threads
+    // share the work: a quarter of the cores, at most four
+    private static readonly int Threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 4));
+
+    // TEMPORARY (SE-2586 variant runs): PERF_GRID_DEPTH, PERF_GRID_SEED=0
+    private static readonly int FieldDepth = int.TryParse(
+        Environment.GetEnvironmentVariable("PERF_GRID_DEPTH"),
+        out var depth
+    )
+        ? depth
+        : 2;
+    private static readonly bool SeedWorld =
+        Environment.GetEnvironmentVariable("PERF_GRID_SEED") != "0";
 
     // Base classes every world runs the code of, and the runtime's own classes
     private static bool IsShared(Type type)

@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace Shared.Tools;
@@ -175,7 +174,7 @@ public sealed class MethodList
     }
 
     // Compiles every listed method of the loaded assemblies. Methods of assemblies which are not
-    // loaded are skipped, never loaded from here. RuntimeHelpers.PrepareMethod compiles the
+    // loaded are skipped, never loaded from here. TypePrecompiler.Prepare compiles the
     // method (on .NET the same tier 0 code its first call would get) without running it or its
     // type's static constructor, and does nothing to a method which is already compiled.
     public static PrepareResult Prepare(
@@ -209,7 +208,7 @@ public sealed class MethodList
                     continue;
                 }
 
-                RuntimeHelpers.PrepareMethod(methodBase.MethodHandle);
+                TypePrecompiler.Prepare(methodBase.MethodHandle, null);
                 result.Prepared++;
             }
             catch (Exception)

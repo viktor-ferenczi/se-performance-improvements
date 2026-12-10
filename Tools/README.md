@@ -112,6 +112,14 @@ How much game-thread time the JIT costs once a world is loaded, and which method
   of the same world in the same slot. `--env NAME=VALUE` sets runtime knobs such as
   `DOTNET_TieredPGO=0`, `--write-profile` saves the multicore JIT profile at world ready (no exit
   path saves it on Linux) and `--keep-profile` lets the next run play it back.
+- Grid arrivals (SE-2586): `rig.py --spawn N` makes the probe spawn N prefabs far out in space,
+  one every `--spawn-every` seconds (20) from `--spawn-start` seconds (60) after the world is
+  ready. It picks them greedily by the block types they bring that the world doesn't have yet,
+  and alternates `MyPrefabManager.SpawnPrefab` with `MyEntities.CreateFromObjectBuilderParallel`.
+  `arrivals.tsv` lists the arrivals; `arrivals.py LABEL=<probe dir> ...` sums the game thread's
+  JIT and the longest update in the 10 s after each. Every run deletes the method list
+  `PrecompileMethods` recorded before (`--keep-method-list` keeps it), so the runs compare
+  first arrivals.
 - `analyze.cs` (`dotnet run analyze.cs -- <trace> <out dir>`, also takes an ETW `.etl`) writes
   `report.md`: ticks over budget and the JIT share of them, JIT by phase, thread and tier
   (tier 0, OSR, instrumented, tier 1), JIT per minute of play, the ticks and methods with the
