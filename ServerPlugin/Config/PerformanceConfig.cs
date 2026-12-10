@@ -245,8 +245,38 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Safe zones check the entities inside them every tick without looking each of them up by id",
+        Parent = "simulation"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Skip the sound emitter updates of blocks, the dedicated server plays no sound",
+        Parent = "simulation"
+    )]
+    public bool FixDsSoundEmitters
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [BoolOption("Cache the result of MyWindTurbine.IsInAtmosphere", Parent = "simulation")]
     public bool FixWindTurbine
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Skip the landing gear and magnetic plate lock search while nothing they could lock to is near them",
+        Parent = "simulation"
+    )]
+    public bool FixLandingGear
     {
         get;
         set => SetField(ref field, value);
@@ -275,6 +305,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = 1f;
 
     [BoolOption(
+        "Skip the physics query of a thruster flame's damage check while nothing it could damage is in the flame",
+        Parent = "simulation"
+    )]
+    public bool FixThrusterDamage
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Reduce memory allocations in IMyStorageExtensions.GetMaterialAt",
         Parent = "simulation"
     )]
@@ -283,6 +323,26 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [BoolOption(
+        "Ore detectors read only the voxels within their range, instead of the whole box around it. Applies to the ore GPS lines",
+        Parent = "simulation"
+    )]
+    public bool FixOreDetector
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Ore detectors list the positions of the ores they found as GPS lines in their detailed info, for scripts and players with the Performance client plugin. Each ore detector sets the number of lines, 0 by default. Each detector with lines costs a voxel query every 10 seconds",
+        Parent = "simulation"
+    )]
+    public bool OreDetectorGps
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
 
     [BoolOption(
         "Optimize frequent memory allocations in various parts of the game",
@@ -319,6 +379,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         Parent = "simulation"
     )]
     public bool FixWheelTrail
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid",
+        Parent = "simulation"
+    )]
+    public bool FixInventoryMass
     {
         get;
         set => SetField(ref field, value);
@@ -380,6 +450,38 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [BoolOption(
+        "Refresh a radio antenna's broadcaster and receiver sets only when something in range changed, and at least once per second",
+        Parent = "simulation"
+    )]
+    public bool FixAntennaRefresh
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Set aside the state sync of objects a client is still loading, instead of putting it back into the queue every tick",
+        Parent = "simulation"
+    )]
+    public bool FixPendingStateSync
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [IntOption(
+        ClusterPadding.Minimum,
+        ClusterPadding.Default,
+        "Padding in meters around bodies when the game rebuilds physics clusters. Clients running Performance use this value for the multiplayer session.",
+        Parent = "simulation"
+    )]
+    public int PhysicsClusterPadding
+    {
+        get;
+        set => SetField(ref field, value);
+    } = ClusterPadding.Default;
 
     // ---- Requires server restart ---------------------------------------
 
@@ -450,6 +552,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = false;
+
+    [BoolOption(
+        "Conveyor searches on several threads at once do not wait for each other on every conveyor endpoint",
+        Parent = "simulation"
+    )]
+    public bool FixConveyorSearch
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 
     // Client only: the dedicated server has no toolbar updates
     public bool FixToolbar

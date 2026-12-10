@@ -311,11 +311,31 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches frequent recalculations in safe zones
     bool FixSafeZone { get; set; }
 
+    // The safe zone's per-tick loop over its contained entities keeps them resolved and looks
+    // them up again only when the zone's contents change (SE-2600)
+    bool FixSafeZoneLoop { get; set; }
+
+    // Skips the sound emitter updates of blocks on a dedicated server, which plays no sound
+    // (SE-2600, server only)
+    bool FixDsSoundEmitters { get; set; }
+
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
+    // Refreshes a radio antenna's broadcaster and receiver sets only when something in range changed
+    bool FixAntennaRefresh { get; set; }
+
+    // Sets aside the state sync of objects a client is still loading, instead of requeuing it every tick
+    bool FixPendingStateSync { get; set; }
+
+    // Reorder padding around each body's box, in meters
+    int PhysicsClusterPadding { get; set; }
+
     // Caches the result of MyWindTurbine.IsInAtmosphere
     bool FixWindTurbine { get; set; }
+
+    // Skips the landing gear lock search while nothing the gear could lock to is near it
+    bool FixLandingGear { get; set; }
 
     // Drops changes of a solar panel's output smaller than SolarPanelThresholdPercent, so the
     // power network recomputes its distribution less often
@@ -325,8 +345,21 @@ public interface IPluginConfig : INotifyPropertyChanged
     // power network
     float SolarPanelThresholdPercent { get; set; }
 
+    // Skips the Havok query of a thruster flame's damage check while nothing it could damage
+    // is in the flame
+    bool FixThrusterDamage { get; set; }
+
     // Reduces memory allocations in IMyStorageExtensions.GetMaterialAt
     bool FixVoxel { get; set; }
+
+    // Ore detectors read only the voxel cells within their range, not the whole bounding box in
+    // overlapping quarters (SE-1607)
+    bool FixOreDetector { get; set; }
+
+    // Ore detectors list the positions of the ores they found as GPS lines in their detailed
+    // info, as many as their "Ore GPS lines" property says (DIS-0151). Only where the game is
+    // the server.
+    bool OreDetectorGps { get; set; }
 
     // Optimizes the MyPhysicsBody.RigidBody getter (needs restart)
     bool FixPhysics { get; set; }
@@ -458,11 +491,18 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches conveyor network lookups
     bool FixConveyor { get; set; }
 
+    // Conveyor searches keep their own visited set instead of taking a lock on every conveyor
+    // endpoint they visit, so searches on several threads don't wait for each other (SE-2594)
+    bool FixConveyorSearch { get; set; }
+
     // Caches the terminal actions of block groups on the toolbar (client only)
     bool FixToolbar { get; set; }
 
     // Disables the tracking of wheel trails on the server, where they are not needed (trails are only visual)
     bool FixWheelTrail { get; set; }
+
+    // Inventory mass updates of grids redo only the blocks whose inventory changed (SE-2598)
+    bool FixInventoryMass { get; set; }
 
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }

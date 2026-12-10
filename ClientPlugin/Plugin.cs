@@ -16,8 +16,8 @@ using VRage.Plugins;
 #if !LOCAL_BUILD
 using System.Reflection;
 
-[assembly: AssemblyVersion("1.20.4")]
-[assembly: AssemblyFileVersion("1.20.4")]
+[assembly: AssemblyVersion("1.20.3")]
+[assembly: AssemblyFileVersion("1.20.3")]
 
 #endif
 
@@ -166,7 +166,7 @@ public class Plugin : IPlugin, ICommonPlugin
     {
         try
         {
-            // TODO: Save state and close resources here, called when the game exists (not guaranteed!)
+            PhysicsClusterSettings.Dispose();
             // IMPORTANT: Do NOT call harmony.UnpatchAll() here! It may break other plugins.
         }
         catch (Exception ex)

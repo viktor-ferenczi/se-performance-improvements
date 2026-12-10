@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>dsskips-probe</Id>
+  <RepoId>local/dsskips-probe</RepoId>
+  <FriendlyName>DS skips probe (FixSafeZoneLoop, FixDsSoundEmitters measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: times the safe zone entity loop and sound emitter updates, compares the safe zone loop with vanilla</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>
