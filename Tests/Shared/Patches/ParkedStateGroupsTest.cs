@@ -18,7 +18,7 @@ namespace Tests.Shared.Patches
         private static List<string> ReleaseReady(ParkedStateGroups<string, Data, string> parked)
         {
             var released = new List<string>();
-            parked.ReleaseReady(released.Add);
+            parked.TakeReady(released);
             return released;
         }
 
@@ -106,8 +106,53 @@ namespace Tests.Shared.Patches
             parked.Park("b", new Data(), "b1");
 
             var released = new List<string>();
-            parked.ReleaseAll(released.Add);
+            parked.TakeAll(released);
             Assert.Equal(new[] { "a1", "b1" }, released);
+            Assert.Equal(0, parked.Count);
+        }
+
+        // The confirmation of one object hands over its entries at once, and only those
+        [Fact]
+        public void A_confirmed_object_is_taken_alone()
+        {
+            var parked = NewParked();
+            var confirmed = new Data();
+            var other = new Data { IsPending = false };
+            parked.Park("block", confirmed, "inventory");
+            parked.Park("other", other, "other entry");
+
+            var taken = new List<string>();
+            Assert.False(parked.TakeIfReady("block", taken));
+            Assert.Empty(taken);
+
+            confirmed.IsPending = false;
+            Assert.True(parked.TakeIfReady("block", taken));
+            Assert.Equal(new[] { "inventory" }, taken);
+            Assert.False(parked.Contains("block", "inventory"));
+            Assert.True(parked.Contains("other", "other entry"));
+            Assert.False(parked.TakeIfReady("unknown", taken));
+        }
+
+        // Queueing a released entry again may remove other objects for the client (SE-2602
+        // regression): the entries are already out, so that must not break the release
+        [Fact]
+        public void Removing_owners_while_releasing_is_safe()
+        {
+            var parked = NewParked();
+            var a = new Data { IsPending = false };
+            var b = new Data { IsPending = false };
+            parked.Park("a", a, "a1");
+            parked.Park("b", b, "b1");
+            parked.Park("c", new Data(), "c1");
+
+            var taken = new List<string>();
+            parked.TakeReady(taken);
+
+            // what queueing "a1" again may do
+            parked.Remove("b");
+            parked.Remove("c");
+
+            Assert.Equal(new[] { "a1", "b1" }, taken);
             Assert.Equal(0, parked.Count);
         }
     }
