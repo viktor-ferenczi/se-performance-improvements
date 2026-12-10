@@ -17,6 +17,7 @@ public class Plugin : IPlugin
     private readonly Stopwatch window = new();
     private readonly List<double> ticks = new(1024);
     private long last;
+    private long checkTicks;
     private int gc0,
         gc1,
         gc2;
@@ -35,6 +36,12 @@ public class Plugin : IPlugin
         if (last != 0)
             ticks.Add((now - last) * 1000.0 / Stopwatch.Frequency);
         last = now;
+        if (
+            ReplicationStats.CheckEvery > 0
+            && ++checkTicks % ReplicationStats.CheckEvery == 0
+            && Environment.GetEnvironmentVariable("PROBE_REPLICATION") == "1"
+        )
+            ReplicationStats.CheckTick();
         if (!window.IsRunning)
         {
             window.Start();

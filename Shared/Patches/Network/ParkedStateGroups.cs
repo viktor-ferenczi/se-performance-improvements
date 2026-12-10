@@ -6,7 +6,9 @@ namespace Shared.Patches
     // The state group entries of one client set aside until the client has their objects (SE-2602).
     //
     // Entries are kept per owner object, with the client's data of the owner, which says whether
-    // the client is still creating it. Game-free, so the tests can use it.
+    // the client is still creating it. The Take methods only move entries out into a list: the
+    // caller queues them again afterwards, which may remove other owners from here.
+    // Game-free, so the tests can use it.
     public sealed class ParkedStateGroups<TOwner, TData, TEntry>
         where TData : class
     {
@@ -50,8 +52,19 @@ namespace Shared.Patches
         // The owner is gone for the client
         public void Remove(TOwner owner) => parked.Remove(owner);
 
-        // Hands over the entries of every owner the client has by now, and forgets them
-        public void ReleaseReady(Action<TEntry> release)
+        // The client has just confirmed the owner: its entries, if the client has it by now
+        public bool TakeIfReady(TOwner owner, List<TEntry> into)
+        {
+            if (!parked.TryGetValue(owner, out var p) || isPending(p.Data))
+                return false;
+
+            parked.Remove(owner);
+            into.AddRange(p.Entries);
+            return true;
+        }
+
+        // The entries of every owner the client has by now
+        public void TakeReady(List<TEntry> into)
         {
             foreach (var pair in parked)
             {
@@ -61,20 +74,18 @@ namespace Shared.Patches
 
             foreach (var owner in ready)
             {
-                foreach (var entry in parked[owner].Entries)
-                    release(entry);
+                into.AddRange(parked[owner].Entries);
                 parked.Remove(owner);
             }
 
             ready.Clear();
         }
 
-        // Hands over every entry, pending or not, and forgets them
-        public void ReleaseAll(Action<TEntry> release)
+        // Every entry, pending or not
+        public void TakeAll(List<TEntry> into)
         {
             foreach (var p in parked.Values)
-            foreach (var entry in p.Entries)
-                release(entry);
+                into.AddRange(p.Entries);
 
             parked.Clear();
         }

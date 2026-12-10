@@ -1,12 +1,16 @@
 <?xml version="1.0"?>
-<PluginData xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
-    <Id>state-sync-probe</Id>
-    <RepoId>local/state-sync-probe</RepoId>
-    <FriendlyName>State sync probe (SE-2602 test)</FriendlyName>
-    <Author>CometWorks</Author>
-    <Tooltip>Test only: logs tick times and replication server counters every 10 seconds</Tooltip>
-    <Hidden>true</Hidden>
-    <SourceDirectories>
-        <Directory>Source</Directory>
-    </SourceDirectories>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>state-sync-probe</Id>
+  <RepoId>local/state-sync-probe</RepoId>
+  <FriendlyName>State sync probe (SE-2602 test)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: logs tick times and replication server counters every 10 seconds</Tooltip>
+  <Hidden>true</Hidden>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
 </PluginData>
