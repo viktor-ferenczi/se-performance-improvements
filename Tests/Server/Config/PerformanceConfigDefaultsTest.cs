@@ -34,6 +34,7 @@ namespace Tests.Server.Config
             {
                 "ServerPlugin/Config/PerformanceConfig.cs",
                 "Shared/Config/IPluginConfig.cs",
+                "Shared/Config/ClusterPadding.cs",
                 "Shared/Tools/PerformanceStorage.cs",
             }
                 .Select(file =>

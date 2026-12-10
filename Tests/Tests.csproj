@@ -26,6 +26,7 @@
     <Compile Include="..\Shared\Tools\ReusedSnapshot.cs" Link="Shared\Tools\ReusedSnapshot.cs" />
     <Compile Include="..\Shared\Tools\SortedSetSnapshot.cs" Link="Shared\Tools\SortedSetSnapshot.cs" />
     <Compile Include="..\Shared\Config\IPluginConfig.cs" Link="Shared\Config\IPluginConfig.cs" />
+    <Compile Include="..\Shared\Config\ClusterPadding.cs" Link="Shared\Config\ClusterPadding.cs" />
     <!-- Its only game-dependent reference, Common.Logger, is stubbed in the test -->
     <Compile Include="..\Shared\Patches\OptionalPatch.cs" Link="Shared\Patches\OptionalPatch.cs" />
     <Compile Include="..\Shared\Tools\CompilationQueue.cs" Link="Shared\Tools\CompilationQueue.cs" />

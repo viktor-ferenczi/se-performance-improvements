@@ -849,6 +849,32 @@ disabled on .NET Core, where it corrupted memory during world load. So on any cu
 Replaced an O(N*M) algorithm with one of better time complexity. Improves the load
 time of servers with many grids and potentially reduces lag as ships move around.
 
+## Physics cluster padding
+
+Performance Settings on the client and the server's `PhysicsClusterPadding`
+option accept 500–10,000 m. Both default to the game's 10,000 m. The
+padding applies around each body during the game's normal cluster placement
+and reorder. Smaller values can create more, smaller worlds. Existing
+worlds use the new size rules the next time their placement changes.
+
+In multiplayer a Performance client asks the server for its setting. A reply
+from a Performance server overrides the slider's saved value for that
+session. The client refreshes the override every five seconds so a live
+server setting change or backend switch takes effect. On disconnect, or
+after 15 seconds without a valid reply, the client uses its own setting again.
+
+Smaller is not always faster. A cluster reaches only about the padding past its
+bodies, so a fast body leaves its cluster and starts a reorder more often: every
+0.5 s at 1 km/s with 500 m, against every 10 s with the default. Each reorder
+touches fewer neighbors, but the net effect has only been measured on a Trade
+Lanes departure, where 500 m still reordered the 120-grid crowd on both legs.
+Keep the default unless a test of your own world shows a gain.
+
+A server running Performance answers with its configured padding even when its
+plugin is otherwise disabled, so its clients follow the server. A client that
+joins builds its first clusters with its own setting while the world loads, and
+those keep their layout until their next reorder.
+
 ## Cached MyGridConveyorSystem.Reachable
 
 Caches the result of `Reachable` calls, because they are very numerous for grids

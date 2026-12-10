@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>jit-probe</Id>
+  <RepoId>local/jit-probe</RepoId>
+  <FriendlyName>JIT probe (SE-2584 measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: logs per game tick how much time the game thread spent in the JIT compiler (.NET 10 only)</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

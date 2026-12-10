@@ -21,8 +21,8 @@ using SdkLogger = PluginSdk.Logging.Logger;
 #if !LOCAL_BUILD
 using System.Reflection;
 
-[assembly: AssemblyVersion("1.20.4")]
-[assembly: AssemblyFileVersion("1.20.4")]
+[assembly: AssemblyVersion("1.20.3")]
+[assembly: AssemblyFileVersion("1.20.3")]
 
 #endif
 
@@ -274,6 +274,7 @@ public class Plugin : IPlugin, ICommonPlugin
         try
         {
             Patches.ForcedSleepService.Stop();
+            PhysicsClusterSettings.Dispose();
             if (config != null)
                 config.PropertyChanged -= OnConfigChanged;
         }

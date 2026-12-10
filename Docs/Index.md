@@ -127,7 +127,7 @@ Every documented source file, grouped by module. See the [Handbook (TOC)](TOC.md
 | --- | --- | --- |
 | [`MyClusterTreePatch.cs`](files/Shared/Patches/Physics/MyClusterTreePatch.cs.md) | `Shared/Patches/Physics/MyClusterTreePatch.cs` | Replaces the O(N×M) nested loop in `MyClusterTree.ReorderClusters` with a set-union approach of lower time complexity. |
 | [`MyWindowsSystemPatch.cs`](files/Shared/Patches/Physics/MyWindowsSystemPatch.cs.md) | `Shared/Patches/Physics/MyWindowsSystemPatch.cs` | Postfix answering `OptimalHavokThreadCount`, which decides how many worker threads the Havok physics job pool gets. |
-| [`PhysicsFixes.cs`](files/Shared/Patches/Physics/PhysicsFixes.cs.md) | `Shared/Patches/Physics/PhysicsFixes.cs` | Shared utility class exposing a helper to reconfigure `MyClusterTree` cluster-size parameters at runtime. |
+| [`PhysicsClusterSettings.cs`](files/Shared/Patches/Physics/PhysicsClusterSettings.cs.md) | `Shared/Patches/Physics/PhysicsClusterSettings.cs` | Applies local or server-supplied padding to the game’s cluster tree. |
 
 ## [Safe Zone Patches](modules/safe-zone.md)
 
