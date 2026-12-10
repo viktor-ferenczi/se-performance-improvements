@@ -13,6 +13,8 @@ analyze.cs.
 --bench     runs under run-bench.sh (alone on the machine) instead of run-test.sh; use it when the
             tick times matter, not only the JIT counts and methods
 --no-trace  only the probe: ticks.tsv and the probe.log summaries, no method names
+--env NAME=VALUE  sets an environment variable for the game only (repeatable), for example
+            DOTNET_TC_QuickJitForLoops=0 or DOTNET_TieredPGO=0 to try the runtime's JIT knobs
 Client only:
 --no-render no rendering at all (by default it renders headless at minimal quality, so the render
             thread's JIT shows up too)
@@ -20,6 +22,8 @@ Client only:
             world, one every S seconds, round robin, as a stand-in for a player moving around; the
             player is made invulnerable first. tour.log in the results lists the stops.
 The client's player is new to the world, so it spawns through the vanilla respawn screen first.
+At the end the client quits through the game's Exit, which writes the multicore JIT profile the
+next run of the same client folder plays back.
 
 Results go to ~/.se-test/<slot owner>-{ds0,c0-data}/probe: probe.log, ticks.tsv (JitInfo per
 tick), trace.nettrace, and the analyze.cs output (report.md, methods.tsv, ticks.tsv).
@@ -394,6 +398,21 @@ class Client:
             time.sleep(2)
         return "not spawned"
 
+    def exit(self, process, timeout: float = 180) -> None:
+        """Quits through the game's own Exit, without saving, as a player would. That path
+        returns from Main, which is when the runtime writes the multicore JIT profile
+        (ProfileOptimization/Startup.profile in the appdata); a killed client never writes it.
+        """
+        if not hasattr(self, "api"):
+            return
+        try:
+            self.api.exit_game(force=True)
+        except Exception:  # noqa: BLE001 -- no API, or the game went away mid-request
+            return
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and game_pids(self.marker):
+            time.sleep(2)
+
     def poke(self) -> None:
         # An XML-only save stops on an INFO box ("file format of this world is outdated")
         try:
@@ -512,6 +531,7 @@ def main():
     ap.add_argument("--bench", action="store_true")
     ap.add_argument("--no-trace", action="store_true")
     ap.add_argument("--ram", default=None, help="GiB for the RAM guard (default 6)")
+    ap.add_argument("--env", action="append", default=[])
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--tour", type=int, default=0)
     args = ap.parse_args()
@@ -530,7 +550,13 @@ def main():
     process = subprocess.Popen(
         [str(PARALLEL / runner), "se1", args.ram or "6", "--", *target.command()],
         cwd=target.cwd,
-        env={**os.environ, **target.env, "JIT_PROBE_DIR": str(target.probe)},
+        env={
+            **os.environ,
+            **target.env,
+            **dict(e.split("=", 1) for e in args.env),
+            "JIT_PROBE_DIR": str(target.probe),
+            "JIT_PROBE_SECONDS": str(args.seconds),
+        },
         stdout=open(target.log, "w"),
         stderr=subprocess.STDOUT,
         stdin=subprocess.DEVNULL,
@@ -560,6 +586,12 @@ def main():
                     PROVIDERS,
                     "-o",
                     str(target.probe / "trace.nettrace"),
+                    # The probe's Done event, --seconds after the world is ready, ends the
+                    # session from inside; a SIGINT did not always stop it
+                    "--stopping-event-provider-name",
+                    "JitProbe",
+                    "--stopping-event-event-name",
+                    "Done",
                 ],
                 stdin=subprocess.DEVNULL,
                 stdout=open(target.probe / "dotnet-trace.out", "w"),
@@ -585,11 +617,17 @@ def main():
                 if args.tour:
                     time.sleep(min(60, max(0, end - time.monotonic())))
                     tour(target, args.tour, end)
-            while time.monotonic() < end and dotnet_pid(target.marker):
+            # The probe counts the seconds from the world being ready on its own clock
+            while "done after" not in probe_log(target) and dotnet_pid(target.marker):
                 time.sleep(5)
             result = "finished" if dotnet_pid(target.marker) else "GAME EXITED"
+            if tracer is not None:
+                try:
+                    tracer.wait(600)
+                except subprocess.TimeoutExpired:
+                    pass
     finally:
-        if tracer is not None:
+        if tracer is not None and tracer.poll() is None:
             # SIGINT ends the session cleanly, with the rundown that names the modules loaded
             # before the trace started
             tracer.send_signal(signal.SIGINT)
@@ -597,6 +635,8 @@ def main():
                 tracer.wait(300)
             except subprocess.TimeoutExpired:
                 tracer.kill()
+        if isinstance(target, Client):
+            target.exit(process)
         stop(process.pid, target.marker)
 
     print(

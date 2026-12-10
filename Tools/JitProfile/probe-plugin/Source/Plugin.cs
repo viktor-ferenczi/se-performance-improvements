@@ -19,7 +19,8 @@ namespace JitProbe;
 // .NET Framework (Legacy) has neither JitInfo nor GC pause totals: those columns are -1 there and
 // the JIT time comes from an ETW trace alone.
 // The JitProbe EventSource marks each tick in a trace, so trace events can be put into ticks.
-// probe.log gets "world ready" with the totals of the load, then a summary every 600 ticks.
+// probe.log gets "world ready" with the totals of the load, then a summary every 600 ticks, and
+// "done" once JIT_PROBE_SECONDS have passed since the world was ready.
 public class Plugin : IPlugin
 {
     public void Init(object gameInstance)
@@ -46,6 +47,10 @@ public sealed class ProbeEvents : EventSource
 
     [Event(2, Level = EventLevel.Informational)]
     public void Ready(long loadMs) => WriteEvent(2, loadMs);
+
+    // JIT_PROBE_SECONDS after the world is ready; dotnet-trace stops on it
+    [Event(3, Level = EventLevel.Informational)]
+    public void Done(long frame) => WriteEvent(3, frame);
 }
 
 public struct TickStart
@@ -57,6 +62,14 @@ public struct TickStart
 
 public static class Probe
 {
+    private static readonly double DoneAfterSeconds = double.TryParse(
+        Environment.GetEnvironmentVariable("JIT_PROBE_SECONDS"),
+        out double seconds
+    )
+        ? seconds
+        : double.PositiveInfinity;
+    private static bool done;
+
     private static readonly string Dir =
         Environment.GetEnvironmentVariable("JIT_PROBE_DIR")
         ?? Path.Combine(MyFileSystem.UserDataPath, "jit-probe");
@@ -176,6 +189,13 @@ public static class Probe
                 periodJitTicks++;
             periodJitMs += Math.Max(0, jitUs) / 1000.0;
             periodMaxUpdateMs = Math.Max(periodMaxUpdateMs, updateUs / 1000);
+
+            if (!done && (end - readyAt) * TickUs / 1e6 >= DoneAfterSeconds)
+            {
+                done = true;
+                ProbeEvents.Log.Done(frame);
+                Log($"done after {frame} ticks");
+            }
 
             if (frame % 600 == 0)
             {

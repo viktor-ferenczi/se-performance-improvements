@@ -44,6 +44,7 @@ var openContention = new Dictionary<int, double>();
 var exceptions = new List<(int Thread, double At, string Type)>();
 double traceEndMs = 0;
 int gameProcess = -1;
+bool truncated = false;
 var multicoreJit = new List<(int Process, string Text)>();
 var multicoreJitReturned = new List<int>();
 
@@ -129,7 +130,15 @@ using (
         exceptions.Add((e.ThreadID, e.TimeStampRelativeMSec, e.ExceptionType));
     source.AllEvents += e => traceEndMs = e.TimeStampRelativeMSec;
 
-    source.Process();
+    try
+    {
+        source.Process();
+    }
+    catch (Exception e) when (e is FormatException or EndOfStreamException)
+    {
+        // A trace cut off by a killed dotnet-trace still has everything up to the cut
+        truncated = true;
+    }
 }
 
 // ETW records every process on the machine; keep the one that wrote the tick events. Thread ids
@@ -282,6 +291,8 @@ double hitchJit = hitchIdx.Sum(i => ticks[i].JitMs);
 
 P($"# JIT report: {Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(tracePath)))}");
 P();
+if (truncated)
+    P("The trace file is cut off (dotnet-trace was killed); this report covers it up to the cut.");
 P(
     $"Trace {F(traceEndMs / 1000)} s; world ready at {F(readyMs / 1000)} s; {ticks.Count} ticks in {F(playMs / 1000)} s of play after that."
 );
