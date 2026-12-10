@@ -253,6 +253,29 @@ class Client:
     render = True
     stops: list = []
 
+    def stage_mods(self, sandbox: Path) -> None:
+        """The client has no Steam login, so Remote loads the world's mods from <appdata>/Mods;
+        they come from the Workshop folder or the downloads of a server run in the same slot
+        """
+        mods = self.appdata / "Mods"
+        mods.mkdir(exist_ok=True)
+        sources = [
+            HOME / ".steam/steam/steamapps/workshop/content/244850",
+            Server.data / "content/244850",
+        ]
+        tree = ET.parse(sandbox)
+        for item in tree.getroot().iter("ModItem"):
+            name, id = item.findtext("Name"), item.findtext("PublishedFileId")
+            found = [s / id for s in sources if (s / id).is_dir()]
+            if not found:
+                print(f"== mod {id} not found; run the server on this world first")
+                continue
+            link = mods / name
+            if link.is_symlink():
+                link.unlink()
+            if not link.exists():
+                link.symlink_to(found[0])
+
     def configure(self, world: Path, performance: bool, options: list[str]) -> None:
         if not (self.pulsar / "Interim.bin").exists():
             subprocess.run(
@@ -319,6 +342,7 @@ class Client:
                     )
                 )
         self.stops = tour_stops(self.target / "SANDBOX_0_0_0_.sbs")
+        self.stage_mods(self.target / "Sandbox.sbc")
         for old in self.appdata.glob("*.log"):
             old.unlink()
 
