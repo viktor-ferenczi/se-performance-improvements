@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>alloc-probe</Id>
+  <RepoId>local/alloc-probe</RepoId>
+  <FriendlyName>Allocation probe (SE-2589 measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: counts allocated bytes, garbage collections and GC pause time per simulation tick</Tooltip>
+  <Hidden>true</Hidden>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

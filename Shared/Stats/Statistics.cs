@@ -78,6 +78,7 @@ namespace Shared.Stats
             var snapshot = new StatisticsSnapshot();
 
             MySafeZonePatch.CaptureStatistics(snapshot);
+            MyLandingGearPatch.CaptureStatistics(snapshot);
             MySessionComponentSafeZonesPatch.CaptureStatistics(snapshot);
             MyWindTurbinePatch.CaptureStatistics(snapshot);
             MyThrustDamagePatch.CaptureStatistics(snapshot);

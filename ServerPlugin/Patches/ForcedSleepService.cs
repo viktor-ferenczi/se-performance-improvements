@@ -144,7 +144,9 @@ public static class ForcedSleepService
     /// <summary>True for a body held asleep; counts the caller (sampled) of the Activate it replaces.</summary>
     public static bool HoldActivation(HkEntity body)
     {
-        if (body == null || m_sleptBodies.IsEmpty || !m_sleptBodies.ContainsKey(body))
+        // No IsEmpty: on an empty dictionary it takes every lock, and this runs from parallel
+        // updates (SE-2601). ContainsKey takes none.
+        if (body == null || !m_sleptBodies.ContainsKey(body))
             return false;
         string caller = "sampled-out";
         if (Interlocked.Increment(ref m_heldSamples) <= 200)
@@ -237,8 +239,9 @@ public static class ForcedSleepService
     }
 
     /// <summary>True while the grid is held asleep; the patches skip the game's wake calls for it.</summary>
+    // Lock-free: no IsEmpty, which takes every lock of an empty dictionary (SE-2601)
     public static bool IsSlept(MyCubeGrid grid) =>
-        grid != null && !m_slept.IsEmpty && m_slept.ContainsKey(grid.EntityId);
+        grid != null && m_slept.ContainsKey(grid.EntityId);
 
     /// <summary>Published as "Performance.ForcedSleep.IsSlept"; a named static method, so the delegate
     /// exposes no state.</summary>
@@ -260,11 +263,7 @@ public static class ForcedSleepService
         ConcurrentDictionary<string, long> reasons
     )
     {
-        if (
-            grid == null
-            || m_slept.IsEmpty
-            || !m_slept.TryGetValue(grid.EntityId, out Slept record)
-        )
+        if (grid == null || !m_slept.TryGetValue(grid.EntityId, out Slept record))
             return;
         Interlocked.Increment(ref counter);
         reasons.AddOrUpdate(reason, 1, (_, n) => n + 1);
