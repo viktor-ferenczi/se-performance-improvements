@@ -335,7 +335,6 @@ public interface IPluginConfig : INotifyPropertyChanged
     // overlapping quarters (SE-1607)
     bool FixOreDetector { get; set; }
 
-
     // Optimizes the MyPhysicsBody.RigidBody getter (needs restart)
     bool FixPhysics { get; set; }
 
