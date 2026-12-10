@@ -237,7 +237,7 @@ def main():
         text = compare.read_text()
         print("\n".join(l for l in text.splitlines() if not l.startswith("compare ")))
         print(
-            f"{text.count('compare ')} comparisons, {text.count('MISMATCH')} mismatches"
+            f"{text.count('compare ')} comparisons, {text.count('MISMATCH')} mismatches, {text.count('NOT APPLIED')} without the patch"
         )
     lines = ticks.read_text().splitlines() if ticks.exists() else []
     print(f"{len(lines)} tick lines in {out} after {time.monotonic() - started:.0f} s")
