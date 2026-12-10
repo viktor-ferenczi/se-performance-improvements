@@ -1011,3 +1011,82 @@ Normal loads, where the sector comes from the `.sbsB5` and only the checkpoint a
 definitions are XML, gain less: the median of four loads went from 5.6 s to 5.2 s and from
 4.3 s to 4.1 s. The `.sbsB5` the game writes straight from the parsed XML sector was
 byte-identical with the fix off and on for both worlds.
+
+
+## Precompiling game methods
+
+The runtime compiles a method the first time it is called. Most game methods are first
+called while the world loads, but some wait until something happens for the first time in
+the session: the first spawned prefab, the first autosave, the first fight, the first NPC.
+They are compiled on the game thread right then, often hundreds in one tick. On large worlds
+that was 45-83 ms of JIT in a single update (see `Tools/JitProfile` and the SE-2584
+measurements).
+
+`PrecompileMethods` compiles them on a worker thread while the world loads instead. It has
+two parts.
+
+**The method list (.NET only, Interim client and Magnetar).** While the world runs, an
+in-process `EventListener` on the runtime's JIT events (`JitRecorder`) collects every method
+compiled for the first time: tier 0, minimally optimized, or fully optimized for the methods
+the runtime does not tier. Tier-1, instrumented and OSR compiles are later versions of
+methods which already ran, so they are left out, and so are dynamic and generic methods,
+which can't be found again by metadata token. Recording starts on the first update after
+the world loaded, so the methods of the first frames are included. The list is saved every
+minute, because the dedicated server and the Linux client usually exit without unloading the
+session.
+
+The next time a world loads, a worker thread calls `RuntimeHelpers.PrepareMethod` on every
+listed method when `MySession.OnLoading` fires, after the definitions and mod scripts are
+loaded and before the entities. Methods of assemblies loaded later get a second pass once the
+world is ready. `PrepareMethod` produces the same tier 0 code the first call would, without
+running the method or its static constructor, and those methods then tier up as usual.
+
+The list is `PrecompiledMethods/<client|server>-<hash>.methods` in the compilation cache
+folder (`CompilationCacheRoot`). The hash covers the game build, this plugin's version and
+the runtime, and each entry names its method by the MVID of its assembly and its metadata
+token. A game update, a plugin update or a rebuilt mod assembly therefore never compiles the
+wrong method: its entries simply stop resolving, and entries of a rebuilt assembly are
+dropped when the list is saved. A list nothing wrote for 30 days is deleted. Several servers
+sharing the cache folder merge their lists.
+
+**Serializer warmup (both runtimes).** The list can't reach the protobuf serializers, which
+protobuf-net emits as dynamic methods on first use, and the first spawn of a block type needs
+its pregenerated XML reader. So the same worker thread does an XML and a protobuf round trip
+of an empty object builder of every block type defined in the world (vanilla and mods), plus
+the grid, the character and the root objects of a save (`MyObjectBuilder_Sector`,
+`MyObjectBuilder_Checkpoint`, `MyObjectBuilder_SessionSettings`). The calls go to the
+serializers directly, so the types whose empty object builder fails to serialize don't fill
+the log.
+
+On .NET Framework (Legacy) only the warmup runs: the runtime events go to ETW there, and an
+`EventListener` never sees them. The worker took 0.5-1.1 s on 8 cores, during the load, for
+2,600-14,000 listed methods plus 106 object builder types.
+
+What stays on the game thread: generic instantiations, OSR compiles of long loops (5-12 ms
+each, which no ahead-of-time call can move), methods new to this session, and whatever the
+first frames call before the worker gets to it.
+
+### Measurements
+
+Linux, .NET 10, Magnetar DS and the headless Pulsar Interim client (no rendering), measured
+with `Tools/JitProfile` on 8-core VMs that were not exclusive, so the tick times are
+provisional; the JIT counts and times are not affected. 600 s of play per run. The DS ran
+FunctionalScenario (12 mods, 537k blocks, 145 PBs), with nobody connected. The client ran
+Annacska (vanilla, 74k blocks) and teleported to the next of its largest grids every 30 s.
+"Off" is the same plugin build with `PrecompileMethods` false. The "on" runs replay the list
+recorded by the runs before them (the first session after an update only records).
+
+| | DS off (3 runs) | DS on (4 runs) | client off (3 runs) | client on (4 runs) |
+|---|---:|---:|---:|---:|
+| game-thread JIT during play | 287-323 ms | 114-154 ms | 391-444 ms | 175-247 ms |
+| methods compiled on the game thread | 2,356-2,388 | 847-917 | 4,539-4,979 | 1,787-2,231 |
+| ticks with game-thread JIT | 69-73 | 43-44 | 200-201 | 114-142 |
+| JIT inside over-budget ticks | 208-247 ms | 56-99 ms | 136-155 ms | 41-82 ms |
+| world ready after start | 36-39 s | 34-41 s | | |
+| process JIT during load | 15.6-21.3 s | 13.9-18.1 s | 10.8-11.1 s | 11.0-12.9 s |
+
+The off run with a 21.3 s load JIT was the first one in its folder, which also downloaded
+the world's mods; the client's load time includes a second, XML load of the world and varies
+too much to compare. The client's process JIT during load is up to 1.8 s higher with the
+feature on: that is the worker's own compiling, on another core. The protobuf warmup of the save's root objects took a 22 ms compile off
+the client's first autosave.

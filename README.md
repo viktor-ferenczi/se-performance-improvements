@@ -32,6 +32,7 @@ the code that implements them is organized.
 - Decode planet maps and PNG textures with a newer ImageSharp
 - Skip the preloading of the vanilla asteroid voxels on game start
 - Parse worlds, blueprints and definitions from XML several times faster
+- Compile game methods on a worker thread while the world loads, instead of on the game thread at the first spawn, save or fight (the list of methods is learned while playing on .NET; on .NET Framework only the serializers are warmed up)
 - Eliminate long pauses from explicit `GC.Collect` calls
 - Disable Mod API call statistics overhead
 
