@@ -305,6 +305,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid",
+        Parent = "simulation"
+    )]
+    public bool FixInventoryMass
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Push apart two grids stuck inside each other after a collision, which costs most of the simulation speed while it lasts, like a ship rammed into a station in a safe zone without damage. Static grids never move",
         Parent = "simulation"
     )]

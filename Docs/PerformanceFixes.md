@@ -888,6 +888,72 @@ holds four groups of several hundred blocks: main thread frame time while seated
 went from about 5 ms to 2.4 ms, the same as standing next to the seat. Cache hit
 rate 98%.
 
+## Inventory mass updates
+
+Option `FixInventoryMass`, on by default.
+`InventoryMassPatch.cs` (SE-2598).
+
+Every inventory change on a grid (`MyCubeBlock.Inventory_ContentsChanged`) schedules
+`MyCubeGrid.UpdateInventoryMass` for the end of the tick. That recomputes the mass properties of
+all inventory blocks on the grid in `MyGridShape.UpdateMassFromInventories`: for each block it
+reads all its inventories, asks Havok for the mass properties of a box of that mass
+(`HkInertiaTensorComputer.ComputeBoxVolumeMassProperties`, a native call) and finally combines
+all of them with the grid's own mass. On a production station with thousands of refineries and
+assemblers almost every update redoes thousands of boxes that did not change. In the SE-2588
+profile of "Conveyor Test Heavy" 90% of the time was in that per-block loop
+(`CollectBlockInventories`), the combine itself was negligible.
+
+The patch keeps each block's box and makes a new one only for blocks whose inventory changed
+since the last update, whose inventory component was added or removed, or that moved (merge).
+Cockpits and cryo chambers are always redone, for the pilot's mass. The boxes go into the same
+Havok combine call in the same order as the game's, so the result is the same bit for bit, and
+the rest of the method (the 5% update threshold, applying the mass to the rigid body) is the
+game's code. On multiplayer clients the synced inventory mass raises the same event, and clients
+do run this update: there ships are fixed bodies, which the game's guard lets in.
+
+It applies to Legacy and Interim on every OS, to dedicated servers and to offline, hosted and
+multiplayer clients. Measured on Linux with .NET 10 only.
+
+Static grids get the same treatment instead of being skipped. Their mass looks unused, but the
+game moves a static grid's center of mass to the center of its inventory, and that is read by
+`IMyShipController.CenterOfMass` in scripts, by seeker missiles aiming at the grid, by the grid's
+gravity sampling and by a ship sharing an inertia tensor with it through a rotor, hinge or piston.
+Skipping them would have saved about 0.1 ms more per tick on the test world below.
+
+How it was checked (Linux, Interim, sirius):
+
+- `Tools/InventoryMass` probe, with the option on: at each step it computes every grid's mass
+  properties both ways at the same moment, the patch's from its kept boxes and the game's from
+  scratch, and compares all fields bit for bit. Dedicated server, Conveyor Test Heavy with
+  "Test Platform 1" (5356 inventory blocks, production running) as a station and converted to a
+  ship: 4 grids compared 136 times during the timing runs below and 12 times in each scenario
+  run, no difference. Offline client: the same in each scenario run, no difference.
+- Scenario, `--scenario`, run with the option off and on and compared with `compare_steps.py`:
+  fill and empty containers on the station, convert it to a ship, fill and empty it, a pilot
+  entering and leaving a cockpit (client), convert back to a station, convert the cockpit grid
+  to a station and fill its cockpit, then share its inertia tensor with the grids its rotors
+  connect. Mass, center of mass, inertia, `GetCurrentMass` and the full mass properties of every
+  grid after every step are identical, on the server and on the client. The one exception is the
+  rigid body inertia of the ship sharing a tensor with the rotating cockpit grid, which differed
+  in its last digit in some runs with the option on (and in one of two such runs not at all).
+  Every input to it was identical; the game computes shared tensors on worker threads from the
+  current rotor positions, so the result depends on timing.
+
+Timing, `Tools/InventoryMass/ab.py`, provisional (sirius, not exclusive, cores 0-7): Conveyor
+Test Heavy on a dedicated server, interleaved runs, 150 s each after 30 s of warm-up. `mass` is
+the time in `UpdateInventoryMass` per tick, summed over the threads running it.
+
+| Conveyor Test Heavy | option off, min / median | option on, min / median |
+| --- | --- | --- |
+| `mass` ms/tick, the platform as a station (5 runs each) | 0.311 / 0.548 | 0.062 / 0.089 |
+| main thread busy ms/tick, station | 1.151 / 1.669 | 0.975 / 1.202 |
+| `mass` ms/tick, the platform as a ship (3 runs each) | 0.310 / 0.337 | 0.060 / 0.060 |
+| main thread busy ms/tick, ship | 1.929 / 1.982 | 1.705 / 1.707 |
+
+In the game one update of the platform takes 2 to 3 ms and runs every 6 ticks or so; the kept
+boxes cut it to about 0.4 ms. What is left is the walk over all inventory blocks and the
+Havok combine, which still grow with the block count.
+
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the

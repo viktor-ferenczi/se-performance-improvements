@@ -42,6 +42,7 @@ the code that implements them is organized.
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
 - Cache the toolbar actions of large block groups while seated
+- Inventory changes recompute the grid mass of only the blocks whose inventory changed
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups)
 - Linear instead of quadratic refresh of turret target groups
