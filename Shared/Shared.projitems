@@ -41,8 +41,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\MergeAndPaste\MyResourceDistributorComponentPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OptionalPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\MyOreDepositGroupPatch.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreGps.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreGpsList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreQuery.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreQueryCells.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\PatchHelpers.cs" />
