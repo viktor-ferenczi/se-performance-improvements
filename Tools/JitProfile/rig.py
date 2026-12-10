@@ -6,12 +6,14 @@ analyze.cs.
 
     JIT_SLOT=<slot> python3 rig.py server|client <world dir> [--seconds 900] [--performance]
                                   [--option NAME=VALUE] [--bench] [--no-trace] [--ram GiB]
-                                  [--no-render] [--tour SECONDS]
+                                  [--cpus LIST] [--no-render] [--tour SECONDS]
 
 --performance  adds the Performance plugin from this checkout (server or client plugin)
 --option NAME=VALUE  sets a Performance config option (repeatable), the others keep their defaults
 --bench     runs under run-bench.sh (alone on the machine) instead of run-test.sh; use it when the
             tick times matter, not only the JIT counts and methods
+--cpus LIST pins the game and dotnet-trace to these CPUs (taskset -c), for example 0-11 for the
+            performance cores of a hybrid CPU; timing runs use it together with --bench
 --no-trace  only the probe: ticks.tsv and the probe.log summaries, no method names
 --write-profile  makes the probe save the multicore JIT profile (Startup.profile) recorded from
             startup until the world is ready; the next run plays it back
@@ -26,8 +28,8 @@ Client only:
             world, one every S seconds, round robin, as a stand-in for a player moving around; the
             player is made invulnerable first. tour.log in the results lists the stops.
 The client's player is new to the world, so it spawns through the vanilla respawn screen first.
-At the end the client quits through the game's Exit, which writes the multicore JIT profile the
-next run of the same client folder plays back.
+At the end the client quits through the game's Exit. On Linux no exit path saves the multicore
+JIT profile (LinuxCompat kills the process), so --write-profile is the way to get one.
 
 Results go to ~/.se-test/<slot owner>-{ds0,c0-data}/probe: probe.log, ticks.tsv (JitInfo per
 tick), trace.nettrace, and the analyze.cs output (report.md, methods.tsv, ticks.tsv).
@@ -535,6 +537,7 @@ def main():
     ap.add_argument("--performance", action="store_true")
     ap.add_argument("--option", action="append", default=[])
     ap.add_argument("--bench", action="store_true")
+    ap.add_argument("--cpus", help="CPU list for taskset -c, for example 0-11")
     ap.add_argument("--no-trace", action="store_true")
     ap.add_argument("--ram", default=None, help="GiB for the RAM guard (default 6)")
     ap.add_argument("--env", action="append", default=[])
@@ -559,8 +562,9 @@ def main():
     target.probe.mkdir(parents=True)
 
     runner = "run-bench.sh" if args.bench else "run-test.sh"
+    pin = ["taskset", "-c", args.cpus] if args.cpus else []
     process = subprocess.Popen(
-        [str(PARALLEL / runner), "se1", args.ram or "6", "--", *target.command()],
+        [str(PARALLEL / runner), "se1", args.ram or "6", "--", *pin, *target.command()],
         cwd=target.cwd,
         env={
             **os.environ,
@@ -591,6 +595,7 @@ def main():
         if not args.no_trace:
             tracer = subprocess.Popen(
                 [
+                    *pin,
                     DOTNET_TRACE,
                     "collect",
                     "-p",
