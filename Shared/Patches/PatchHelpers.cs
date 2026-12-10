@@ -245,6 +245,8 @@ namespace Shared.Patches
             MyDefinitionIdToStringPatch.Update();
             MySafeZonePatch.Update();
             MySessionComponentSafeZonesPatch.Update();
+            SafeZoneLoopPatch.Update();
+            MyEntity3DSoundEmitterPatch.Update();
             MyWindTurbinePatch.Update();
             MySolarGameLogicComponentPatch.Update();
             MyGridConveyorSystemPatch.Update();
@@ -255,6 +257,19 @@ namespace Shared.Patches
             MyGridTargetingPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
+            MyReplicationServerPatch.Update();
+            MyLandingGearPatch.Update();
+            MySessionComponentSmartUpdaterPatch.Update();
+            MyInventoryPatch.Update();
+            MyHudMarkerRenderPatch.Update();
+            MyHudLocationMarkersPatch.Update();
+            MyTextsPatch.Update();
+            MyHudMarkerRenderScenarioPatch.Update();
+            MyThrustPatch.Update();
+            MyRefineryPatch.Update();
+            MyInventoryVolumePatch.Update();
+            MySessionUpdateComponentsPatch.Update();
+            MyGridTerminalSystemSearchPatch.Update();
             InventoryMassPatch.Update();
             ScriptRunner.Update();
             ScriptScheduler.Update();

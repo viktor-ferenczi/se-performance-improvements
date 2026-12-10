@@ -303,6 +303,14 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches frequent recalculations in safe zones
     bool FixSafeZone { get; set; }
 
+    // The safe zone's per-tick loop over its contained entities keeps them resolved and looks
+    // them up again only when the zone's contents change (SE-2600)
+    bool FixSafeZoneLoop { get; set; }
+
+    // Skips the sound emitter updates of blocks on a dedicated server, which plays no sound
+    // (SE-2600, server only)
+    bool FixDsSoundEmitters { get; set; }
+
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 

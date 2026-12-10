@@ -59,7 +59,9 @@ the largest remaining item on the main thread in three test worlds, about 0.5 ms
 per frame, on the client and the dedicated server alike.
 
 The fix refreshes the value at most once per second and serves it from a cache in
-between. Nothing reads it more precisely than that: the statistics line is logged
+between. On Linux the refresh reads `VmData` from `/proc/self/status` itself, which is
+the value .NET returns there, because the `Process` object allocates tens of kilobytes
+per read (SE-2589). Nothing reads it more precisely than that: the statistics line is logged
 once a minute and the replication statistics are sampled per second.
 
 Measured in the "Conveyor Test Heavy" test world on a headless Linux client, main
@@ -146,6 +148,57 @@ result is cached for 2 seconds, therefore the effect of changes in safe zone
 configuration or grid safe-zone containment is delayed by up to 2 seconds, which is
 acceptable considering the overall performance benefits.
 
+### Safe zone entity loop without lookups
+
+Option: `FixSafeZoneLoop`, on by default on the client and the server.
+
+Every tick, on the server (dedicated, offline or hosting), each enabled safe zone with entities
+inside walks the ids in its `m_containedEntities` set, looks each one up in the entity registry,
+and pushes out, destroys or closes those that are dynamic and not safe. The set is locked for
+the whole walk. In a zone with hundreds of parked ships nearly every entity is safe, yet each
+one costs a lookup every tick: 0.063 ms per tick for the 603 grids in the busy zone of the Safe
+Zone Space Test world on an otherwise idle server, 0.038 ms with the fix. What is left is the
+physics state checks and `IsSafe`, which vanilla does too.
+
+A transpiler jumps from the start of that `foreach` to a replacement. Each zone keeps its ids and
+the entities they resolved to in two arrays. The arrays are rebuilt only when the id set changes,
+which the set's `HashSet` version and count tell (on .NET a removal does not change the version,
+but it changes the count; every add changes the version). A cached entity is looked up again when
+it is closed or its id changed, the only ways an entity leaves the registry, and an id that did
+not resolve is looked up every tick as before. The physics, `IsSafe` and action code is vanilla's,
+in vanilla's order, so the same ammo, meteors and grids are destroyed, closed and pushed on the
+same tick.
+
+Tested with `Tools/DsSkips`: a probe compares the entities each zone would act on, computed the
+vanilla way and from the cache, every 5 ticks while it blacklists a contained grid (so it gets
+pushed out), converts it to static and back and turns the zone off and on. No difference in 1500
+checks on a dedicated server and 1500 in an offline game, with up to 379 targets at once.
+
+No PluginHub or MagnetarHub plugin patches `MySafeZone.UpdateBeforeSimulation` or
+`MyEntity3DSoundEmitter.Update` (checked 2026-12-10). The safe zone fixes of this plugin work
+together: the loop still calls `IsSafe`, so its cache applies.
+
+### No sound emitter updates on dedicated servers
+
+Option: `FixDsSoundEmitters`, server only, on by default.
+
+Blocks update their sound emitter every 10 ticks (`MyCubeBlock.UpdateBeforeSimulation10`, the
+weapon, tool and life support updates). The update applies the emitter's pending delegate lists,
+asks them whether the local player could hear it, and starts or stops its looping sound. A
+dedicated server has `MyNullAudio`: it never plays a sound, no sound is ever close enough to hear
+and no cue loops, so the update can only return early. The patch skips
+`MyEntity3DSoundEmitter.Update` where `Game.IsDedicated`; offline and hosted games keep it. In the
+Conveyor Test Heavy world (1305 refineries, 855 assemblers) that saves 0.075 ms per tick, 6% of
+the server's main thread time there. The
+delegates it would call only read state (`IsControlledEntity`, `IsOnSameGrid` and the like), so
+no game logic depends on the update running on a server.
+
+The profile ranking named `MyEntity3DSoundEmitter.UpdateEntityEmitters`, but the time was in
+the per-block `Update` calls. `UpdateEntityEmitters` stays: on a server it runs when a grid is
+deleted or a player's character steps onto another grid, and it removes the emitters of closed
+entities from the static emitter list, which would grow without it. The emitter updates it
+makes go through the skipped `Update`.
+
 ## Reducing frequent memory allocations
 
 Game update 1.202.066 (Automaton) attempted to fix
@@ -154,6 +207,60 @@ but introduced a
 [deadlock](https://support.keenswh.com/spaceengineers/pc/topic/27997-servers-deadlocked-on-load)
 as a result, so the fix to `MyDefinitionId.ToString` has been put back into this
 plugin.
+
+## Fewer allocations in tick hot paths
+
+A per-tick allocation profile (SE-2589, `Tools/Allocations`) of a dedicated server and an
+offline client on large test worlds showed where the garbage of a running world comes from.
+These fixes run with the other memory allocation fixes (`FixMemory`) and change no game
+behavior:
+
+- **Landing gears.** Every landing gear searches for something to lock onto every 10th tick,
+  one parallel box query per lock position. The game makes a callback and a closure for each
+  query, and another pair to get the result back to the main thread. The queries now use
+  pooled objects whose callbacks are made once. With many parked ships this was a quarter
+  of all allocations on the server.
+- **Smart updater.** The server tells each grid whether another grid is within 3 km, every
+  tick, and made a new list for each grid's query. With hundreds of ships close together the
+  list grows to hundreds of entries per grid. The query now fills one reused list.
+- **Replication server.** For every state group that changed in a tick, the server walks its
+  clients, and each walk of the client dictionary allocated an enumerator, also with nobody
+  connected. The clients are now copied once per tick into a reused list.
+- **Inventory removal.** `MyInventory.RemoveItems` made the closure of its "spawn the removed
+  items" callback on every call. Removals that don't spawn anything, which is every item
+  moved by conveyors and production, now skip it.
+- **Block search by name.** `SearchBlocksOfName`, which PB scripts and mods use to find blocks
+  by part of their name, made a string of every block's name on each call. It now searches
+  the names in a reused buffer with the same comparison (.NET 10 only; on .NET Framework the
+  game's code stays).
+- **HUD markers** (client). When markers are close together on the screen the HUD groups
+  them, but it never returned the groups and the grouped markers to its pool, so it made new
+  ones every frame. They now go back to the pool after the draw. This was about half of the
+  client's allocations near a base with many antennas.
+  Sorting the markers of a group compared their types with `Enum.CompareTo`, which boxes
+  both values on every comparison. The sort now compares the numbers behind the enum.
+
+- **HUD location markers** (client). Every 10 ticks the antenna receiver registers each
+  marker again, and the HUD made a new list per marker and dropped the previous one. The
+  lists now come from a pool and go back to it.
+- **Localized texts.** `MyTexts.Get` turned the text into a string and ran the placeholder
+  regex over it on every call, though almost no text has a placeholder. Texts known to have
+  none are now returned right away; the check is redone after a language change.
+- **Scenario markers** (client). The HUD cut the first 13 characters of each marked entity's
+  name into a new string every frame to look for `MissionStart_`. It now compares in place.
+- **Thruster flame damage.** Each damage check made a new block list and boxed the flame
+  shapes on every set lookup. The list is reused and the set compares shape handles directly.
+- **Refineries.** Each finished batch made a new object builder per input ore only to name
+  the item type to remove. One builder per type is reused for that.
+- **Inventory volume.** Every inventory change boxed each item to look up its mass and
+  volume. The lookup now takes the item as it is.
+- **Session components.** Each tick walked the session components' sorted sets, and each walk
+  allocated its enumerator's stack. The walk now uses a copy made again only after a change.
+
+Two of the plugin's own patches allocated too: the linear target group refresh below made a
+delegate and a closure per grid it grouped, the largest single source on a server with many
+grids near turrets, and the master assembler cache made a new list each time it refreshed.
+Both now reuse their buffers.
 
 ## Linear target group refresh
 

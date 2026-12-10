@@ -37,14 +37,15 @@ the code that implements them is organized.
 
 **Simulation & CPU**
 - Read the process memory statistic once per second instead of every frame
-- Cache safe zone checks (`IsSafe`, `IsActionAllowed`, optimized `IsOutside`)
+- Cache safe zone checks (`IsSafe`, `IsActionAllowed`, optimized `IsOutside`), and let safe zones check the entities inside them without looking each one up every tick
+- Skip the sound emitter updates of blocks on dedicated servers, which play no sound
 - Cache wind turbine atmosphere checks
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
 - Cache the toolbar actions of large block groups while seated
 - Inventory changes recompute the grid mass of only the blocks whose inventory changed
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
-- Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups)
+- Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups, landing gear searches, inventory transfers, replication, block name search, HUD markers)
 - Linear instead of quadratic refresh of turret target groups
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits

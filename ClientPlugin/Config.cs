@@ -187,6 +187,23 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Faster safe zone entity checks",
+        description: "Safe zones check the entities inside them every tick without looking each of them up by id"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    // Server only: offline and hosted games play sound
+    public bool FixDsSoundEmitters
+    {
+        get => false;
+        set { }
+    }
+
+    [Checkbox(
         label: "Fix wind turbine performance",
         description: "Caches the result of MyWindTurbine.IsInAtmosphere"
     )]
