@@ -161,7 +161,9 @@ namespace Shared.Patches
             );
         }
 
+        // Runs before FixMemory's prefix on the same method, which then skips its search too
         [HarmonyPrefix]
+        [HarmonyPriority(Priority.High)]
         [HarmonyPatch("FindBodyParallel")]
         [EnsureCode("6be58891")]
         private static bool FindBodyParallelPrefix(MyLandingGear __instance)

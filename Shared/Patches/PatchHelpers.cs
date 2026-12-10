@@ -261,7 +261,7 @@ namespace Shared.Patches
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
             MyReplicationServerPatch.Update();
-            MyLandingGearPatch.Update();
+            MyLandingGearPatchForMemory.Update();
             MySessionComponentSmartUpdaterPatch.Update();
             MyInventoryPatch.Update();
             MyHudMarkerRenderPatch.Update();

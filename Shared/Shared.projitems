@@ -44,7 +44,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyRefineryPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyInventoryVolumePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MySessionUpdateComponentsPatch.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyLandingGearPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyLandingGearPatchForMemory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyPlayerCollectionPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyReplicationServerPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MySessionComponentSmartUpdaterPatch.cs" />
