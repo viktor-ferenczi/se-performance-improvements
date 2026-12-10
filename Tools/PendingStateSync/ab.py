@@ -9,7 +9,12 @@ waits for them to spawn, then does
 --cycles arrivals: all clients go 20 km away until the server has dropped the base for them,
 then all teleport next to the base at once. The tick probe's 10 s lines after each arrival
 give SendUpdate and FilterStateSync ms per tick until the clients have every object, and the
-time that took. Prints one line per run and min/median per option."""
+time that took. Prints one line per run and min/median per option.
+
+With PROBE_CHECK=1 PROBE_CHECK_EVERY=1 in the environment (functional runs, not timing) the probe
+checks every tick for dirty state groups that are in no queue, and each arrival also reports
+the worst check (lost_max) and how many of those FixPendingStateSync held back (held_max).
+--options on runs only the option on, for repeated checks of it."""
 
 import argparse
 import json
@@ -33,6 +38,7 @@ ap.add_argument("--cycles", type=int, default=3, help="arrivals per run")
 ap.add_argument("world")
 ap.add_argument("--cpus", default="0-7", help="server cores (taskset)")
 ap.add_argument("--clients", type=int, default=6)
+ap.add_argument("--options", choices=("both", "on", "off"), default="both")
 ap.add_argument("--out", default=str(rig.ROOT / "ab.jsonl"))
 a = ap.parse_args()
 
@@ -57,7 +63,9 @@ def parse(line):
     f = dict(re.findall(r"([a-z_/0-9]+)=([0-9.]+)", line))
     pend = sum(int(p) for p in re.findall(r"pend=(\d+)", line))
     reps = [int(r) for r in re.findall(r"reps=(\d+)", line)]
-    return dict(su=float(f["sendupdate_ms"]), fi=float(f["filter_ms"]), mean=float(f["mean_ms"]), ups=float(f["ups"]), pend=pend, reps=reps)
+    lost = sum(int(n) for n in re.findall(r" lost=(\d+)", line))
+    return dict(su=float(f["sendupdate_ms"]), fi=float(f["filter_ms"]), mean=float(f["mean_ms"]), ups=float(f["ups"]), pend=pend, reps=reps,
+                lost=max(lost, int(f.get("lost_max", 0))), held=int(f.get("held_max", 0)))
 
 
 def wait_probe(pred, timeout, what):
@@ -113,7 +121,8 @@ def run(option):
         # the windows from the arrival up to and including the settled one
         win = [parse(l) for l in probe_lines()[start:]]
         cycles.append(dict(settle_s=round(settle, 1), su=statistics.mean(w["su"] for w in win), fi=statistics.mean(w["fi"] for w in win),
-                           mean=statistics.mean(w["mean"] for w in win), min_ups=min(w["ups"] for w in win), windows=len(win)))
+                           mean=statistics.mean(w["mean"] for w in win), min_ups=min(w["ups"] for w in win), windows=len(win),
+                           lost_max=max(w["lost"] for w in win), held_max=max(w["held"] for w in win)))
     sh(f"{CLIENTS} stop")
     sh(f"{DS} stop")
     return cycles
@@ -122,18 +131,19 @@ def run(option):
 results = {False: [], True: []}
 with open(a.out, "a") as out:
     for i in range(a.runs):
-        for option in (False, True):
+        for option in {"both": (False, True), "on": (True,), "off": (False,)}[a.options]:
             cycles = run(option)
             for c in cycles:
                 results[option].append(c)
                 out.write(json.dumps(dict(option=option, run=i, **c)) + "\n")
                 out.flush()
             print(f"run {i} {'on ' if option else 'off'} " + " | ".join(
-                f"sendupdate {c['su']:.2f} filter {c['fi']:.2f} ms/tick, settle {c['settle_s']} s, min ups {c['min_ups']}" for c in cycles), flush=True)
+                f"sendupdate {c['su']:.2f} filter {c['fi']:.2f} ms/tick, settle {c['settle_s']} s, min ups {c['min_ups']}, lost {c['lost_max']} held {c['held_max']}" for c in cycles), flush=True)
 
 print("\nms per tick from arrival to settled, per arrival (min / median)")
 for option in (False, True):
     r = results[option]
     if r:
         line = " ".join(f"{k} {min(c[k] for c in r):.2f}/{statistics.median(c[k] for c in r):.2f}" for k in ("su", "fi", "mean", "settle_s", "min_ups"))
+        line += f" lost_max {max(c['lost_max'] for c in r)} held_max {max(c['held_max'] for c in r)}"
         print(f"{'on ' if option else 'off'} n={len(r)} {line}")

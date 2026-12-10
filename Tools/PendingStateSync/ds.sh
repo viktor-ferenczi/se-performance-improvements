@@ -4,6 +4,7 @@
 #   PSS=0|1     sets FixPendingStateSync (unset: the plugin default)
 #   CPUS=...    pins the server (taskset), default 0-7
 #   PROBE_CHECK=1 makes the probe check for lost state groups every 10 s (costs a hitch)
+#   PROBE_CHECK_EVERY=N also checks every N ticks (functional runs only, costs ms per check)
 set -euo pipefail
 source "$(dirname "$0")/rig.env"
 CFG=$ROOT/magnetar
@@ -68,7 +69,7 @@ X
 X
   rm -f $ROOT/tick.log; : > $ROOT/server.log
   cd $MAG
-  PROBE_CHECK=${PROBE_CHECK:-0} PROBE_REPLICATION=1 PROBE_LOG=$ROOT/tick.log SE_DIRECT_TRANSPORT=1 \
+  PROBE_CHECK=${PROBE_CHECK:-0} PROBE_CHECK_EVERY=${PROBE_CHECK_EVERY:-0} PROBE_REPLICATION=1 PROBE_LOG=$ROOT/tick.log SE_DIRECT_TRANSPORT=1 \
     setsid taskset -c $CPUS ./MagnetarInterim.bin -multiInstance -stableLogs -noimplicitmod -consent deny \
     -config $CFG -ds64 $DS64 -path $DATA >$ROOT/server.log 2>&1 </dev/null &
   echo $! > $ROOT/server.pid; echo "started $(cat $ROOT/server.pid)"

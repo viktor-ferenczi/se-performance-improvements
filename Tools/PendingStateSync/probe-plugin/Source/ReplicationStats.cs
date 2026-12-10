@@ -104,31 +104,71 @@ public static class ReplicationStats
 
     // PROBE_CHECK=1: per client, the state groups of objects the client has (not pending)
     // that are still dirty for it but in no queue: "lost" now, "stuck" when also lost 10 s before.
-    // Their changes would not reach the client until the group gets dirty again.
+    // Their changes would not reach the client until the group gets dirty again. "held" counts
+    // the lost ones that FixPendingStateSync still holds back (parked) although the client has
+    // their object by now.
+    // PROBE_CHECK_EVERY=N also checks every N ticks in between and adds the worst check of the
+    // window: checks=, lost_checks= (checks that found any), lost_max=, held_max= (summed over
+    // the clients). Entries held back for a short time slip between the 10 s checks.
     private static readonly bool Check =
         System.Environment.GetEnvironmentVariable("PROBE_CHECK") == "1";
+    public static readonly int CheckEvery = int.TryParse(
+        System.Environment.GetEnvironmentVariable("PROBE_CHECK_EVERY"),
+        out var every
+    )
+        ? every
+        : 0;
     private static readonly System.Collections.Generic.Dictionary<
         object,
         System.Collections.Generic.HashSet<MyStateDataEntry>
     > LastLost = new();
     public static long LostTotal,
         StuckTotal;
+    private static int Checks,
+        LostChecks,
+        LostMax,
+        HeldMax;
 
-    private static string CheckClient(
+    // FixPendingStateSync's parked entries per client, if the Performance plugin is loaded
+    private static IDictionary parkedByClient;
+    private static MethodInfo parkedContains;
+
+    private static bool IsParked(object c, MyStateDataEntry e)
+    {
+        if (parkedByClient == null)
+        {
+            var t = AccessTools.TypeByName("Shared.Patches.PendingStateSyncPatch");
+            parkedByClient =
+                t == null
+                    ? new System.Collections.Hashtable()
+                    : (IDictionary)AccessTools.Field(t, "ParkedByClient").GetValue(null);
+        }
+        if (!parkedByClient.Contains(c))
+            return false;
+        var parked = parkedByClient[c];
+        parkedContains ??= parked.GetType().GetMethod("Contains");
+        return (bool)parkedContains.Invoke(parked, new object[] { e.Owner, e });
+    }
+
+    private static System.Collections.Generic.HashSet<MyStateDataEntry> Lost(
         object c,
-        VRage.Library.FastPriorityQueue<MyStateDataEntry> queue,
-        System.Collections.Generic.Dictionary<IMyStateGroup, MyStateDataEntry> groups,
-        VRage.Collections.MyConcurrentDictionary<
-            IMyReplicable,
-            VRage.Replication.MyReplicableClientData
-        > reps
+        out int dirty,
+        out int held
     )
     {
-        var endpoint = (
-            (MyClientStateBase)AccessTools.Field(c.GetType(), "State").GetValue(c)
-        ).EndpointId;
+        var ct = c.GetType();
+        var queue = (VRage.Library.FastPriorityQueue<MyStateDataEntry>)
+            AccessTools.Field(ct, "DirtyQueue").GetValue(c);
+        var groups = (System.Collections.Generic.Dictionary<IMyStateGroup, MyStateDataEntry>)
+            AccessTools.Field(ct, "StateGroups").GetValue(c);
+        var reps = (VRage.Collections.MyConcurrentDictionary<
+            IMyReplicable,
+            VRage.Replication.MyReplicableClientData
+        >)
+            AccessTools.Field(ct, "Replicables").GetValue(c);
+        var endpoint = ((MyClientStateBase)AccessTools.Field(ct, "State").GetValue(c)).EndpointId;
         var lost = new System.Collections.Generic.HashSet<MyStateDataEntry>();
-        int dirty = 0;
+        dirty = held = 0;
         foreach (var pair in groups)
         {
             var e = pair.Value;
@@ -142,9 +182,42 @@ public static class ReplicationStats
             if (!e.Group.IsStillDirty(endpoint))
                 continue;
             dirty++;
-            if (!queue.Contains(e))
-                lost.Add(e);
+            if (queue.Contains(e))
+                continue;
+            lost.Add(e);
+            if (IsParked(c, e))
+                held++;
         }
+        return lost;
+    }
+
+    // Every PROBE_CHECK_EVERY ticks, from the probe's Update
+    public static void CheckTick()
+    {
+        if (
+            !Check
+            || !(
+                clientStates?.GetValue(MyMultiplayer.Static?.ReplicationLayer) is IDictionary states
+            )
+        )
+            return;
+        int lost = 0,
+            held = 0;
+        foreach (DictionaryEntry e in states)
+        {
+            lost += Lost(e.Value, out _, out var h).Count;
+            held += h;
+        }
+        Checks++;
+        if (lost > 0)
+            LostChecks++;
+        LostMax = Math.Max(LostMax, lost);
+        HeldMax = Math.Max(HeldMax, held);
+    }
+
+    private static string CheckClient(object c)
+    {
+        var lost = Lost(c, out var dirty, out var held);
         LastLost.TryGetValue(c, out var before);
         int stuck = 0;
         if (before != null)
@@ -154,7 +227,7 @@ public static class ReplicationStats
         LastLost[c] = lost;
         LostTotal += lost.Count;
         StuckTotal += stuck;
-        return $"dirty={dirty} lost={lost.Count} stuck={stuck}";
+        return $"dirty={dirty} lost={lost.Count} stuck={stuck} held={held}";
     }
 
     public static string Line(int ticks)
@@ -213,23 +286,7 @@ public static class ReplicationStats
                     int groups = ((ICollection)fGroups.GetValue(c)).Count;
                     sb.Append($" [q={n} due={due} groups={groups} reps={reps} pend={pending}");
                     if (Check)
-                        sb.Append(
-                            " "
-                                + CheckClient(
-                                    c,
-                                    (VRage.Library.FastPriorityQueue<MyStateDataEntry>)queue,
-                                    (System.Collections.Generic.Dictionary<
-                                        IMyStateGroup,
-                                        MyStateDataEntry
-                                    >)
-                                        fGroups.GetValue(c),
-                                    (VRage.Collections.MyConcurrentDictionary<
-                                        IMyReplicable,
-                                        VRage.Replication.MyReplicableClientData
-                                    >)
-                                        fReps.GetValue(c)
-                                )
-                        );
+                        sb.Append(" " + CheckClient(c));
                     sb.Append("]");
                 }
             }
@@ -237,6 +294,13 @@ public static class ReplicationStats
         catch (Exception ex)
         {
             sb.Append(" stats_error=" + ex.GetType().Name + ":" + ex.Message);
+        }
+        if (Check && CheckEvery > 0)
+        {
+            sb.Append(
+                $" checks={Checks} lost_checks={LostChecks} lost_max={LostMax} held_max={HeldMax}"
+            );
+            Checks = LostChecks = LostMax = HeldMax = 0;
         }
         return sb.ToString();
     }
