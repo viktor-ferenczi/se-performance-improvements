@@ -205,7 +205,10 @@ each update, and checks that the found/lost bookkeeping left nothing behind. On 
 Test" (55 antennas), on a Magnetar server and on an offline client, with the fix on and off, with
 and without stirring (grids with antennas moved, radius, broadcasting and power changed, grids
 deleted), over 640,000 antenna updates were checked with no difference. With the world left
-alone the fix skips 5 of 6 refreshes, with stirring about 79%.
+alone the fix skips 5 of 6 refreshes, with stirring about 79%. On the same world on a dedicated
+server, the antenna updates took 0.24 ms of main thread time per tick without the fix and 0.05 ms
+with it (minimum of 5 interleaved runs each, `Tools/Antenna/rig.py ab`, on a shared host, so
+provisional).
 
 Default: on, on the client and on the dedicated server. Turning it on during a game
 works, but game code compiled before that may have inlined the small broadcaster tree methods
