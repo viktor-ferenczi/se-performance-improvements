@@ -4,7 +4,8 @@ SSS_SLOT=<slot> python3 ab.py WORLD_DIR [--runs 5] [--cycles 3] [--cpus 0-7] [--
 
 WORLD_DIR is Conveyor Test Heavy (its base, "Test Platform 1", is at 13,2,13). Each run restarts
 the server (ds.sh, this checkout's Performance) with the option off or on,
-alternating, waits for the clients (clients.sh, already running) to rejoin and spawn, then does
+alternating, starts the clients again (clients.sh, which hang when the server they joined goes away) and
+waits for them to spawn, then does
 --cycles arrivals: all clients go 20 km away until the server has dropped the base for them,
 then all teleport next to the base at once. The tick probe's 10 s lines after each arrival
 give SendUpdate and FilterStateSync ms per tick until the clients have every object, and the
@@ -37,6 +38,7 @@ a = ap.parse_args()
 
 apis = [rig.api(i) for i in range(a.clients)]
 DS = rig.HERE / "ds.sh"
+CLIENTS = rig.HERE / "clients.sh"
 # run-test.sh, not run-bench.sh: the clients are game processes too. Timing runs need a host
 # with nothing else running instead.
 WRAP = rig.RUNTEST
@@ -85,9 +87,11 @@ def teleport_all(center, spread):
 
 
 def run(option):
+    sh(f"{CLIENTS} stop")
     sh(f"{DS} stop")
     sh(f"{WRAP} se1 8 -- {DS} start {a.world}", PSS=1 if option else 0, CPUS=a.cpus)
     sh(f"{DS} wait 1500")
+    sh(f"{CLIENTS} start {a.clients}")
     for api in apis:
         if not rig.spawn(api):
             raise TimeoutError("no character")
@@ -110,6 +114,7 @@ def run(option):
         win = [parse(l) for l in probe_lines()[start:]]
         cycles.append(dict(settle_s=round(settle, 1), su=statistics.mean(w["su"] for w in win), fi=statistics.mean(w["fi"] for w in win),
                            mean=statistics.mean(w["mean"] for w in win), min_ups=min(w["ups"] for w in win), windows=len(win)))
+    sh(f"{CLIENTS} stop")
     sh(f"{DS} stop")
     return cycles
 

@@ -112,7 +112,7 @@ python3 Tools/PendingStateSync/repstats.py ~/.se-test/<task>-ds0/tick.log
 python3 Tools/PendingStateSync/ab.py <world> --runs 5 --cpus 0-7   # option off and on, interleaved
 ```
 
-`ab.py` restarts the server for every run and has all clients arrive at the base at once a few
+`ab.py` restarts the server and the clients for every run and has all clients arrive at the base at once a few
 times per run, from 20 km away. It prints the `SendUpdate` and `FilterStateSync` ms per tick from
 each arrival until the clients have every object, and how long that took, with min and median
 per option. The clients are game processes too, so `run-bench.sh` can't guard a timing run:
