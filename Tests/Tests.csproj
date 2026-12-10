@@ -22,6 +22,7 @@
   <ItemGroup>
     <!-- Link the shared implementation files used by the tests without building a client or server plugin. -->
     <Compile Include="..\Shared\Tools\RateLimiter.cs" Link="Shared\Tools\RateLimiter.cs" />
+    <Compile Include="..\Shared\Patches\Antenna\RadioChangeLog.cs" Link="Shared\Patches\RadioChangeLog.cs" />
     <Compile Include="..\Shared\Config\IPluginConfig.cs" Link="Shared\Config\IPluginConfig.cs" />
     <Compile Include="..\Shared\Config\ClusterPadding.cs" Link="Shared\Config\ClusterPadding.cs" />
     <!-- Its only game-dependent reference, Common.Logger, is stubbed in the test -->

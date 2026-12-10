@@ -89,3 +89,25 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## Antenna
+
+Regression and timing rig for the antenna refresh fix (`FixAntennaRefresh`, SE-2597).
+`probe-plugin` is a source-only plugin. After every `MyRadioAntenna.UpdateAfterSimulation10` it
+computes the antenna's broadcaster and receiver sets the way the game does and compares them
+with the sets the antenna has, and checks that the found/lost bookkeeping left nothing behind.
+Every 10 seconds it logs one `AntennaProbe:` line: whether the fix is applied, the number of
+antenna updates and checks, the mismatches, the fix's refreshes and skips, the time spent in
+antenna updates and in `MySession.Update` per tick, and what the stirring did.
+`ANTENNA_PROBE_STIR=N` stirs the world: about every 2 s N grids with antennas move (ships get a new
+velocity, static grids jump up to 300 m) and N antennas get a new radius, broadcasting or power
+state, and about every 30 s one grid with an antenna is deleted. `ANTENNA_PROBE_CHECK=0` turns the comparison off for timing runs.
+
+- `rig.py check <world> [--fix on|off] [--stir N] [--seconds 300]`: an isolated Magnetar server
+  in a claimed test slot (`ANTENNA_SLOT`) with Performance from this checkout and the probe;
+  prints the probe lines and PASS when no update differed.
+- `rig.py ab <world> [--reps 5] [--seconds 120] [--cpus LIST] [--bench]`: alternates the fix off
+  and on, without the comparison, and prints the minimum and median of the antenna update time
+  and of `MySession.Update` per tick. `--cpus` pins the server with `taskset`.
+- `client_test.py <world> [--fix on|off] [--stir N] [--seconds 300]`: the check on a headless
+  offline Pulsar client with the client plugin, loaded through the Remote plugin. Needs httpx.

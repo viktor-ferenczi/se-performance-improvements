@@ -253,6 +253,7 @@ namespace Shared.Patches
             MyGridTerminalSystemPatch.Update();
             MyStorageExtensionsPatch.Update();
             MyGridTargetingPatch.Update();
+            MyRadioAntennaPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
             ScriptRunner.Update();
