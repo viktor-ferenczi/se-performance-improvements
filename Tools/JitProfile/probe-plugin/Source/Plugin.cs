@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.IO;
 using System.Linq;
 using System.Text;
 using HarmonyLib;
+using Sandbox.Definitions;
+using Sandbox.Game.Entities;
 using Sandbox.Game.World;
+using VRage.Game;
+using VRage.ObjectBuilders;
+using VRageMath;
 using VRage.FileSystem;
 using VRage.Plugins;
 
@@ -70,7 +76,7 @@ public static class Probe
         : double.PositiveInfinity;
     private static bool done;
 
-    private static readonly string Dir =
+    public static readonly string Dir =
         Environment.GetEnvironmentVariable("JIT_PROBE_DIR")
         ?? Path.Combine(MyFileSystem.UserDataPath, "jit-probe");
     private static readonly double TickUs = 1e6 / Stopwatch.Frequency;
@@ -111,6 +117,7 @@ public static class Probe
 
     private static readonly StringBuilder Lines = new();
     private static int frame = -1;
+    public static int Frame => frame;
     private static long readyAt;
     private static TickStart last;
     private static long lastAllJit;
@@ -217,6 +224,9 @@ public static class Probe
             }
         }
 
+        if (frame >= 0)
+            Arrivals.Update(frame, (end - readyAt) * TickUs / 1e6);
+
         frame++;
         // The interval columns run from the previous update's end to this one's
         last = new TickStart
@@ -237,6 +247,176 @@ public static class Probe
         Directory.CreateDirectory(Dir);
         File.AppendAllText(Path.Combine(Dir, "ticks.tsv"), Lines.ToString());
         Lines.Clear();
+    }
+}
+
+// Grid arrivals for SE-2586: JIT_PROBE_SPAWN=N spawns N prefabs, one every JIT_PROBE_SPAWN_EVERY
+// seconds (default 20) from JIT_PROBE_SPAWN_START seconds after the world is ready (default 60),
+// far out in space. The prefabs are picked greedily by the block types they bring that the
+// world (and the prefabs picked before) doesn't have, so every arrival has new code to run.
+// Even arrivals go through MyPrefabManager.SpawnPrefab (encounters, admin spawns), odd ones
+// through MyEntities.CreateFromObjectBuilderParallel (blueprints, mods, the cube builder).
+// arrivals.tsv gets one line per arrival; analyze the ticks after each with arrivals.py.
+public static class Arrivals
+{
+    private static readonly int Count = int.TryParse(
+        Environment.GetEnvironmentVariable("JIT_PROBE_SPAWN"),
+        out int count
+    )
+        ? count
+        : 0;
+    private static readonly double Start = Seconds("JIT_PROBE_SPAWN_START", 60);
+    private static readonly double Every = Seconds("JIT_PROBE_SPAWN_EVERY", 20);
+    private const int MaxBlocks = 4000;
+
+    private static List<(MyPrefabDefinition Prefab, int NewTypes, int Blocks)> picks;
+    private static int next;
+
+    private static double Seconds(string name, double fallback) =>
+        double.TryParse(Environment.GetEnvironmentVariable(name), out double value)
+            ? value
+            : fallback;
+
+    public static void Update(int frame, double t)
+    {
+        if (Count <= 0)
+            return;
+
+        if (picks == null)
+        {
+            // Loading the prefab files takes a while: well before the first arrival
+            if (t < Start - 15)
+                return;
+            Pick();
+        }
+
+        if (next >= picks.Count || t < Start + next * Every)
+            return;
+
+        var (prefab, newTypes, blocks) = picks[next];
+        var index = next++;
+        var position = new Vector3D(150000 + 5000 * index, 150000, 150000);
+        var parallel = index % 2 == 1;
+        var spawnFrame = frame;
+        Action done = () =>
+            Write(
+                FormattableString.Invariant(
+                    $"{index}\t{prefab.Id.SubtypeName}\t{(parallel ? "parallel" : "prefab")}\t{newTypes}\t{blocks}\t{spawnFrame}\t{t:F3}\t{Probe.Frame}\n"
+                )
+            );
+        try
+        {
+            if (parallel)
+                SpawnParallel(prefab, position, done);
+            else
+                MyPrefabManager.Static.SpawnPrefab(
+                    prefab.Id.SubtypeName,
+                    position,
+                    Vector3.Forward,
+                    Vector3.Up,
+                    spawningOptions: SpawningOptions.None,
+                    callbacks: new Stack<Action>(new[] { done })
+                );
+        }
+        catch (Exception e)
+        {
+            Probe.Log($"arrival {index} {prefab.Id.SubtypeName} failed: {e.Message}");
+        }
+    }
+
+    private static void SpawnParallel(MyPrefabDefinition prefab, Vector3D position, Action done)
+    {
+        var grids = new List<MyObjectBuilder_EntityBase>();
+        foreach (var grid in prefab.CubeGrids)
+            grids.Add((MyObjectBuilder_CubeGrid)grid.Clone());
+        MyEntities.RemapObjectBuilderCollection(grids);
+        var origin = grids[0].PositionAndOrientation?.Position ?? Vector3D.Zero;
+        var remaining = grids.Count;
+        foreach (MyObjectBuilder_CubeGrid grid in grids)
+        {
+            var at = grid.PositionAndOrientation ?? new MyPositionAndOrientation(MatrixD.Identity);
+            at.Position = position + (at.Position - origin);
+            grid.PositionAndOrientation = at;
+            grid.IsStatic = false;
+            MyEntities.CreateFromObjectBuilderParallel(
+                grid,
+                addToScene: true,
+                completionCallback: _ =>
+                {
+                    if (--remaining == 0)
+                        done();
+                }
+            );
+        }
+    }
+
+    private static void Pick()
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var have = new HashSet<MyDefinitionId>();
+        foreach (var entity in MyEntities.GetEntities())
+        {
+            if (entity is MyCubeGrid grid)
+                foreach (var block in grid.GetFatBlocks())
+                    have.Add(block.BlockDefinition.Id);
+        }
+
+        var candidates = new List<(MyPrefabDefinition Prefab, HashSet<MyDefinitionId> Ids, int Blocks)>();
+        foreach (var prefab in MyDefinitionManager.Static.GetPrefabDefinitions().Values)
+        {
+            try
+            {
+                var grids = prefab.CubeGrids;
+                if (grids == null || grids.Length == 0)
+                    continue;
+                var ids = new HashSet<MyDefinitionId>();
+                var blocks = 0;
+                foreach (var grid in grids)
+                {
+                    blocks += grid.CubeBlocks.Count;
+                    foreach (var block in grid.CubeBlocks)
+                    {
+                        var id = new MyDefinitionId(block.TypeId, block.SubtypeName);
+                        // Armor and other blocks without a class of their own bring no code
+                        if (block.TypeId != typeof(MyObjectBuilder_CubeBlock))
+                            ids.Add(id);
+                    }
+                }
+                if (blocks <= MaxBlocks)
+                    candidates.Add((prefab, ids, blocks));
+            }
+            catch (Exception)
+            {
+                // A prefab file which doesn't load
+            }
+        }
+
+        picks = new List<(MyPrefabDefinition, int, int)>();
+        while (picks.Count < Count && candidates.Count > 0)
+        {
+            var best = candidates
+                .OrderByDescending(c => c.Ids.Count(id => !have.Contains(id)))
+                .ThenBy(c => c.Prefab.Id.SubtypeName, StringComparer.Ordinal)
+                .First();
+            candidates.Remove(best);
+            var newTypes = best.Ids.Count(id => !have.Contains(id));
+            if (newTypes == 0)
+                break;
+            have.UnionWith(best.Ids);
+            picks.Add((best.Prefab, newTypes, best.Blocks));
+        }
+
+        Probe.Log(
+            $"arrivals: picked {picks.Count} prefabs in {stopwatch.ElapsedMilliseconds} ms: "
+                + string.Join(", ", picks.Select(p => $"{p.Prefab.Id.SubtypeName} ({p.NewTypes} new block types, {p.Blocks} blocks)"))
+        );
+        Write("index\tprefab\tpath\tnew_types\tblocks\tspawn_frame\tspawn_t_s\tdone_frame\n");
+    }
+
+    private static void Write(string line)
+    {
+        Probe.Flush();
+        File.AppendAllText(Path.Combine(Probe.Dir, "arrivals.tsv"), line);
     }
 }
 

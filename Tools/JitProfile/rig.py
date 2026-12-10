@@ -19,6 +19,11 @@ analyze.cs.
             startup until the world is ready; the next run plays it back
 --keep-profile   keeps the Startup.profile an earlier run left; by default it is deleted first,
             so a run doesn't depend on the one before
+--spawn N   grid arrivals (SE-2586): the probe spawns N prefabs which bring block types new to the
+            world, one every --spawn-every seconds (20) from --spawn-start seconds (60) after the
+            world is ready; arrivals.py sums the game-thread JIT after each
+--keep-method-list  keeps the method list (PrecompileMethods) an earlier run recorded; by
+            default it is deleted first, so every run starts from the same state
 --env NAME=VALUE  sets an environment variable for the game only (repeatable), for example
             DOTNET_TC_QuickJitForLoops=0 or DOTNET_TieredPGO=0 to try the runtime's JIT knobs
 Client only:
@@ -569,6 +574,10 @@ def main():
     ap.add_argument("--keep-profile", action="store_true")
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--tour", type=int, default=0)
+    ap.add_argument("--spawn", type=int, default=0)
+    ap.add_argument("--spawn-start", type=float, default=60)
+    ap.add_argument("--spawn-every", type=float, default=20)
+    ap.add_argument("--keep-method-list", action="store_true")
     args = ap.parse_args()
 
     # The cleanup in the finally block below runs on SIGTERM too
@@ -582,6 +591,9 @@ def main():
         (target.data_root / "ProfileOptimization/Startup.profile").unlink(
             missing_ok=True
         )
+    if not args.keep_method_list:
+        for folder in target.data_root.rglob("PrecompiledMethods"):
+            shutil.rmtree(folder, ignore_errors=True)
     shutil.rmtree(target.probe, ignore_errors=True)
     target.probe.mkdir(parents=True)
 
@@ -597,6 +609,9 @@ def main():
             "JIT_PROBE_DIR": str(target.probe),
             "JIT_PROBE_SECONDS": str(args.seconds),
             "JIT_PROBE_WRITE_PROFILE": "1" if args.write_profile else "0",
+            "JIT_PROBE_SPAWN": str(args.spawn),
+            "JIT_PROBE_SPAWN_START": str(args.spawn_start),
+            "JIT_PROBE_SPAWN_EVERY": str(args.spawn_every),
         },
         stdout=open(target.log, "w"),
         stderr=subprocess.STDOUT,
