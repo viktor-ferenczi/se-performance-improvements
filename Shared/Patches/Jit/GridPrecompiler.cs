@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Threading;
 using HarmonyLib;
 using Sandbox.Game.Entities;
@@ -16,6 +15,7 @@ using VRage.Game;
 using VRage.Game.Components;
 using VRage.Game.Entity;
 using VRage.ObjectBuilders;
+using VRage.Utils;
 
 namespace Shared.Patches.Jit;
 
@@ -31,19 +31,22 @@ namespace Shared.Patches.Jit;
 // have run at all yet.
 //
 // The block types come from the object builder, so the receiving side derives the code to
-// compile on its own: for each block type and subtype new to the session, the block class the
-// game creates for it and the game logic classes mods and the game attach to it. Their methods
-// are compiled with RuntimeHelpers.PrepareMethod on a worker while Init runs, with those of
-// their base classes, their nested classes (lambdas) and the classes of their fields, two
-// levels deep (the components a block creates, like the safe zone entity or the AI block's
-// target search). The walk stops at MyCubeBlock, MyEntity and MyGameLogicComponent, whose code
-// every world runs anyway, and at the runtime's own classes. A class already in the world is
-// still walked the first time a new block type uses it: most of a block class's code runs only
-// when the block does something, and the world's copies may never have.
+// compile on its own, with no protocol change. For each block type and subtype not seen in an
+// earlier arrival of the session it takes the block class the game creates, the components of
+// the block's entity container definition and the game logic classes mods and the game attach
+// to it. A worker compiles their methods with RuntimeHelpers.PrepareMethod while Init runs,
+// with those of their base classes, nested classes (lambdas) and the classes of their fields
+// (what a component creates, like the safe zone entity of the safe zone component). Level by
+// level, so the block classes themselves come first. The walk stops at MyCubeBlock, MyEntity
+// and MyGameLogicComponent, whose code every world runs anyway, and at the runtime's own
+// classes. Block types the world already had are walked too: most of a block class's code runs
+// only when the block does something, and the world's copies may never have.
 //
 // Both runtimes. On .NET the methods get the tier 0 code their first call would get, on .NET
-// Framework the fully optimized code. A small grid can go live before the worker is done; the
-// game then compiles the rest on first call, as without this.
+// Framework the fully optimized code. A grid can go live before the worker is done; the game
+// then compiles the rest on first call, as without this. What stays on the game thread:
+// generic instantiations, protobuf and network serializers, PB scripts, grid systems and
+// session components the walk doesn't reach.
 [HarmonyPatch(typeof(MyCubeGrid), nameof(MyCubeGrid.Init), typeof(MyObjectBuilder_EntityBase))]
 [SuppressMessage("ReSharper", "UnusedMember.Local")]
 [SuppressMessage("ReSharper", "InconsistentNaming")]
@@ -65,7 +68,7 @@ public static class GridPrecompiler
     {
         public readonly CancellationTokenSource Cancel = new CancellationTokenSource();
 
-        // Block definitions seen so far, under the lock of the state
+        // Block definitions which arrived so far, under the lock of the state
         public readonly HashSet<MyDefinitionId> Blocks = new HashSet<MyDefinitionId>();
         public readonly List<Type> Pending = new List<Type>();
         public bool Running;
@@ -91,7 +94,7 @@ public static class GridPrecompiler
             return;
 
         session = MySession.Static;
-        state = Seed();
+        state = new State();
     }
 
     private static void Stop()
@@ -100,28 +103,6 @@ public static class GridPrecompiler
         var old = state;
         state = null;
         old?.Cancel.Cancel();
-    }
-
-    // The block types of the world when it becomes ready: grids with only these have nothing
-    // new to compile
-    private static State Seed()
-    {
-        var stopwatch = Stopwatch.StartNew();
-        var seeded = new State();
-        foreach (var entity in MyEntities.GetEntities())
-        {
-            if (entity is not MyCubeGrid grid)
-                continue;
-
-            if (SeedWorld)
-                foreach (var block in grid.GetFatBlocks())
-                    seeded.Blocks.Add(block.BlockDefinition.Id);
-        }
-
-        Log.Info(
-            $"Grid precompiler: {seeded.Blocks.Count} block types in the world, listed in {stopwatch.ElapsedMilliseconds} ms"
-        );
-        return seeded;
     }
 
     // The classes the game creates for a block: the block class and the game logic classes
@@ -137,6 +118,28 @@ public static class GridPrecompiler
         catch (Exception)
         {
             // A block type without a class of its own
+        }
+
+        // The components of the block's entity container definition
+        // (MyComponentContainerExtension.InitComponents)
+        if (
+            subtype != null
+            && MyComponentContainerExtension.TryGetContainerDefinition(
+                typeId,
+                MyStringHash.GetOrCompute(subtype),
+                out var container
+            )
+            && container.DefaultComponents != null
+        )
+        {
+            foreach (var component in container.DefaultComponents)
+            {
+                var type = component.BuilderType.IsNull
+                    ? component.InstanceType
+                    : MyComponentFactory.Static.TryGetCreatedInstanceType(component.BuilderType);
+                if (type != null)
+                    types.Add(type);
+            }
         }
 
         var scripts = MyScriptManager.Static;
@@ -253,15 +256,10 @@ public static class GridPrecompiler
     // share the work: a quarter of the cores, at most four
     private static readonly int Threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 4));
 
-    // TEMPORARY (SE-2586 variant runs): PERF_GRID_DEPTH, PERF_GRID_SEED=0
-    private static readonly int FieldDepth = int.TryParse(
-        Environment.GetEnvironmentVariable("PERF_GRID_DEPTH"),
-        out var depth
-    )
-        ? depth
-        : 2;
-    private static readonly bool SeedWorld =
-        Environment.GetEnvironmentVariable("PERF_GRID_SEED") != "0";
+    // The classes of the fields of the classes walked, one level: what a block or component
+    // creates and calls, like the safe zone entity of the safe zone component. A second level
+    // compiled a fifth more methods and saved nothing more on the game thread.
+    private const int FieldDepth = 1;
 
     // Base classes every world runs the code of, and the runtime's own classes
     private static bool IsShared(Type type)
