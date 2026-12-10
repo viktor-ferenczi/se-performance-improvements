@@ -211,6 +211,7 @@ namespace Shared.Patches
         {
             MySandboxGamePatchForVoxelPreload.Configure();
             XmlSerializationReaderPatch.Configure();
+            PhysicsClusterSettings.ApplyLocal();
         }
 
         // Called after loading configuration, but before patching
@@ -235,14 +236,12 @@ namespace Shared.Patches
             // MyTerminalBlockPatch.Configure();
 
             Statistics.Configure();
-
-            // FIXME: Make this configurable!
-            // PhysicsFixes.SetClusterSize(3000f);
         }
 
         // Called on every update
         public static void PatchUpdates()
         {
+            PhysicsClusterSettings.Update();
             MyDefinitionIdToStringPatch.Update();
             MySafeZonePatch.Update();
             MySessionComponentSafeZonesPatch.Update();
