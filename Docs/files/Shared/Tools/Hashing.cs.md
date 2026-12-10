@@ -11,7 +11,7 @@
 
 ## Purpose
 
-`Hashing` supplies the hash functions used by the IL-verification pipeline. `HashBody()` on a `MethodInfo` or `ConstructorInfo` retrieves the current IL via `PatchProcessor.GetCurrentInstructions` and passes it through `HashInstructions()` and `CombineHashCodes()` to produce a stable 32-bit fingerprint of the method's compiled body.
+`Hashing` supplies the hash functions used by the IL-verification pipeline. `HashBody()` on a `MethodInfo` or `ConstructorInfo` retrieves the original IL via `PatchProcessor.GetOriginalInstructions` (other plugins' Harmony transpilers are left out, SE-2649) and passes it through `HashInstructions()` and `CombineHashCodes()` to produce a stable 32-bit fingerprint of the method's compiled body.
 
 This fingerprint is the value stored in `[EnsureCode("hexhash")]` attributes. When [`EnsureCode.cs`](EnsureCode.cs.md)`.Verify()` runs at startup it calls `HashBody()` on each patched method and compares the result against the stored value, catching game updates that silently change the IL that a Harmony patch depends on.
 
