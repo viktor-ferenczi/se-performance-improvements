@@ -6,18 +6,22 @@
 // --tid N splits the samples into the game thread (OS thread id N, printed by the probe) and the
 // rest. A site is the allocated type with the first frame outside the runtime libraries (System.*,
 // Microsoft.*) and that frame's caller, so List<T> growth shows up at the code that adds.
+// --stacks TEXT prints the deepest stacks of the samples whose type contains TEXT, by bytes.
 using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Etlx;
 
 var path = args[0];
 var tid = -1;
 var top = 40;
+string stacksOf = null;
 for (var i = 1; i < args.Length; i++)
 {
     if (args[i] == "--tid")
         tid = int.Parse(args[++i]);
     else if (args[i] == "--top")
         top = int.Parse(args[++i]);
+    else if (args[i] == "--stacks")
+        stacksOf = args[++i];
 }
 
 var etlx = TraceLog.CreateFromEventPipeDataFile(path);
@@ -27,6 +31,7 @@ var source = log.Events.GetSource();
 var byType = new Dictionary<string, long>();
 var bySite = new Dictionary<string, long>();
 var byThread = new Dictionary<string, long>();
+var byStack = new Dictionary<string, long>();
 long total = 0;
 var gcs = new int[3];
 double pauseMs = 0;
@@ -66,6 +71,11 @@ source.Clr.GCAllocationTick += data =>
     var via = at > 0 ? $" (via {frames[at - 1]})" : "";
     var key = $"{thread}\t{type}\t{site}{via}";
     bySite[key] = bySite.GetValueOrDefault(key) + bytes;
+    if (stacksOf != null && type.Contains(stacksOf, StringComparison.Ordinal))
+    {
+        var stack = $"{type}\n    " + string.Join("\n    ", frames.Take(16));
+        byStack[stack] = byStack.GetValueOrDefault(stack) + bytes;
+    }
 };
 source.Clr.GCStart += data =>
 {
@@ -98,3 +108,6 @@ foreach (var (type, bytes) in byType.OrderByDescending(x => x.Value).Take(top))
 Console.WriteLine($"\n# Top {top} sites\nMB\t%\tthread\ttype\tsite");
 foreach (var (key, bytes) in bySite.OrderByDescending(x => x.Value).Take(top))
     Console.WriteLine($"{bytes / 1e6:0.0}\t{100.0 * bytes / total:0.0}\t{key}");
+
+foreach (var (stack, bytes) in byStack.OrderByDescending(x => x.Value).Take(5))
+    Console.WriteLine($"\n{bytes / 1e6:0.0} MB\t{stack}");

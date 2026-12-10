@@ -37,6 +37,13 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyGridTerminalSystemSearchPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyHudMarkerRenderPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyInventoryPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyHudLocationMarkersPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyTextsPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyHudMarkerRenderScenarioPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyThrustPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyRefineryPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyInventoryVolumePatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MySessionUpdateComponentsPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyLandingGearPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyPlayerCollectionPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyReplicationServerPatch.cs" />
@@ -115,6 +122,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ProcStatus.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RateLimiter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ReusedSnapshot.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\SortedSetSnapshot.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PlayerQuota.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RunQueue.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WorkerPool.cs" />
