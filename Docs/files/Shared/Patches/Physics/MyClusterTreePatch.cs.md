@@ -35,7 +35,7 @@ The patch is gated on `Config.FixPhysics` and is controlled by the shared `Confi
 ## References
 
 - [physics](../../../../modules/physics.md)
-- [`PhysicsFixes.cs`](PhysicsFixes.cs.md)
+- [`PhysicsClusterSettings.cs`](PhysicsClusterSettings.cs.md)
 - [`TranspilerHelpers.cs`](../../Tools/TranspilerHelpers.cs.md)
 - [`EnsureCode.cs`](../../Tools/EnsureCode.cs.md)
 

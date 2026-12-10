@@ -334,6 +334,21 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Slider(
+        ClusterPadding.Minimum,
+        ClusterPadding.Default,
+        100f,
+        SliderAttribute.SliderType.Integer,
+        label: "Physics cluster padding",
+        description: "Local padding around bodies when the game rebuilds physics clusters. A multiplayer server running Performance can override it for the session. Your saved setting stays here.",
+        unit: "m"
+    )]
+    public int PhysicsClusterPadding
+    {
+        get;
+        set => SetField(ref field, value);
+    } = ClusterPadding.Default;
+
     [Separator("Requires server restart")]
     [Checkbox(
         label: "Fix physics performance (needs restart)",

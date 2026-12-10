@@ -306,6 +306,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
+    // Reorder padding around each body's box, in meters
+    int PhysicsClusterPadding { get; set; }
+
     // Caches the result of MyWindTurbine.IsInAtmosphere
     bool FixWindTurbine { get; set; }
 
