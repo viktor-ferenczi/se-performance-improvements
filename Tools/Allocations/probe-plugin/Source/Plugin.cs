@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using Sandbox.Game.Entities;
 using Sandbox.Game.World;
+using SpaceEngineers.Game.ModAPI.Ingame;
 using VRage.Plugins;
 using VRage.Utils;
 
@@ -14,6 +17,7 @@ namespace AllocProbe;
 //   periods.tsv  one line per 600 ticks of the window
 //   result.tsv   the whole window
 //   probe.log    "world ready", "window open", "DONE", and the game thread's OS thread id
+//   state.tsv    at the end, the landing gears per lock mode, to compare runs for behavior
 // Each line has the bytes allocated by the whole process and by the game thread alone, the
 // garbage collections per generation and the GC pause time, so they can be divided by the ticks.
 public class Plugin : IPlugin
@@ -124,7 +128,31 @@ public static class Probe
             Path.Combine(Dir, "result.tsv"),
             Header + "\n" + Line(Ticks, windowStart, now) + "\n"
         );
+        WriteState();
         Write("DONE");
+    }
+
+    private static void WriteState()
+    {
+        var modes = new SortedDictionary<string, int>();
+        foreach (var entity in MyEntities.GetEntities())
+        {
+            if (entity is not MyCubeGrid grid)
+                continue;
+            foreach (var block in grid.GetFatBlocks())
+            {
+                if (block is IMyLandingGear gear)
+                {
+                    var mode = gear.LockMode.ToString();
+                    modes[mode] = modes.TryGetValue(mode, out var n) ? n + 1 : 1;
+                }
+            }
+        }
+
+        var lines = "kind\tvalue\tcount\n";
+        foreach (var pair in modes)
+            lines += $"landing_gear\t{pair.Key}\t{pair.Value}\n";
+        File.WriteAllText(Path.Combine(Dir, "state.tsv"), lines);
     }
 
     // The OS thread id, to tell the game thread's allocations in a trace from the workers'

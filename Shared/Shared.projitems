@@ -112,6 +112,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ObjectPools.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PreloadConfig.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PreloaderHelpers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\ProcStatus.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RateLimiter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ReusedSnapshot.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PlayerQuota.cs" />

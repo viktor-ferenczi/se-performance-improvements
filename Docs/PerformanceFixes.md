@@ -59,7 +59,9 @@ the largest remaining item on the main thread in three test worlds, about 0.5 ms
 per frame, on the client and the dedicated server alike.
 
 The fix refreshes the value at most once per second and serves it from a cache in
-between. Nothing reads it more precisely than that: the statistics line is logged
+between. On Linux the refresh reads `VmData` from `/proc/self/status` itself, which is
+the value .NET returns there, because the `Process` object allocates tens of kilobytes
+per read (SE-2589). Nothing reads it more precisely than that: the statistics line is logged
 once a minute and the replication statistics are sampled per second.
 
 Measured in the "Conveyor Test Heavy" test world on a headless Linux client, main

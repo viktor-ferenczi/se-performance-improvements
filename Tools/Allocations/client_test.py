@@ -98,11 +98,29 @@ def prepare(world: Path, performance: bool, options: list[str]) -> tuple[Path, i
             ),
             game_cfg,
         )
-    text = re.sub(
-        r"(<Key>ExperimentalMode</Key>\s*<Value[^>]*>)[^<]*(</Value>)",
-        lambda m: m.group(1) + "true" + m.group(2),
-        game_cfg.read_text(),
-    )
+    # Experimental mode for modded worlds; no first-run screens (GDPR, welcome) over the game's
+    # message boxes
+    text = game_cfg.read_text()
+    for key, value in {
+        "ExperimentalMode": "true",
+        "FirstTimeRun": "False",
+        "WelcomeScreenCurrentStatus": "1",
+        "GDPRConsent": "False",
+        "GDPRConsentSentUpdated": "True",
+        "GoodBotHints": "False",
+    }.items():
+        text, count = re.subn(
+            rf"(<Key>{key}</Key>\s*<Value>\s*<Value[^>]*>)[^<]*(</Value>)",
+            lambda m: m.group(1) + value + m.group(2),
+            text,
+        )
+        if not count:
+            text = text.replace(
+                "<dictionary>",
+                f"<dictionary><item><Key>{key}</Key><Value>"
+                f'<Value xsi:type="xsd:string">{value}</Value></Value></item>',
+                1,
+            )
     game_cfg.write_text(text)
 
     target = APPDATA / "Saves/tests" / world.name
@@ -228,7 +246,7 @@ def main():
             try:
                 if (
                     not api.get_state().get("ready")
-                    and api.get_screen(0).get("type") == "MyGuiScreenMessageBox"
+                    and api.get_focused_screen().get("type") == "MyGuiScreenMessageBox"
                 ):
                     api.control_click("OK")
             except Exception:  # noqa: BLE001 -- no screen or no API yet
