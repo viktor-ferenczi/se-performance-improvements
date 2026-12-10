@@ -105,7 +105,18 @@ the game thread's id).
 ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label after [--vanilla] [--trace 30]
 PERFORMANCE=<other checkout> ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label before
 ALLOC_SLOT=<slot> uv run --no-project --with httpx python3 Tools/Allocations/client_test.py <world> --label after
-dotnet run -c Release --project Tools/Allocations/AllocReport -- <results>/trace.nettrace --tid <id>
+dotnet run -c Release --project Tools/Allocations/AllocReport -- <results>/trace.nettrace --tid <id> [--stacks MyObjectBuilder_Ore]
+```
+
+The probe also writes `state.tsv`, behavior counters to compare a fix with the code it
+replaces: landing gear lock modes and searches, the mass, volume and items of all block
+inventories and of the refinery outputs, thruster flame damage, the HUD's location markers and
+a hash of every localized text. `ab.py` (SE-2592) runs the before/after A/B: each world with
+the `--before` checkout and with this one, interleaved, `--repeats` times, optionally pinned
+with `--cpus`, then prints min and median of each figure and which counters differ.
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/ab.py --before <other checkout> --worlds <world>... [--side ds client] [--repeats 5] [--cpus 0-3,12-15]
 ```
 
 Allocation counts can share the machine with other tests; GC pause times are only comparable
