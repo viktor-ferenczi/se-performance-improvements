@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>grid-updates-probe</Id>
+  <RepoId>local/grid-updates-probe</RepoId>
+  <FriendlyName>Grid updates probe (SE-2595 measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: times the session update, the grid update queue locks, and hashes the grid update callbacks of each frame</Tooltip>
+  <Hidden>true</Hidden>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

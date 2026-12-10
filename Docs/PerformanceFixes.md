@@ -173,6 +173,33 @@ over thousands of refreshes with a probe. Measured in the "Many Lifters Slowness
 test world (600 grids in range of the turret grids), the refresh went from 2.3% of
 the main thread's time to under 0.1%.
 
+## Per-grid list of parked grid update changes
+
+A grid keeps its update callbacks in queues of its own, under a lock on the grid. A callback
+scheduled or descheduled on a queue while that queue is being dispatched is parked in
+`MyCubeGrid.m_pendingAddedUpdates`, one static list for all grids, and applied in `EndUpdate`
+after the dispatch. Every grid that parks a change locks that static list and scans all of it.
+
+`FixGridUpdates` replaces `Schedule`, `DeSchedule` and `EndUpdate` with the game's code using a
+list per grid, so no static lock and no scan of other grids' entries. The callbacks run in the
+same frames and the same order: a seeded script of 590,000 callbacks per run, 104,000 of them
+changing the queue being dispatched, gives the same callback log and queue state with and
+without the fix on the game's own `MyCubeGrid` (`Tools/GridUpdates/Equivalence`). One thing
+differs: in the game, other grids' `EndUpdate` calls reorder the shared list, so the order of a
+grid's parked changes, and whether a callback scheduled and descheduled in one dispatch stays,
+could depend on other grids' timing. Here it is always the order the game uses when no other
+grid interferes.
+
+It is **off by default** on the client and the server, because it gains nothing measurable. On
+a dedicated server with a modded 200-grid base world (Shroom), the static list was locked about
+once per frame and nobody waited on it; in a 706-grid space world it was never used. The main
+thread's time in the grids' synchronous update methods was 0.29 to 0.60 ms per frame without
+the fix and 0.32 to 0.53 ms with it (provisional: shared host). The "lock waits" CPU profiles
+show in those methods are samples in the slow path of the grid's own lock, which the fix keeps;
+the runtime reported no blocking wait there. Patching the three methods also costs: Harmony's
+copy of them made a synthetic update load 15% slower. **Needs restart**: on .NET 10 the methods
+are inlined into the grid's update methods, so the fix is applied at startup only.
+
 ## Caching the result of wind turbine atmosphere checks
 
 Since the result of `MyWindTurbine.IsInAtmosphere` does not change often, it can

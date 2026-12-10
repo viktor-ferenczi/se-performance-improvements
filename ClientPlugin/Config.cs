@@ -360,6 +360,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Fix grid update scheduling (needs restart)",
+        description: "Each grid keeps its own list of update changes made during its update, instead of one list and lock shared by all grids (MyCubeGrid.Schedule, DeSchedule, EndUpdate). Needs a restart."
+    )]
+    public bool FixGridUpdates
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
     [Dropdown(
         label: "Physics thread count",
         description: "Game: leaves the sizing of the Havok worker thread pool to the game.\r\nAuto: one worker per physical CPU core, minus one to leave the main thread a core of its own, at most 6. Hyper-threading siblings are not counted, they only add contention.\r\nManual: exactly the number below. Needs a restart."

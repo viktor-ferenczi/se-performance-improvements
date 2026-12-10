@@ -89,3 +89,39 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## GridUpdates
+
+The per-grid list of parked grid update changes (`FixGridUpdates`, SE-2595).
+
+- `Equivalence` runs the game's own `MyCubeGrid` update queue outside the game, on grids made
+  with `GetUninitializedObject`, without and with the plugin's prefixes. `sequence` is a seeded
+  single-thread script of callbacks that schedule and deschedule callbacks, also on the queue
+  being dispatched; both modes must print the same hash of the callback log and the queue state.
+  `threads` dispatches grids in parallel and checks that every callback scheduled from any
+  thread runs exactly once and that a callback parked during its own queue's dispatch runs in
+  the next frame. `broken` (EndUpdate left unpatched) is the negative control, `identity` patches
+  the methods with no change to show what Harmony's copy costs.
+- `probe-plugin` is a source-only plugin. It times `MySession.Update` per frame, and on request
+  the locks of the game's `Schedule`, `DeSchedule`, `BeginUpdate` and `EndUpdate` by lock (the
+  static list or the grid's own queues) and thread (`GUP_LOCKS=1`), and hashes the callbacks each
+  grid dispatches per frame (`GUP_SEQ=1`).
+- `rig.py` starts a Magnetar server in a claimed test slot with the probe and this checkout's
+  Performance plugin, `FixGridUpdates` on or off, and copies the probe's tables to `--out`.
+  `--gridtime` stopwatches the main thread's grid update methods, `--trace S` takes a
+  dotnet-trace with the runtime's contention events added.
+- `ContentionReport` sums the blocking lock waits of such a trace by waiting stack, and by what
+  the lock's owner thread was running. CPU samples in `Monitor.Enter_Slowpath` are not proof of
+  waiting: on Shroom the samples charged 1.6 ms per frame to it inside the grid update methods,
+  which take 0.6 ms per frame in all by the stopwatch, and the trace had no blocking wait there.
+
+```bash
+dotnet build -c Release Tools/GridUpdates/Equivalence
+E="dotnet Tools/GridUpdates/Equivalence/bin/Release/net10.0/Equivalence.dll <Bin64> ServerPlugin/bin/Release/net10.0/Performance.dll"
+$E vanilla sequence seed=1; $E patched sequence seed=1     # same hash
+$E patched threads threads=8                                # PASS
+GUP_SLOT=<slot> python3 Tools/GridUpdates/rig.py <world> --fix off --locks --out <dir>
+GUP_SLOT=<slot> python3 Tools/GridUpdates/rig.py <world> --fix on --gridtime --cpus 0-3 --out <dir>
+GUP_SLOT=<slot> python3 Tools/GridUpdates/rig.py <world> --fix off --trace 30 --out <dir>
+dotnet run -c Release --project Tools/GridUpdates/ContentionReport -- <dir>/trace.nettrace MyCubeGrid.Update
+```

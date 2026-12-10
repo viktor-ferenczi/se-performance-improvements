@@ -224,6 +224,7 @@ namespace Shared.Patches
             MySessionComponentSafeZonesPatch.Configure();
             MyWindowsSystemPatch.Configure();
             MyClusterTreePatch.Configure();
+            MyCubeGridPatchForUpdates.Configure();
             MyCharacterPatch.Configure();
             MyStorageExtensionsPatch.Configure();
             MyWindTurbinePatch.Configure();

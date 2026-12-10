@@ -306,6 +306,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
+    // Gives each grid its own list of update changes parked during a dispatch, instead of the
+    // game's static one with its lock (applied at startup only)
+    bool FixGridUpdates { get; set; }
+
     // Reorder padding around each body's box, in meters
     int PhysicsClusterPadding { get; set; }
 
