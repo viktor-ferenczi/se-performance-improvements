@@ -4,12 +4,21 @@ probe-plugin, and prints the probe's summary. In an offline game the client is t
 so this covers both sides. See probe-plugin/Source/Plugin.cs for what is checked.
 
     ORE_SLOT=31 uv run --no-project --with httpx python3 client_test.py <world dir>
+        [--reps N] [--timing-only] [--bench] [--taskset CPUS]
+
+--reps N       repetitions of each timed query, vanilla and patched interleaved (default 3; final
+               numbers take at least 5, see the timing protocol of SE-2583)
+--timing-only  only the vanilla/patched comparisons, no other checks
+--bench        runs under run-bench.sh (alone with its game on the machine) instead of run-test.sh
+--taskset CPUS pins the client to these CPUs, e.g. 0-11 for the performance cores of msi
+The minimum and median job CPU per query of each spot and range are printed at the end.
 
 Needs the Remote plugin checkout (REMOTE_REPO, default se1/plugins/remote) for loading the world.
 BIN64 names the game's Bin64 folder on hosts without a Steam client. Results go to
 ~/.se-test/<task>-c0-data/results/. Slot rules: testing/parallel-test-work/README.md.
 """
 
+import argparse
 import os
 import re
 import shutil
@@ -145,8 +154,30 @@ def probe_has(text: str) -> bool:
     return log.exists() and text in log.read_text(errors="replace")
 
 
+def timing_table(compare: Path) -> str:
+    rows = [line.split("\t") for line in compare.read_text().splitlines()]
+    head = {name: i for i, name in enumerate(rows[0])}
+    lines = [
+        "place  range  cells vanilla->patched  job ms vanilla min/median  patched min/median"
+    ]
+    for r in rows[1:]:
+        lines.append(
+            f"{r[head['place']]:<10} {r[head['range']]:>4} m  {r[head['cells_vanilla']]:>5} -> {r[head['cells_patched']]:<5}"
+            f"  {r[head['job_ms_vanilla_min']]:>6} / {r[head['job_ms_vanilla_median']]:<6}"
+            f"  {r[head['job_ms_patched_min']]:>6} / {r[head['job_ms_patched_median']]}"
+        )
+    return "\n".join(lines)
+
+
 def main():
-    world = Path(sys.argv[1]).resolve()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("world", type=Path)
+    ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument("--timing-only", action="store_true")
+    ap.add_argument("--bench", action="store_true")
+    ap.add_argument("--taskset")
+    args = ap.parse_args()
+    world = args.world.resolve()
     sys.path.insert(0, str(REMOTE / "skills/se-remote"))
     from se_remote import RemoteAPI
 
@@ -161,16 +192,28 @@ def main():
     ]  # fmt: skip
     if "BIN64" in os.environ:
         launch += ["-bin64", os.environ["BIN64"]]
+    if args.taskset:
+        launch = ["taskset", "-c", args.taskset, *launch]
     process = subprocess.Popen(
         [
-            str(WORKSPACE / "testing/parallel-test-work/run-test.sh"),
+            str(
+                WORKSPACE
+                / "testing/parallel-test-work"
+                / ("run-bench.sh" if args.bench else "run-test.sh")
+            ),
             "se1",
             "5",
             "--",
             *launch,
         ],
         cwd=PULSAR,
-        env={**os.environ, "PULSAR_NO_RENDER": "true", "ORE_PROBE_DIR": str(PROBE_DIR)},
+        env={
+            **os.environ,
+            "PULSAR_NO_RENDER": "true",
+            "ORE_PROBE_DIR": str(PROBE_DIR),
+            "ORE_PROBE_REPS": str(args.reps),
+            "ORE_PROBE_TIMING_ONLY": "1" if args.timing_only else "0",
+        },
         stdout=open(APPDATA / "launch.out", "w"),
         stderr=subprocess.STDOUT,
         stdin=subprocess.DEVNULL,
@@ -182,7 +225,8 @@ def main():
         api = RemoteAPI(
             f"http://127.0.0.1:{port}", username="admin", password="SpaceEngineers"
         )
-        deadline = time.monotonic() + 1800
+        # run-bench.sh may wait up to two hours for the machine
+        deadline = time.monotonic() + 1800 + (7200 if args.bench else 0)
         while time.monotonic() < deadline and process.poll() is None:
             try:
                 api.ping()
@@ -226,6 +270,8 @@ def main():
         return 1
     summary = (out / "summary.txt").read_text()
     print(summary)
+    if (out / "compare.tsv").exists():
+        print(timing_table(out / "compare.tsv"))
     print(f"results in {out}")
     return 1 if "FAIL" in summary else 0
 

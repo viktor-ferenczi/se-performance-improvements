@@ -1038,12 +1038,14 @@ gives each a random rotation), so off their center the vanilla detector misses o
 its range and finds ore outside it. Planets have no rotation, so for them the box is the
 same as before.
 
-Measured with `Tools/OreDetector/client_test.py` on an offline headless Linux client (a
-desktop also running other tests, so the times are rough), "Automatic Ore Pickup Test"
-world, six Earth surface spots and the largest asteroid, fresh detector components with
-the option off and on:
+Measured with `Tools/OreDetector/client_test.py` on an offline headless Linux client,
+"Automatic Ore Pickup Test" world, six Earth surface spots and the largest asteroid, fresh
+detector components with the option off and on. The cell counts are exact. The times are
+provisional: they come from a desktop that ran other tests at the same time, three runs
+each. The final ones (an exclusive host, pinned to the performance cores, the minimum of at
+least 5 interleaved runs) are for SE-2608.
 
-| | cells read | job CPU per query |
+| | cells read | job CPU per query (provisional) |
 | --- | --- | --- |
 | Earth, 50 m | 64-144 -> 44-53 | 3-7 ms -> 2-3 ms |
 | Earth, 150 m | 1100-1584 -> 655-674 | 29-60 ms -> 19-29 ms |

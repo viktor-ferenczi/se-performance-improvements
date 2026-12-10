@@ -299,6 +299,37 @@ public static class Probe
         }
     }
 
+    // Repetitions of each timed query, ORE_PROBE_REPS (at least 5 for final numbers)
+    private static readonly int Reps = Math.Max(
+        1,
+        int.TryParse(Environment.GetEnvironmentVariable("ORE_PROBE_REPS"), out var reps) ? reps : 3
+    );
+
+    // Vanilla and patched queries interleaved, the order alternating every repetition, so a
+    // change in the machine's load hits both alike
+    private static IEnumerable Interleaved(
+        Vector3D point,
+        float range,
+        List<Run> vanillaRuns,
+        List<Run> patchedRuns
+    )
+    {
+        for (var rep = 0; rep < Reps; rep++)
+            foreach (var patched in rep % 2 == 0 ? new[] { false, true } : new[] { true, false })
+            {
+                foreach (var _ in SetFix(patched))
+                    yield return null;
+                var run = new Run();
+                foreach (var _ in Query(point, range, run))
+                    yield return null;
+                (patched ? patchedRuns : vanillaRuns).Add(run);
+            }
+    }
+
+    // ORE_PROBE_TIMING_ONLY=1: only the comparisons, for timing runs
+    private static readonly bool TimingOnly =
+        Environment.GetEnvironmentVariable("ORE_PROBE_TIMING_ONLY") == "1";
+
     private static double Median(IEnumerable<double> values)
     {
         var sorted = values.OrderBy(v => v).ToList();
@@ -319,9 +350,7 @@ public static class Probe
     {
         var vanillaRuns = new List<Run>();
         var patchedRuns = new List<Run>();
-        foreach (var _ in Measure(point, range, false, vanillaRuns))
-            yield return null;
-        foreach (var _ in Measure(point, range, true, patchedRuns))
+        foreach (var _ in Interleaved(point, range, vanillaRuns, patchedRuns))
             yield return null;
 
         var vanilla = vanillaRuns.Last().Deposits;
@@ -348,7 +377,9 @@ public static class Probe
                     range,
                     vanillaRuns[0].Cells,
                     patchedRuns[0].Cells,
+                    F(vanillaRuns.Min(r => r.JobMs)),
                     F(Median(vanillaRuns.Select(r => r.JobMs))),
+                    F(patchedRuns.Min(r => r.JobMs)),
                     F(Median(patchedRuns.Select(r => r.JobMs))),
                     F(Median(vanillaRuns.Select(r => r.WallMs))),
                     F(Median(patchedRuns.Select(r => r.WallMs))),
@@ -392,7 +423,7 @@ public static class Probe
             yield return null;
 
         var table = new StringBuilder(
-            "place\trange\tcells_vanilla\tcells_patched\tjob_ms_vanilla\tjob_ms_patched\twall_ms_vanilla\twall_ms_patched\tdeposits_vanilla\tdeposits_vanilla_in_range\tdeposits_patched\tmissing\textra\toutside\tchanged\tfarthest_vanilla\tfarthest_patched\tvanilla_markers_past_reach\n"
+            "place\trange\tcells_vanilla\tcells_patched\tjob_ms_vanilla_min\tjob_ms_vanilla_median\tjob_ms_patched_min\tjob_ms_patched_median\twall_ms_vanilla\twall_ms_patched\tdeposits_vanilla\tdeposits_vanilla_in_range\tdeposits_patched\tmissing\textra\toutside\tchanged\tfarthest_vanilla\tfarthest_patched\tvanilla_markers_past_reach\n"
         );
 
         var spots = EarthSpots();
@@ -418,7 +449,7 @@ public static class Probe
         }
 
         // A rotated asteroid: vanilla places the box along the world axes
-        if (asteroids.Count > 0)
+        if (asteroids.Count > 0 && !TimingOnly)
         {
             var asteroid = asteroids.Last();
             var original = asteroid.WorldMatrix;

@@ -99,8 +99,13 @@ Star System start.
 `client_test.py` loads the world offline on a headless Pulsar client. At six Earth spots and an
 asteroid it runs fresh ore detector queries with `FixOreDetector` off and on, at 50, 150 and
 250 m, and compares the deposit cells, the cells read and the job time (`compare.tsv`). It also
-compares the two on a rotated asteroid. It prints PASS or FAIL lines and exits 1 on a failure.
+compares the two on a rotated asteroid. It prints PASS or FAIL lines and exits 1 on a failure, then the minimum and median job CPU per
+query of each spot and range. For timing, `--reps N` repeats each query N times with vanilla
+and patched interleaved, `--timing-only` skips the other checks, `--bench` takes the machine
+through `run-bench.sh`, and `--taskset CPUS` pins the client.
 
 ```bash
 ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world>
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world> \
+    --reps 5 --timing-only --bench --taskset 0-11
 ```
