@@ -229,6 +229,33 @@ namespace Shared.Patches
                 return Combine(shape, GridRef(shape).Inventories, state, out _, out pilotMass);
         }
 
+        // For the probe: blocks whose kept box differs from a new one although no change of
+        // theirs was heard. Main thread only, between updates.
+        internal static List<string> StaleBlocksForProbe(MyGridShape shape)
+        {
+            var stale = new List<string>();
+            if (!States.TryGetValue(shape, out var state))
+                return stale;
+            lock (state)
+            {
+                foreach (var pair in state.Boxes)
+                {
+                    if (state.Changed.Contains(pair.Key))
+                        continue;
+                    var kept = pair.Value;
+                    var fresh = ComputeBox(pair.Key, state.Multiplier);
+                    if (
+                        fresh.HasMass != kept.HasMass
+                        || !fresh.Element.Properties.Mass.Equals(kept.Element.Properties.Mass)
+                    )
+                        stale.Add(
+                            $"{pair.Key.BlockDefinition.Id} {pair.Key.EntityId} kept={kept.Element.Properties.Mass} now={fresh.Element.Properties.Mass} grid={pair.Key.CubeGrid?.DisplayName}"
+                        );
+                }
+            }
+            return stale;
+        }
+
         // One block of the game's CollectBlockInventories: the same arithmetic in the same order
         private static Box ComputeBox(MyCubeBlock block, float multiplier)
         {
