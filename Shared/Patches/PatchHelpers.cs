@@ -246,6 +246,7 @@ namespace Shared.Patches
             MySafeZonePatch.Update();
             MySessionComponentSafeZonesPatch.Update();
             MyWindTurbinePatch.Update();
+            MyLandingGearPatch.Update();
             MySolarGameLogicComponentPatch.Update();
             MyGridConveyorSystemPatch.Update();
             MyAssemblerPatch.Update();

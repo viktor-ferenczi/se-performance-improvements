@@ -233,6 +233,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "Skip the landing gear and magnetic plate lock search while nothing they could lock to is near them",
+        Parent = "simulation"
+    )]
+    public bool FixLandingGear
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Drop changes of a solar panel's output smaller than the threshold below, so the power network recomputes its distribution less often. Turning on and going dark still count at once",
         Parent = "simulation"
     )]

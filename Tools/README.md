@@ -89,3 +89,36 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## LandingGear
+
+Regression and timing rig for skipping idle landing gear lock searches (`FixLandingGear`,
+SE-2596). `probe-plugin` (Id `gear-probe`) is a source-only plugin for Magnetar and Pulsar. It
+writes into `GEAR_PROBE_DIR`:
+
+- `modes.tsv`: every LockMode change of every landing gear and magnetic plate, by frame.
+- `stats.tsv` and a `SUMMARY` line: searches, searches the fix skipped, shadow checks and
+  violations, and per frame the time of `MySession.Update`, of the queued Havok queries
+  (`MyPhysics.ExecuteParallelRayCasts`) and of `FindBodyParallel` itself.
+- With `GEAR_PROBE_VERIFY=1` (default) every skipped search is repeated as a synchronous Havok
+  box query with the game's own `CanAttachTo`, at the start of the next physics step, which is
+  when the game runs the queued query. A lock target found there is logged as a `VIOLATION`. The
+  searches the fix kept are checked the same way, as a control.
+- With `GEAR_PROBE_SCENARIO=1` it unlocks and pushes ships, pushes free ships toward their
+  neighbors and flips auto-lock every 5 s. It also copies 10 ships with gears to empty space,
+  lets them fall asleep, then puts a static armor cube across each one's lock box (auto-lock on
+  for every second ship), and later unlocks the gears and removes the cubes. Those entity ids are
+  fixed, so two runs compare.
+
+Scripts, in a claimed test slot (`GEAR_SLOT`, see `testing/parallel-test-work` in the workspace):
+
+- `rig.py <world> --fix on|off [--scenario] [--no-verify] [--cpus LIST] [--trace S]`: an isolated
+  Magnetar server with Performance from this checkout and the probe. `MAGNETAR` names the
+  Magnetar install.
+- `client.py <world> --fix on|off [--scenario] [--no-verify] [--cpus LIST]`: the same on an
+  offline headless Pulsar client, loading the world through the Remote plugin.
+  `GEAR_PULSAR_TEMPLATE` is the Pulsar folder the client folder is first made from.
+- `compare.py <run A> <run B> [--slack FRAMES]`: compares the LockMode traces of two runs.
+- `ab.py <world> [--reps 5] [--cpus LIST]`: interleaved off and on runs without the shadow check,
+  min and median of the per-frame times. Final numbers follow the timing protocol: an exclusive
+  host pinned to its performance cores, at least 5 repeats, the minimum reported.
