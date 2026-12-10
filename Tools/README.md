@@ -111,6 +111,9 @@ also counts the lookups per tick and per key and benchmarks them in that mix; it
   client with the client plugin, loaded through the Remote plugin. Needs httpx;
   `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar
   can't find it.
+- `mp_test.py <world> --tag NAME [--option FixEventLookup=true] [--seconds 300]`: the server
+  and a headless client that joins it over DirectTransport, with the probe on both sides; PASS
+  when the client stays in the game for the whole run and no key resolves differently.
 - `ab.py <world> --name NAME [--runs 5] [--seconds 180] [--cpus LIST] [--bench]`: interleaved
   timing runs with the option off and on; prints each run's main thread busy time per tick and
   the minimum and median per side.
