@@ -48,7 +48,6 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 WORKSPACE = Path(os.environ.get("SE_WORKSPACE", HOME / "ws/se"))
 PARALLEL = WORKSPACE / "testing/parallel-test-work"
-DIRECT_TRANSPORT = WORKSPACE / "se1/direct-transport"
 REMOTE = Path(os.environ.get("REMOTE_REPO", WORKSPACE / "se1/plugins/remote"))
 MAGNETAR = Path(os.environ.get("MAGNETAR", HOME / ".config/Magnetar"))
 PULSAR_INSTALL = Path(os.environ.get("PULSAR", HOME / ".config/Pulsar"))
@@ -165,11 +164,9 @@ class Server:
             shutil.copytree(template / "Sources", self.config / "Sources")
             shutil.copy(template / "config.xml", self.config / "config.xml")
         sources = self.config / "Sources/sources.xml"
-        register_source(
-            sources, "direct-transport", DIRECT_TRANSPORT, "DirectTransportServer.xml"
-        )
+        # No DirectTransport: nobody joins, and the DS needs Steam to download the world's mods
         register_source(sources, "jit-probe", HERE / "probe-plugin", "JitProbe.xml")
-        ids = ["direct-transport", "jit-probe"]
+        ids = ["jit-probe"]
         if performance:
             register_source(
                 sources, PERFORMANCE_SERVER_ID, REPO, "PerformanceServer.xml"
@@ -226,7 +223,7 @@ class Server:
         ]  # fmt: skip
 
     cwd = MAGNETAR
-    env = {"SE_DIRECT_TRANSPORT": "1"}
+    env = {}
 
     def load(self, process) -> None:
         pass  # the DS loads LoadWorld by itself
@@ -368,7 +365,11 @@ class Client:
                 ]
                 if not medicals:
                     state = self.api.get_character().get("state")
-                    if state and state != "dead":
+                    # A medical room or cryo spawn sits the player down; teleporting then would
+                    # move the whole grid, so leave the seat (F) first
+                    if state == "sitting":
+                        self.api.key("F")
+                    elif state and state != "dead":
                         return state
                 else:
                     index = medicals[0]["index"]
