@@ -1145,5 +1145,23 @@ arrivals of the session).
 
 The longest updates are the work of adding large grids to the scene, not the JIT, and don't
 change. The first arrival, while the worker is busiest, can still show as much JIT as without
-the feature; the later ones show most of the gain. Client streaming goes through the same
-`MyCubeGrid.Init` on the entity creation thread but was not measured here.
+the feature; the later ones show most of the gain.
+
+Client streaming (`rig.py stream`, on a shared host with a load of about 10): a vanilla DS on
+Annacska with Direct Transport, and a headless client with Performance that joins it. The
+server spawns the same 8 prefabs 1.5 km above the client's player and they stream to the
+client. `arrivals.py` counts the client's game thread in the 15 s after each server spawn.
+Three interleaved off/on pairs, the option set on the client only.
+
+| client, streamed | off | on |
+|---|---:|---:|
+| methods compiled on the game thread | 5,636-5,852 | 4,603-4,616 |
+| game-thread JIT | 347-470 ms (median 391) | 274-403 ms (median 312) |
+| longest update | 30-41 ms | 20-52 ms |
+
+Every pair has 21% fewer compilations on the game thread. The JIT time fell in two pairs; in
+the third, the "on" run was slower per method all through on the busy host. Streaming gains
+less than local spawns because about 2,550 of the methods still compiled are the serializer
+accessors of the object builder classes (`MyObjectBuilder_*+…<>Accessor`). They compile while
+the streamed grid is deserialized, before `MyCubeGrid.Init`, so this hook doesn't reach them;
+the `PrecompileMethods` recorder lists them for the next session.
