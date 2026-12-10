@@ -9,7 +9,9 @@ using HarmonyLib;
 using Sandbox.Definitions;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
+using VRage;
 using VRage.Game;
+using VRage.Game.ModAPI;
 using VRage.ObjectBuilders;
 using VRageMath;
 using VRage.FileSystem;
@@ -330,12 +332,14 @@ public static class Arrivals
         foreach (var grid in prefab.CubeGrids)
             grids.Add((MyObjectBuilder_CubeGrid)grid.Clone());
         MyEntities.RemapObjectBuilderCollection(grids);
-        var origin = grids[0].PositionAndOrientation?.Position ?? Vector3D.Zero;
+        Vector3D origin = grids[0].PositionAndOrientation.HasValue
+            ? (Vector3D)grids[0].PositionAndOrientation.Value.Position
+            : Vector3D.Zero;
         var remaining = grids.Count;
         foreach (MyObjectBuilder_CubeGrid grid in grids)
         {
             var at = grid.PositionAndOrientation ?? new MyPositionAndOrientation(MatrixD.Identity);
-            at.Position = position + (at.Position - origin);
+            at.Position = position + ((Vector3D)at.Position - origin);
             grid.PositionAndOrientation = at;
             grid.IsStatic = false;
             MyEntities.CreateFromObjectBuilderParallel(
