@@ -80,6 +80,7 @@ namespace Shared.Stats
             MySafeZonePatch.CaptureStatistics(snapshot);
             MySessionComponentSafeZonesPatch.CaptureStatistics(snapshot);
             MyWindTurbinePatch.CaptureStatistics(snapshot);
+            MyThrustDamagePatch.CaptureStatistics(snapshot);
             MyGridConveyorSystemPatch.CaptureStatistics(snapshot);
             MyAssemblerPatch.CaptureStatistics(snapshot);
             MyToolbarItemTerminalGroupPatch.CaptureStatistics(snapshot);

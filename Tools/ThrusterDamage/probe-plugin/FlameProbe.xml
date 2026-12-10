@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>flame-probe</Id>
+  <RepoId>local/flame-probe</RepoId>
+  <FriendlyName>Thruster flame probe (SE-2603 regression rig)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: times thruster flame damage, checks every skipped flame cast against the Havok query and traces the damage dealt</Tooltip>
+  <Hidden>true</Hidden>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

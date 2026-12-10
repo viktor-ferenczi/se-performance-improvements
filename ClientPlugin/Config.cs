@@ -223,6 +223,16 @@ public class Config : IPluginConfig
     } = 1f;
 
     [Checkbox(
+        label: "Skip empty thruster flame damage checks",
+        description: "Skips the physics query of a thruster flame's damage check while nothing it could damage is in the flame"
+    )]
+    public bool FixThrusterDamage
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Fix voxel performance",
         description: "Reduces memory allocations in IMyStorageExtensions.GetMaterialAt"
     )]

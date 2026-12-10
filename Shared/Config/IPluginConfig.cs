@@ -320,6 +320,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // power network
     float SolarPanelThresholdPercent { get; set; }
 
+    // Skips the Havok query of a thruster flame's damage check while nothing it could damage
+    // is in the flame
+    bool FixThrusterDamage { get; set; }
+
     // Reduces memory allocations in IMyStorageExtensions.GetMaterialAt
     bool FixVoxel { get; set; }
 

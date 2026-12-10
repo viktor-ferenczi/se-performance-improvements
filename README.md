@@ -40,6 +40,7 @@ the code that implements them is organized.
 - Cache safe zone checks (`IsSafe`, `IsActionAllowed`, optimized `IsOutside`)
 - Cache wind turbine atmosphere checks
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
+- Skip the thruster flame damage check's physics query while nothing it could damage is in the flame (server, offline games and hosted multiplayer games)
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
 - Cache the toolbar actions of large block groups while seated
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
