@@ -154,8 +154,9 @@ Every tick, on the server (dedicated, offline or hosting), each enabled safe zon
 inside walks the ids in its `m_containedEntities` set, looks each one up in the entity registry,
 and pushes out, destroys or closes those that are dynamic and not safe. The set is locked for
 the whole walk. In a zone with hundreds of parked ships nearly every entity is safe, yet each
-one costs a lookup every tick: 0.13 ms per tick for the 603 grids in the busy zone of the Safe
-Zone Space Test world.
+one costs a lookup every tick: 0.063 ms per tick for the 603 grids in the busy zone of the Safe
+Zone Space Test world on an otherwise idle server, 0.038 ms with the fix. What is left is the
+physics state checks and `IsSafe`, which vanilla does too.
 
 A transpiler jumps from the start of that `foreach` to a replacement. Each zone keeps its ids and
 the entities they resolved to in two arrays. The arrays are rebuilt only when the id set changes,
@@ -184,7 +185,9 @@ weapon, tool and life support updates). The update applies the emitter's pending
 asks them whether the local player could hear it, and starts or stops its looping sound. A
 dedicated server has `MyNullAudio`: it never plays a sound, no sound is ever close enough to hear
 and no cue loops, so the update can only return early. The patch skips
-`MyEntity3DSoundEmitter.Update` where `Game.IsDedicated`; offline and hosted games keep it. The
+`MyEntity3DSoundEmitter.Update` where `Game.IsDedicated`; offline and hosted games keep it. In the
+Conveyor Test Heavy world (1305 refineries, 855 assemblers) that saves 0.075 ms per tick, 6% of
+the server's main thread time there. The
 delegates it would call only read state (`IsControlledEntity`, `IsOnSameGrid` and the like), so
 no game logic depends on the update running on a server.
 

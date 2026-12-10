@@ -21,8 +21,8 @@ namespace Shared.Patches
     // Every tick, on the server, each enabled safe zone walks the ids of the entities it contains,
     // looks each one up in the entity registry, and pushes out, destroys or closes the ones that
     // are dynamic and not safe. With hundreds of grids parked in a zone the lookups (a thread
-    // static and a dictionary probe per id) and the locked hash set walk cost over 0.1 ms per
-    // tick, although almost every entity is safe (SE-2600).
+    // static and a dictionary probe per id) and the locked hash set walk cost 0.06 ms per tick
+    // for 600 grids, although almost every entity is safe (SE-2600).
     //
     // The patch replaces that loop. Each zone keeps its contained ids and the entities they
     // resolved to in two arrays, rebuilt only when the zone's id set changes (its HashSet
