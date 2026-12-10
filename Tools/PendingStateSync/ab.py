@@ -72,6 +72,13 @@ def wait_probe(pred, timeout, what):
     raise TimeoutError(what)
 
 
+def alive():
+    """Respawns the clients that died"""
+    for api in apis:
+        if not rig.spawn(api):
+            raise TimeoutError("no character")
+
+
 def teleport_all(center, spread):
     for i, api in enumerate(apis):
         api.character_teleport(center[0] + spread * (i - a.clients / 2), center[1] + 40, center[2] + spread)
@@ -90,8 +97,10 @@ def run(option):
     wait_probe(lambda p: p["pend"] < 100 and min(p["reps"] or [0]) > 10000, 900, "initial base")
     cycles = []
     for _ in range(a.cycles):
+        alive()
         teleport_all(FAR, 50)
         wait_probe(lambda p: max(p["reps"] or [0]) < 1000, 300, "base dropped")
+        alive()
         teleport_all(BASE, 15)
         t0 = time.monotonic()
         start = len(probe_lines())
