@@ -176,6 +176,10 @@ behavior:
 - **Inventory removal.** `MyInventory.RemoveItems` made the closure of its "spawn the removed
   items" callback on every call. Removals that don't spawn anything, which is every item
   moved by conveyors and production, now skip it.
+- **Block search by name.** `SearchBlocksOfName`, which PB scripts and mods use to find blocks
+  by part of their name, made a string of every block's name on each call. It now searches
+  the names in a reused buffer with the same comparison (.NET 10 only; on .NET Framework the
+  game's code stays).
 - **HUD markers** (client). When markers are close together on the screen the HUD groups
   them, but it never returned the groups and the grouped markers to its pool, so it made new
   ones every frame. They now go back to the pool after the draw. This was about half of the
