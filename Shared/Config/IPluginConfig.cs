@@ -453,6 +453,11 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches conveyor network lookups
     bool FixConveyor { get; set; }
 
+    // Multiplayer events find their call site by the getter's reference instead of comparing
+    // delegates along a hash chain on every raised event. Off by default: it saves well under
+    // a microsecond per tick (SE-2599)
+    bool FixEventLookup { get; set; }
+
     // Caches the terminal actions of block groups on the toolbar (client only)
     bool FixToolbar { get; set; }
 

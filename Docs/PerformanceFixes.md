@@ -888,6 +888,41 @@ holds four groups of several hundred blocks: main thread frame time while seated
 went from about 5 ms to 2.4 ms, the same as standing next to the seat. Cache hit
 rate 98%.
 
+## Multiplayer event call-site lookup
+
+Option `FixEventLookup`, off by default on the client and the server.
+
+Every `MyMultiplayer.RaiseEvent` finds the event's call site in
+`MyEventTable.m_associateObjectLookup`, a `ConcurrentDictionary<object, CallSite>`
+keyed by the getter lambda (`x => x.OnSomeEvent`). A delegate's hash is its
+target's identity hash plus its type, and all non-capturing lambdas of a class
+share one target, the compiler's `<>c` singleton. So the getters of one delegate
+type in a class share a hash, and a lookup compares delegates along the chain.
+Two different delegates with the same target are compared in native code
+(`Delegate.InternalEqualMethodHandles`) unless both have read their `Method`
+before, which the game never does for the getters. On .NET Framework the hash is
+the delegate type's alone, so more getters collide.
+
+The getters are cached static instances, so the fix swaps each table's
+dictionary for a copy keyed by reference: same entries, one compare per lookup.
+A miss still resolves the call site through the getter's `MethodInfo`, as
+before, so the call site found never changes. It is not a Harmony patch: the
+tables are swapped once the session is ready, new tables when the type table
+grows, and turning the option off swaps them back. It is done only while the
+bodies of the `MyEventTable` constructor, `Get<T>` and `TryGet<T>` still match
+their known hashes, since it relies on the lookup being a pure cache. A getter
+created anew on every call would add one entry per call under the fix; the game
+creates none.
+
+Why off: SE-2588's profile charged 0.11 ms per tick on a dedicated server (0.17
+on a client) to `InternalEqualMethodHandles` under
+`MyRefinery.ChangeRequirementsToResults` in "Conveyor Test Heavy". Counting the
+lookups in that world shows 3.8 per tick with 1.5 delegate compares each, about
+44 ns per compare in the game: 0.0002 ms per tick in all. The profile's figure
+comes from samples landing on the native call's safe point, not from time spent
+there. The fix brings a lookup from about 37 ns to 4 ns, which no tick timing can
+show. See SE-2599 and `Tools/EventLookup`.
+
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the

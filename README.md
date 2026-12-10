@@ -45,6 +45,7 @@ the code that implements them is organized.
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups)
 - Linear instead of quadratic refresh of turret target groups
+- Optional, off by default: multiplayer events find their call site with one reference compare instead of comparing delegates
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits
 - Optional PB time quota per player: turns off a player's most expensive PBs when all their PBs together run too long in a frame (needs the per-thread PB instruction counter)

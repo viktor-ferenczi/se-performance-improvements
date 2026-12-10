@@ -443,6 +443,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = false;
 
+    [BoolOption(
+        "Every raised multiplayer event finds its call site with one reference compare instead of comparing delegates",
+        Parent = "simulation"
+    )]
+    public bool FixEventLookup
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
     // Client only: the dedicated server has no toolbar updates
     public bool FixToolbar
     {

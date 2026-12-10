@@ -435,6 +435,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Faster multiplayer event lookup",
+        description: "Every raised multiplayer event finds its call site with one reference compare instead of comparing delegates (MyEventTable)"
+    )]
+    public bool FixEventLookup
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
+    [Checkbox(
         label: "Fix toolbar group updates",
         description: "Caches the terminal actions of block groups on the toolbar for a second (MyToolbarItemTerminalGroup.GetActionsWithGenericDuplicates)"
     )]

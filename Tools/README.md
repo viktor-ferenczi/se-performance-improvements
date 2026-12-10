@@ -89,3 +89,28 @@ took. Toggle the fix live and compare the lines.
 - `client_test.py <world> [--seconds 120]`: the same world offline on a headless Pulsar client
   with the client plugin, loaded through the Remote plugin. Needs httpx; `BIN64` names the game's
   `Bin64` on hosts where Pulsar can't find it.
+
+## EventLookup
+
+Checks `FixEventLookup` (SE-2599): every multiplayer event must find the same call site, and the
+lookup should cost less. `probe-plugin` is a source-only plugin (`EventProbe.xml`) that writes
+into `EVENT_PROBE_DIR`: `ticks.log` (tick rate, tick time and the main thread's busy time per
+tick in `MySession.Update`, every 10 s) and, with `EVENT_PROBE_PASSES=N`, `events.log`: N passes
+over every event table of the replication layer, each with the tables' comparers, the default
+hash groups, duplicate getters (equal delegates that are different instances), every key
+resolved through the table and through the vanilla miss path (`differ` must be 0), and a micro
+benchmark of the live keys with the default and the reference comparer. `EVENT_PROBE_COUNT=1`
+also counts the lookups per tick and per key and benchmarks them in that mix; it patches
+`MyEventTable.TryGet`, so leave it off in timing runs.
+
+- `rig.py <world> --tag NAME [--passes 2] [--count] [--option FixEventLookup=false]
+  [--seconds 600] [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot
+  (`EVENT_SLOT`) with Performance from this checkout and the probe. Results go to
+  `~/.se-test/<task>-ds0/runs/NAME`.
+- `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
+  client with the client plugin, loaded through the Remote plugin. Needs httpx;
+  `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar
+  can't find it.
+- `ab.py <world> --name NAME [--runs 5] [--seconds 180] [--cpus LIST] [--bench]`: interleaved
+  timing runs with the option off and on; prints each run's main thread busy time per tick and
+  the minimum and median per side.
