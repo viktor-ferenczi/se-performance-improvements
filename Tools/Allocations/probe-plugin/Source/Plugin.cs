@@ -7,6 +7,7 @@ using System.Threading;
 using HarmonyLib;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
+using VRage.Game.Entity;
 using SpaceEngineers.Game.Entities.Blocks;
 using SpaceEngineers.Game.ModAPI.Ingame;
 using VRage.Plugins;
@@ -197,10 +198,14 @@ public static class Probe
 [HarmonyPatch(typeof(MyLandingGear), "FindBodyResult")]
 public static class FindBodyResultPatch
 {
+    // Reads the private field without allocating, so the counter adds no garbage of its own
+    private static readonly AccessTools.FieldRef<MyLandingGear, MyEntity> PossibleAttachedEntity =
+        AccessTools.FieldRefAccess<MyLandingGear, MyEntity>("m_possibleAttachedEntity");
+
     public static void Postfix(MyLandingGear __instance)
     {
         Interlocked.Increment(ref Probe.GearResults);
-        if (Traverse.Create(__instance).Field("m_possibleAttachedEntity").GetValue() != null)
+        if (PossibleAttachedEntity(__instance) != null)
             Interlocked.Increment(ref Probe.GearFound);
     }
 }
