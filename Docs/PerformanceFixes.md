@@ -1032,8 +1032,10 @@ The patch replaces `UpdateDeposits` with the same logic that splits the box into
 `OreQuery.ProcessCellInSphere` instead of `ProcessCell`. That skips every cell with no point
 within the range (an exact box to sphere distance), so every deposit within the range is
 still found. The box is placed with the voxel map's rotation. Vanilla places it along the
-world axes from `PositionLeftBottomCorner`, which reads the wrong part of a rotated
-asteroid; planets and the vanilla asteroids have no rotation, so for them the box is the
+world axes from `PositionLeftBottomCorner`, which reads the wrong part of a rotated voxel
+map. The procedural asteroids are all rotated (`MyProceduralAsteroidCellGenerator`
+gives each a random rotation), so off their center the vanilla detector misses ore within
+its range and finds ore outside it. Planets have no rotation, so for them the box is the
 same as before.
 
 Measured with `Tools/OreDetector/client_test.py` on an offline headless Linux client (a
@@ -1051,6 +1053,8 @@ the option off and on:
 Every deposit cell within the range that vanilla found was found again, with the same
 ores, at every spot and range. At one spot the patch found three more, in the column
 vanilla never reads. The farthest marker at 250 m went from up to 370 m to at most 284 m.
+At a point 117 m off the center of a procedural asteroid, at 150 m, vanilla found 34 of the
+44 deposit cells within the range (and 3 outside it), the patch all 44.
 
 ## Ore GPS lines
 

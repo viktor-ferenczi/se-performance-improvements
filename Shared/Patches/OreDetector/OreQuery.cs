@@ -44,9 +44,10 @@ namespace Shared.Patches
 
         // The detection sphere in the voxel map's storage voxels and the cells of its bounding box,
         // clamped to the storage. Vanilla places the box with PositionLeftBottomCorner along the
-        // world axes, which misses the rock around the detector on a rotated asteroid. This
-        // applies the voxel map's rotation, the same one MyDepositQuery uses for the positions of
-        // the ores it finds. Without rotation the box is the same as vanilla's.
+        // world axes, which misses the rock around the detector on a rotated asteroid, and every
+        // procedural asteroid has a random rotation. This applies the voxel map's rotation, the
+        // same one MyDepositQuery uses for the positions of the ores it finds. Without rotation
+        // (planets) the box is the same as vanilla's.
         public static void Cells(
             MyVoxelBase voxelMap,
             ref BoundingSphereD worldSphere,
