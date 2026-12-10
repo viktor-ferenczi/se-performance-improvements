@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Threading;
+using HarmonyLib;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
+using SpaceEngineers.Game.Entities.Blocks;
 using SpaceEngineers.Game.ModAPI.Ingame;
 using VRage.Plugins;
 using VRage.Utils;
@@ -17,12 +20,18 @@ namespace AllocProbe;
 //   periods.tsv  one line per 600 ticks of the window
 //   result.tsv   the whole window
 //   probe.log    "world ready", "window open", "DONE", and the game thread's OS thread id
-//   state.tsv    at the end, the landing gears per lock mode, to compare runs for behavior
+//   state.tsv    at the end, the landing gears per lock mode and how many lock searches came
+//                back (MyLandingGear.FindBodyResult) and found something, to compare runs
+//                for behavior
 // Each line has the bytes allocated by the whole process and by the game thread alone, the
 // garbage collections per generation and the GC pause time, so they can be divided by the ticks.
 public class Plugin : IPlugin
 {
-    public void Init(object gameInstance) => Probe.Log("loaded");
+    public void Init(object gameInstance)
+    {
+        new Harmony("AllocProbe").PatchAll(typeof(Plugin).Assembly);
+        Probe.Log("loaded");
+    }
 
     public void Update() => Probe.Tick();
 
@@ -102,6 +111,7 @@ public static class Probe
         tick++;
         if (tick == Warmup)
         {
+            GearResults = GearFound = 0;
             windowStart = periodStart = Sample.Take();
             Write("window open");
             return;
@@ -132,6 +142,9 @@ public static class Probe
         Write("DONE");
     }
 
+    public static int GearResults;
+    public static int GearFound;
+
     private static void WriteState()
     {
         var modes = new SortedDictionary<string, int>();
@@ -152,6 +165,7 @@ public static class Probe
         var lines = "kind\tvalue\tcount\n";
         foreach (var pair in modes)
             lines += $"landing_gear\t{pair.Key}\t{pair.Value}\n";
+        lines += $"gear_search\tresults\t{GearResults}\ngear_search\tfound\t{GearFound}\n";
         File.WriteAllText(Path.Combine(Dir, "state.tsv"), lines);
     }
 
@@ -176,4 +190,17 @@ public static class Probe
 
     public static void Log(string message) =>
         MyLog.Default.WriteLineAndConsole($"AllocProbe: {message}");
+}
+
+// Counts the lock searches whose results reach the game (both the game's own callbacks and
+// Performance's pooled ones end here) and how many found something to lock onto
+[HarmonyPatch(typeof(MyLandingGear), "FindBodyResult")]
+public static class FindBodyResultPatch
+{
+    public static void Postfix(MyLandingGear __instance)
+    {
+        Interlocked.Increment(ref Probe.GearResults);
+        if (Traverse.Create(__instance).Field("m_possibleAttachedEntity").GetValue() != null)
+            Interlocked.Increment(ref Probe.GearFound);
+    }
 }
