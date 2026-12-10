@@ -187,6 +187,23 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Faster safe zone entity checks",
+        description: "Safe zones check the entities inside them every tick without looking each of them up by id"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    // Server only: offline and hosted games play sound
+    public bool FixDsSoundEmitters
+    {
+        get => false;
+        set { }
+    }
+
+    [Checkbox(
         label: "Fix wind turbine performance",
         description: "Caches the result of MyWindTurbine.IsInAtmosphere"
     )]
@@ -290,6 +307,16 @@ public class Config : IPluginConfig
     }
 
     [Checkbox(
+        label: "Inventory mass updates",
+        description: "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid"
+    )]
+    public bool FixInventoryMass
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Separate stuck grids",
         description: "Pushes apart grids stuck inside each other after a collision, like a ship rammed into a station in a no-damage safe zone. Only in offline games and multiplayer games hosted by this client."
     )]
@@ -353,6 +380,21 @@ public class Config : IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [Slider(
+        ClusterPadding.Minimum,
+        ClusterPadding.Default,
+        100f,
+        SliderAttribute.SliderType.Integer,
+        label: "Physics cluster padding",
+        description: "Local padding around bodies when the game rebuilds physics clusters. A multiplayer server running Performance can override it for the session. Your saved setting stays here.",
+        unit: "m"
+    )]
+    public int PhysicsClusterPadding
+    {
+        get;
+        set => SetField(ref field, value);
+    } = ClusterPadding.Default;
 
     [Separator("Requires server restart")]
     [Checkbox(

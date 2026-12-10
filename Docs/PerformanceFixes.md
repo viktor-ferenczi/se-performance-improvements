@@ -59,7 +59,9 @@ the largest remaining item on the main thread in three test worlds, about 0.5 ms
 per frame, on the client and the dedicated server alike.
 
 The fix refreshes the value at most once per second and serves it from a cache in
-between. Nothing reads it more precisely than that: the statistics line is logged
+between. On Linux the refresh reads `VmData` from `/proc/self/status` itself, which is
+the value .NET returns there, because the `Process` object allocates tens of kilobytes
+per read (SE-2589). Nothing reads it more precisely than that: the statistics line is logged
 once a minute and the replication statistics are sampled per second.
 
 Measured in the "Conveyor Test Heavy" test world on a headless Linux client, main
@@ -146,6 +148,57 @@ result is cached for 2 seconds, therefore the effect of changes in safe zone
 configuration or grid safe-zone containment is delayed by up to 2 seconds, which is
 acceptable considering the overall performance benefits.
 
+### Safe zone entity loop without lookups
+
+Option: `FixSafeZoneLoop`, on by default on the client and the server.
+
+Every tick, on the server (dedicated, offline or hosting), each enabled safe zone with entities
+inside walks the ids in its `m_containedEntities` set, looks each one up in the entity registry,
+and pushes out, destroys or closes those that are dynamic and not safe. The set is locked for
+the whole walk. In a zone with hundreds of parked ships nearly every entity is safe, yet each
+one costs a lookup every tick: 0.063 ms per tick for the 603 grids in the busy zone of the Safe
+Zone Space Test world on an otherwise idle server, 0.038 ms with the fix. What is left is the
+physics state checks and `IsSafe`, which vanilla does too.
+
+A transpiler jumps from the start of that `foreach` to a replacement. Each zone keeps its ids and
+the entities they resolved to in two arrays. The arrays are rebuilt only when the id set changes,
+which the set's `HashSet` version and count tell (on .NET a removal does not change the version,
+but it changes the count; every add changes the version). A cached entity is looked up again when
+it is closed or its id changed, the only ways an entity leaves the registry, and an id that did
+not resolve is looked up every tick as before. The physics, `IsSafe` and action code is vanilla's,
+in vanilla's order, so the same ammo, meteors and grids are destroyed, closed and pushed on the
+same tick.
+
+Tested with `Tools/DsSkips`: a probe compares the entities each zone would act on, computed the
+vanilla way and from the cache, every 5 ticks while it blacklists a contained grid (so it gets
+pushed out), converts it to static and back and turns the zone off and on. No difference in 1500
+checks on a dedicated server and 1500 in an offline game, with up to 379 targets at once.
+
+No PluginHub or MagnetarHub plugin patches `MySafeZone.UpdateBeforeSimulation` or
+`MyEntity3DSoundEmitter.Update` (checked 2026-12-10). The safe zone fixes of this plugin work
+together: the loop still calls `IsSafe`, so its cache applies.
+
+### No sound emitter updates on dedicated servers
+
+Option: `FixDsSoundEmitters`, server only, on by default.
+
+Blocks update their sound emitter every 10 ticks (`MyCubeBlock.UpdateBeforeSimulation10`, the
+weapon, tool and life support updates). The update applies the emitter's pending delegate lists,
+asks them whether the local player could hear it, and starts or stops its looping sound. A
+dedicated server has `MyNullAudio`: it never plays a sound, no sound is ever close enough to hear
+and no cue loops, so the update can only return early. The patch skips
+`MyEntity3DSoundEmitter.Update` where `Game.IsDedicated`; offline and hosted games keep it. In the
+Conveyor Test Heavy world (1305 refineries, 855 assemblers) that saves 0.075 ms per tick, 6% of
+the server's main thread time there. The
+delegates it would call only read state (`IsControlledEntity`, `IsOnSameGrid` and the like), so
+no game logic depends on the update running on a server.
+
+The profile ranking named `MyEntity3DSoundEmitter.UpdateEntityEmitters`, but the time was in
+the per-block `Update` calls. `UpdateEntityEmitters` stays: on a server it runs when a grid is
+deleted or a player's character steps onto another grid, and it removes the emitters of closed
+entities from the static emitter list, which would grow without it. The emitter updates it
+makes go through the skipped `Update`.
+
 ## Reducing frequent memory allocations
 
 Game update 1.202.066 (Automaton) attempted to fix
@@ -154,6 +207,60 @@ but introduced a
 [deadlock](https://support.keenswh.com/spaceengineers/pc/topic/27997-servers-deadlocked-on-load)
 as a result, so the fix to `MyDefinitionId.ToString` has been put back into this
 plugin.
+
+## Fewer allocations in tick hot paths
+
+A per-tick allocation profile (SE-2589, `Tools/Allocations`) of a dedicated server and an
+offline client on large test worlds showed where the garbage of a running world comes from.
+These fixes run with the other memory allocation fixes (`FixMemory`) and change no game
+behavior:
+
+- **Landing gears.** Every landing gear searches for something to lock onto every 10th tick,
+  one parallel box query per lock position. The game makes a callback and a closure for each
+  query, and another pair to get the result back to the main thread. The queries now use
+  pooled objects whose callbacks are made once. With many parked ships this was a quarter
+  of all allocations on the server.
+- **Smart updater.** The server tells each grid whether another grid is within 3 km, every
+  tick, and made a new list for each grid's query. With hundreds of ships close together the
+  list grows to hundreds of entries per grid. The query now fills one reused list.
+- **Replication server.** For every state group that changed in a tick, the server walks its
+  clients, and each walk of the client dictionary allocated an enumerator, also with nobody
+  connected. The clients are now copied once per tick into a reused list.
+- **Inventory removal.** `MyInventory.RemoveItems` made the closure of its "spawn the removed
+  items" callback on every call. Removals that don't spawn anything, which is every item
+  moved by conveyors and production, now skip it.
+- **Block search by name.** `SearchBlocksOfName`, which PB scripts and mods use to find blocks
+  by part of their name, made a string of every block's name on each call. It now searches
+  the names in a reused buffer with the same comparison (.NET 10 only; on .NET Framework the
+  game's code stays).
+- **HUD markers** (client). When markers are close together on the screen the HUD groups
+  them, but it never returned the groups and the grouped markers to its pool, so it made new
+  ones every frame. They now go back to the pool after the draw. This was about half of the
+  client's allocations near a base with many antennas.
+  Sorting the markers of a group compared their types with `Enum.CompareTo`, which boxes
+  both values on every comparison. The sort now compares the numbers behind the enum.
+
+- **HUD location markers** (client). Every 10 ticks the antenna receiver registers each
+  marker again, and the HUD made a new list per marker and dropped the previous one. The
+  lists now come from a pool and go back to it.
+- **Localized texts.** `MyTexts.Get` turned the text into a string and ran the placeholder
+  regex over it on every call, though almost no text has a placeholder. Texts known to have
+  none are now returned right away; the check is redone after a language change.
+- **Scenario markers** (client). The HUD cut the first 13 characters of each marked entity's
+  name into a new string every frame to look for `MissionStart_`. It now compares in place.
+- **Thruster flame damage.** Each damage check made a new block list and boxed the flame
+  shapes on every set lookup. The list is reused and the set compares shape handles directly.
+- **Refineries.** Each finished batch made a new object builder per input ore only to name
+  the item type to remove. One builder per type is reused for that.
+- **Inventory volume.** Every inventory change boxed each item to look up its mass and
+  volume. The lookup now takes the item as it is.
+- **Session components.** Each tick walked the session components' sorted sets, and each walk
+  allocated its enumerator's stack. The walk now uses a copy made again only after a change.
+
+Two of the plugin's own patches allocated too: the linear target group refresh below made a
+delegate and a closure per grid it grouped, the largest single source on a server with many
+grids near turrets, and the master assembler cache made a new list each time it refreshed.
+Both now reuse their buffers.
 
 ## Linear target group refresh
 
@@ -793,6 +900,32 @@ disabled on .NET Core, where it corrupted memory during world load. So on any cu
 Replaced an O(N*M) algorithm with one of better time complexity. Improves the load
 time of servers with many grids and potentially reduces lag as ships move around.
 
+## Physics cluster padding
+
+Performance Settings on the client and the server's `PhysicsClusterPadding`
+option accept 500–10,000 m. Both default to the game's 10,000 m. The
+padding applies around each body during the game's normal cluster placement
+and reorder. Smaller values can create more, smaller worlds. Existing
+worlds use the new size rules the next time their placement changes.
+
+In multiplayer a Performance client asks the server for its setting. A reply
+from a Performance server overrides the slider's saved value for that
+session. The client refreshes the override every five seconds so a live
+server setting change or backend switch takes effect. On disconnect, or
+after 15 seconds without a valid reply, the client uses its own setting again.
+
+Smaller is not always faster. A cluster reaches only about the padding past its
+bodies, so a fast body leaves its cluster and starts a reorder more often: every
+0.5 s at 1 km/s with 500 m, against every 10 s with the default. Each reorder
+touches fewer neighbors, but the net effect has only been measured on a Trade
+Lanes departure, where 500 m still reordered the 120-grid crowd on both legs.
+Keep the default unless a test of your own world shows a gain.
+
+A server running Performance answers with its configured padding even when its
+plugin is otherwise disabled, so its clients follow the server. A client that
+joins builds its first clusters with its own setting while the world loads, and
+those keep their layout until their next reorder.
+
 ## Cached MyGridConveyorSystem.Reachable
 
 Caches the result of `Reachable` calls, because they are very numerous for grids
@@ -861,6 +994,72 @@ Measured in the "Conveyor Test Heavy" test world in a flight seat whose toolbar
 holds four groups of several hundred blocks: main thread frame time while seated
 went from about 5 ms to 2.4 ms, the same as standing next to the seat. Cache hit
 rate 98%.
+
+## Inventory mass updates
+
+Option `FixInventoryMass`, on by default.
+`InventoryMassPatch.cs` (SE-2598).
+
+Every inventory change on a grid (`MyCubeBlock.Inventory_ContentsChanged`) schedules
+`MyCubeGrid.UpdateInventoryMass` for the end of the tick. That recomputes the mass properties of
+all inventory blocks on the grid in `MyGridShape.UpdateMassFromInventories`: for each block it
+reads all its inventories, asks Havok for the mass properties of a box of that mass
+(`HkInertiaTensorComputer.ComputeBoxVolumeMassProperties`, a native call) and finally combines
+all of them with the grid's own mass. On a production station with thousands of refineries and
+assemblers almost every update redoes thousands of boxes that did not change. In the SE-2588
+profile of "Conveyor Test Heavy" 90% of the time was in that per-block loop
+(`CollectBlockInventories`), the combine itself was negligible.
+
+The patch keeps each block's box and makes a new one only for blocks whose inventory changed
+since the last update, whose inventory component was added or removed, or that moved (merge).
+Cockpits and cryo chambers are always redone, for the pilot's mass. The boxes go into the same
+Havok combine call in the same order as the game's, so the result is the same bit for bit, and
+the rest of the method (the 5% update threshold, applying the mass to the rigid body) is the
+game's code. On multiplayer clients the synced inventory mass raises the same event, and clients
+do run this update: there ships are fixed bodies, which the game's guard lets in.
+
+It applies to Legacy and Interim on every OS, to dedicated servers and to offline, hosted and
+multiplayer clients. Measured on Linux with .NET 10 only.
+
+Static grids get the same treatment instead of being skipped. Their mass looks unused, but the
+game moves a static grid's center of mass to the center of its inventory, and that is read by
+`IMyShipController.CenterOfMass` in scripts, by seeker missiles aiming at the grid, by the grid's
+gravity sampling and by a ship sharing an inertia tensor with it through a rotor, hinge or piston.
+Skipping them would have saved about 0.1 ms more per tick on the test world below.
+
+How it was checked (Linux, Interim, sirius):
+
+- `Tools/InventoryMass` probe, with the option on: at each step it computes every grid's mass
+  properties both ways at the same moment, the patch's from its kept boxes and the game's from
+  scratch, and compares all fields bit for bit. Dedicated server, Conveyor Test Heavy with
+  "Test Platform 1" (5356 inventory blocks, production running) as a station and converted to a
+  ship: 4 grids compared 136 times during the timing runs below and 12 times in each scenario
+  run, no difference. Offline client: the same in each scenario run, no difference.
+- Scenario, `--scenario`, run with the option off and on and compared with `compare_steps.py`:
+  fill and empty containers on the station, convert it to a ship, fill and empty it, a pilot
+  entering and leaving a cockpit (client), convert back to a station, convert the cockpit grid
+  to a station and fill its cockpit, then share its inertia tensor with the grids its rotors
+  connect. Mass, center of mass, inertia, `GetCurrentMass` and the full mass properties of every
+  grid after every step are identical, on the server and on the client. The one exception is the
+  rigid body inertia of the ship sharing a tensor with the rotating cockpit grid, which differed
+  in its last digit in some runs with the option on (and in one of two such runs not at all).
+  Every input to it was identical; the game computes shared tensors on worker threads from the
+  current rotor positions, so the result depends on timing.
+
+Timing, `Tools/InventoryMass/ab.py`, provisional (sirius, not exclusive, cores 0-7): Conveyor
+Test Heavy on a dedicated server, interleaved runs, 150 s each after 30 s of warm-up. `mass` is
+the time in `UpdateInventoryMass` per tick, summed over the threads running it.
+
+| Conveyor Test Heavy | option off, min / median | option on, min / median |
+| --- | --- | --- |
+| `mass` ms/tick, the platform as a station (5 runs each) | 0.311 / 0.548 | 0.062 / 0.089 |
+| main thread busy ms/tick, station | 1.151 / 1.669 | 0.975 / 1.202 |
+| `mass` ms/tick, the platform as a ship (3 runs each) | 0.310 / 0.337 | 0.060 / 0.060 |
+| main thread busy ms/tick, ship | 1.929 / 1.982 | 1.705 / 1.707 |
+
+In the game one update of the platform takes 2 to 3 ms and runs every 6 ticks or so; the kept
+boxes cut it to about 0.4 ms. What is left is the walk over all inventory blocks and the
+Havok combine, which still grow with the block count.
 
 ## Eliminated excessive logging
 

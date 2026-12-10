@@ -42,9 +42,13 @@ namespace Shared.Patches
 
         public static void Update() => Optional.Update();
 
-        // The refresh runs on the update thread; a spare set per thread keeps it allocation free
+        // The refresh runs on the update thread; a spare set and list per thread keep it
+        // allocation free
         [System.ThreadStatic]
         private static HashSet<MyEntity> remaining;
+
+        [System.ThreadStatic]
+        private static List<MyCubeGrid> group;
 
         [HarmonyPrefix]
         [HarmonyPatch("RefreshGridConnections")]
@@ -92,15 +96,18 @@ namespace Shared.Patches
                     continue;
                 }
 
+                // The list overload visits the grids in the same order as the callback one the
+                // game uses, without a delegate and a closure per grid (SE-2589)
                 var connected = pool.Allocate();
-                grid.GetConnectedGrids(
-                    GridLinkTypeEnum.Physical,
-                    other =>
-                    {
-                        set.Remove(other);
-                        connected.Add(other.EntityId);
-                    }
-                );
+                var grids = group ??= new List<MyCubeGrid>();
+                grid.GetConnectedGrids(GridLinkTypeEnum.Physical, grids);
+                foreach (var other in grids)
+                {
+                    set.Remove(other);
+                    connected.Add(other.EntityId);
+                }
+
+                grids.Clear();
                 connections.Add(connected);
             }
 

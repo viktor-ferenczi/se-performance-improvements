@@ -225,6 +225,26 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Safe zones check the entities inside them every tick without looking each of them up by id",
+        Parent = "simulation"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Skip the sound emitter updates of blocks, the dedicated server plays no sound",
+        Parent = "simulation"
+    )]
+    public bool FixDsSoundEmitters
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [BoolOption("Cache the result of MyWindTurbine.IsInAtmosphere", Parent = "simulation")]
     public bool FixWindTurbine
     {
@@ -325,6 +345,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid",
+        Parent = "simulation"
+    )]
+    public bool FixInventoryMass
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Push apart two grids stuck inside each other after a collision, which costs most of the simulation speed while it lasts, like a ship rammed into a station in a safe zone without damage. Static grids never move",
         Parent = "simulation"
     )]
@@ -380,6 +410,18 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [IntOption(
+        ClusterPadding.Minimum,
+        ClusterPadding.Default,
+        "Padding in meters around bodies when the game rebuilds physics clusters. Clients running Performance use this value for the multiplayer session.",
+        Parent = "simulation"
+    )]
+    public int PhysicsClusterPadding
+    {
+        get;
+        set => SetField(ref field, value);
+    } = ClusterPadding.Default;
 
     // ---- Requires server restart ---------------------------------------
 
