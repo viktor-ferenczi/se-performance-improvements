@@ -187,6 +187,23 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Faster safe zone entity checks",
+        description: "Safe zones check the entities inside them every tick without looking each of them up by id"
+    )]
+    public bool FixSafeZoneLoop
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    // Server only: offline and hosted games play sound
+    public bool FixDsSoundEmitters
+    {
+        get => false;
+        set { }
+    }
+
+    [Checkbox(
         label: "Fix wind turbine performance",
         description: "Caches the result of MyWindTurbine.IsInAtmosphere"
     )]
@@ -243,6 +260,26 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Ore detector reads only its range",
+        description: "Ore detectors read only the voxels within their range, instead of the whole box around it, about twice as much. Saves background CPU, mostly on planets."
+    )]
+    public bool FixOreDetector
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Ore detector GPS lines",
+        description: "Ore detectors list the positions of the ores they found as GPS lines in their detailed info, for scripts and the Copy ore GPS button. Set the number of lines on each ore detector. Only in offline games and multiplayer games hosted by this client; on a server it depends on the server's setting."
+    )]
+    public bool OreDetectorGps
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
+    [Checkbox(
         label: "Fix frequent memory allocations",
         description: "Optimizes frequent memory allocations in various parts of the game"
     )]
@@ -278,6 +315,16 @@ public class Config : IPluginConfig
         get => false;
         set { }
     }
+
+    [Checkbox(
+        label: "Inventory mass updates",
+        description: "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid"
+    )]
+    public bool FixInventoryMass
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 
     [Checkbox(
         label: "Separate stuck grids",

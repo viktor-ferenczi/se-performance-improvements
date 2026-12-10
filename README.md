@@ -37,14 +37,16 @@ the code that implements them is organized.
 
 **Simulation & CPU**
 - Read the process memory statistic once per second instead of every frame
-- Cache safe zone checks (`IsSafe`, `IsActionAllowed`, optimized `IsOutside`)
+- Cache safe zone checks (`IsSafe`, `IsActionAllowed`, optimized `IsOutside`), and let safe zones check the entities inside them without looking each one up every tick
+- Skip the sound emitter updates of blocks on dedicated servers, which play no sound
 - Cache wind turbine atmosphere checks
 - Skip the landing gear and magnetic plate lock search while nothing they could lock to is near them (server, offline games and hosted multiplayer games)
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
 - Cache the toolbar actions of large block groups while seated
+- Inventory changes recompute the grid mass of only the blocks whose inventory changed
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
-- Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups)
+- Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups, landing gear searches, inventory transfers, replication, block name search, HUD markers)
 - Linear instead of quadratic refresh of turret target groups
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits
@@ -58,6 +60,8 @@ the code that implements them is organized.
 - Stop ships joined by locked connectors from fighting each other: only the strongest ship not being flown keeps its dampeners and gyros slowing the group down (server, offline games and hosted multiplayer games)
 - Disable functional blocks in projected grids
 - Eliminate the blueprint-not-found log flooding from `GetBlueprintDefinition`
+- Ore detectors read only the voxels within their range, not the whole box around it: about half the background CPU of the ore markers, mostly felt on planets. Markers past the range are gone, and on asteroids, which the game rotates, the detector now reads the rock around it instead of a misplaced box.
+- Optional ore GPS lines (off by default): each ore detector can list up to 100 of the latest ore positions it found as GPS lines in its detailed info, for scripts (`CustomInfo`) and to copy into the GPS list with the **Copy ore GPS** button. Turn on **Ore detector GPS lines** where the game is the server, then set **Ore GPS lines** on each detector. On a dedicated server, players see the lines, the slider and the button if they run the client plugin; scripts can read them either way.
 
 </details>
 

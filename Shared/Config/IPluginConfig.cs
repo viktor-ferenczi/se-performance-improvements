@@ -303,6 +303,14 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches frequent recalculations in safe zones
     bool FixSafeZone { get; set; }
 
+    // The safe zone's per-tick loop over its contained entities keeps them resolved and looks
+    // them up again only when the zone's contents change (SE-2600)
+    bool FixSafeZoneLoop { get; set; }
+
+    // Skips the sound emitter updates of blocks on a dedicated server, which plays no sound
+    // (SE-2600, server only)
+    bool FixDsSoundEmitters { get; set; }
+
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
@@ -325,6 +333,15 @@ public interface IPluginConfig : INotifyPropertyChanged
 
     // Reduces memory allocations in IMyStorageExtensions.GetMaterialAt
     bool FixVoxel { get; set; }
+
+    // Ore detectors read only the voxel cells within their range, not the whole bounding box in
+    // overlapping quarters (SE-1607)
+    bool FixOreDetector { get; set; }
+
+    // Ore detectors list the positions of the ores they found as GPS lines in their detailed
+    // info, as many as their "Ore GPS lines" property says (DIS-0151). Only where the game is
+    // the server.
+    bool OreDetectorGps { get; set; }
 
     // Optimizes the MyPhysicsBody.RigidBody getter (needs restart)
     bool FixPhysics { get; set; }
@@ -461,6 +478,9 @@ public interface IPluginConfig : INotifyPropertyChanged
 
     // Disables the tracking of wheel trails on the server, where they are not needed (trails are only visual)
     bool FixWheelTrail { get; set; }
+
+    // Inventory mass updates of grids redo only the blocks whose inventory changed (SE-2598)
+    bool FixInventoryMass { get; set; }
 
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }
