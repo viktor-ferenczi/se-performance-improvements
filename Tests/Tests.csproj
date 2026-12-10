@@ -21,17 +21,24 @@
 
   <ItemGroup>
     <!-- Link the shared implementation files used by the tests without building a client or server plugin. -->
+    <Compile Include="..\Shared\Tools\ProcStatus.cs" Link="Shared\Tools\ProcStatus.cs" />
     <Compile Include="..\Shared\Tools\RateLimiter.cs" Link="Shared\Tools\RateLimiter.cs" />
+    <Compile Include="..\Shared\Tools\ReusedSnapshot.cs" Link="Shared\Tools\ReusedSnapshot.cs" />
+    <Compile Include="..\Shared\Tools\SortedSetSnapshot.cs" Link="Shared\Tools\SortedSetSnapshot.cs" />
+    <Compile Include="..\Shared\Patches\Antenna\RadioChangeLog.cs" Link="Shared\Patches\RadioChangeLog.cs" />
     <Compile Include="..\Shared\Config\IPluginConfig.cs" Link="Shared\Config\IPluginConfig.cs" />
     <Compile Include="..\Shared\Config\ClusterPadding.cs" Link="Shared\Config\ClusterPadding.cs" />
     <!-- Its only game-dependent reference, Common.Logger, is stubbed in the test -->
     <Compile Include="..\Shared\Patches\OptionalPatch.cs" Link="Shared\Patches\OptionalPatch.cs" />
+    <Compile Include="..\Shared\Patches\OreDetector\OreQueryCells.cs" Link="Shared\Patches\OreQueryCells.cs" />
+    <Compile Include="..\Shared\Patches\OreDetector\OreGpsList.cs" Link="Shared\Patches\OreGpsList.cs" />
     <Compile Include="..\Shared\Patches\Network\ParkedStateGroups.cs" Link="Shared\Patches\ParkedStateGroups.cs" />
     <Compile Include="..\Shared\Tools\CompilationQueue.cs" Link="Shared\Tools\CompilationQueue.cs" />
     <Compile Include="..\Shared\Tools\PerformanceStorage.cs" Link="Shared\Tools\PerformanceStorage.cs" />
     <Compile Include="..\Shared\Tools\ScriptCacheKey.cs" Link="Shared\Tools\ScriptCacheKey.cs" />
     <Compile Include="..\Shared\Tools\RewriterIdentity.cs" Link="Shared\Tools\RewriterIdentity.cs" />
     <Compile Include="..\Shared\Tools\Hashing.cs" Link="Shared\Tools\Hashing.cs" />
+    <Compile Include="..\Shared\Tools\HashSetVersion.cs" Link="Shared\Tools\HashSetVersion.cs" />
     <Compile Include="..\Shared\Tools\RunQueue.cs" Link="Shared\Tools\RunQueue.cs" />
     <Compile Include="..\Shared\Tools\PlayerQuota.cs" Link="Shared\Tools\PlayerQuota.cs" />
     <Compile Include="..\Shared\Tools\WorkerPool.cs" Link="Shared\Tools\WorkerPool.cs" />
@@ -44,6 +51,9 @@
     <Compile Include="..\Shared\Patches\ScriptRunner\StandIn.cs" Link="Shared\Patches\StandIn.cs" />
     <!-- The prepatch needs only Mono.Cecil; the test loads the game's VRage.Library.dll itself -->
     <Compile Include="..\Shared\Patches\ScriptRunner\IlInjectorPrepatch.cs" Link="Shared\Patches\IlInjectorPrepatch.cs" />
+    <!-- Compared with the game's MyPathFindingSystem, so it needs the game's VRage.Library.dll -->
+    <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
+    <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
     <!-- The game's PB whitelist, made by Tools/PbProfile/whitelist.py -->
     <None Include="Shared\Patches\ScriptWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
