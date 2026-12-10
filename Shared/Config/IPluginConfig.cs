@@ -335,8 +335,6 @@ public interface IPluginConfig : INotifyPropertyChanged
     // overlapping quarters (SE-1607)
     bool FixOreDetector { get; set; }
 
-
-
     // Ore detectors list the positions of the ores they found as GPS lines in their detailed
     // info, as many as their "Ore GPS lines" property says (DIS-0151). Only where the game is
     // the server.
