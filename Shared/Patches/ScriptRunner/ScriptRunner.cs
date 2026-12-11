@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -9,6 +10,7 @@ using HarmonyLib;
 using Sandbox;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Localization;
+using Sandbox.Game.World;
 using Sandbox.ModAPI.Ingame;
 using Shared.Config;
 using Shared.Plugin;
@@ -25,7 +27,8 @@ namespace Shared.Patches
     // everything here stays off.
     //
     // The hard limit, ScriptRunLimitMs, replaces the game's 3 s and stops a script in the middle
-    // of a run. The soft limit, ScriptSoftLimitMs, is checked after a run: a script whose own
+    // of a run. It is set before every run, as the counter's limit is per thread and the first
+    // runs of a loaded script can have a higher one (ScriptGrace); every stop is logged. The soft limit, ScriptSoftLimitMs, is checked after a run: a script whose own
     // code (without the game's work before it, like the ownership walk) ran longer than that
     // SoftLimitRuns times in a row is stopped the same way. One slow run, say from a garbage
     // collection or a busy machine, does not stop a script; a script that is slow every time does.
@@ -58,10 +61,10 @@ namespace Shared.Patches
                 .GetField("m_numInstructions", BindingFlags.NonPublic | BindingFlags.Static)
                 ?.IsDefined(typeof(ThreadStaticAttribute), false) == true;
 
-        private static readonly FieldInfo MaxAllowedTicks = typeof(IlInjector).GetField(
-            "m_maxAllowedTicks",
-            BindingFlags.NonPublic | BindingFlags.Static
-        );
+        // Sets the time limit of the calling thread's runs, see IlInjectorPrepatch
+        private static readonly Action<long> SetMaxAllowedTicks = CounterPerThread
+            ? MakeSetter()
+            : null;
 
         private static readonly MyLocalizationPackage Texts =
             typeof(MyTexts)
@@ -78,6 +81,19 @@ namespace Shared.Patches
         // Time of the last script run on this thread, -1 while ExecuteCode has not run one
         [ThreadStatic]
         private static long scriptTicks;
+
+        // Whether the last outermost run on this thread had grace (ScriptGrace)
+        [ThreadStatic]
+        private static bool graceRun;
+
+        // The limit of an outermost run, from its start
+        private struct RunLimit
+        {
+            public long Start;
+            public long Ticks;
+            public bool Grace;
+            public object Instance;
+        }
 
         // Per PB: its runs in a row over the soft limit, and the script instance that has finished
         // a run
@@ -131,14 +147,8 @@ namespace Shared.Patches
             if (!CounterPerThread || Common.Plugin.Tick % 60 != 0)
                 return;
 
-            var limitMs = Enabled
-                ? Math.Max(MinLimitMs, Math.Min(VanillaRunLimitMs, Config.ScriptRunLimitMs))
-                : VanillaRunLimitMs;
-            if (limitMs != appliedLimitMs)
-            {
-                MaxAllowedTicks.SetValue(null, (long)(limitMs * Stopwatch.Frequency / 1000.0));
-                appliedLimitMs = limitMs;
-            }
+            var limitMs = LimitMs;
+            appliedLimitMs = limitMs;
 
             // The game formats the vanilla text with its 3 s constant, so a lower limit needs a text
             // of its own. A language reload brings the vanilla text back, which is kept for restoring.
@@ -172,6 +182,29 @@ namespace Shared.Patches
 
         // A limit for the player's eyes: 100, 2.5
         public static string Ms(float ms) => ms.ToString("0.#", CultureInfo.InvariantCulture);
+
+        // The run limit as configured now, in milliseconds
+        private static float LimitMs =>
+            Enabled
+                ? Math.Max(MinLimitMs, Math.Min(VanillaRunLimitMs, Config.ScriptRunLimitMs))
+                : VanillaRunLimitMs;
+
+        private static long Ticks(float ms) => (long)(ms * Stopwatch.Frequency / 1000.0);
+
+        private static Action<long> MakeSetter()
+        {
+            var field = typeof(IlInjector).GetField(
+                "m_maxAllowedTicks",
+                BindingFlags.NonPublic | BindingFlags.Static
+            );
+            var value = Expression.Parameter(typeof(long));
+            return Expression
+                .Lambda<Action<long>>(
+                    Expression.Assign(Expression.Field(null, field), value),
+                    value
+                )
+                .Compile();
+        }
 
         private static void SetText(string text) =>
             Texts?.AddMessage(
@@ -210,6 +243,59 @@ namespace Shared.Patches
         }
 
         private static bool Prepare() => CounterPerThread;
+
+        // Sets the time limit of an outermost run on the thread that runs it, the higher one of a
+        // grace run (ScriptGrace) included. A run nested in another (TryRun) shares the outer
+        // run's clock and keeps its limit.
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MyProgrammableBlock), "RunSandboxedProgramActionCore")]
+        private static void RunCoreLimitPrefix(MyProgrammableBlock __instance, out RunLimit __state)
+        {
+            __state = default;
+            if (IlInjector.IsWithinRunBlock())
+                return;
+
+            var grace = ScriptGrace.InGrace(__instance);
+            __state.Ticks = Ticks(grace ? ScriptGrace.LimitMs : LimitMs);
+            __state.Grace = grace;
+            __state.Instance = __instance.m_instance;
+            SetMaxAllowedTicks(__state.Ticks);
+            graceRun = grace;
+            __state.Start = Stopwatch.GetTimestamp();
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MyProgrammableBlock), "RunSandboxedProgramActionCore")]
+        private static void RunCoreLimitPostfix(
+            MyProgrammableBlock __instance,
+            MyProgrammableBlock.ScriptTerminationReason __result,
+            RunLimit __state
+        )
+        {
+            if (__state.Start == 0)
+                return;
+
+            var ticks = Stopwatch.GetTimestamp() - __state.Start;
+            if (__state.Grace)
+                ScriptGrace.Ran(__instance, __state.Instance, ticks > Ticks(LimitMs));
+
+            // The time limit ends a run with InstructionOverflow once it is over the limit
+            if (
+                __result != MyProgrammableBlock.ScriptTerminationReason.InstructionOverflow
+                || ticks < __state.Ticks
+                || !Sandbox.Engine.Utils.MyFakes.ENABLE_PROGRAMMABLE_BLOCK_TIME_LIMIT
+            )
+                return;
+
+            var owner = __instance.OwnerId != 0 ? __instance.OwnerId : __instance.BuiltBy;
+            Common.Logger.Info(
+                $"PB run limit stopped PB \"{__instance.CustomName}\" ({__instance.EntityId}) on \"{__instance.CubeGrid?.DisplayName}\" "
+                    + $"of player {owner} ({MySession.Static?.Players?.TryGetIdentity(owner)?.DisplayName}): "
+                    + $"the run took {1000.0 * ticks / Stopwatch.Frequency:0.0} ms, over the {1000.0 * __state.Ticks / Stopwatch.Frequency:0.#} ms limit per run"
+                    + (__state.Grace ? " of a loaded script's first runs" : "")
+                    + $" (tick {Common.Plugin.Tick})"
+            );
+        }
 
         // RunSandboxedProgramAction reports a run on a worker thread as a mod rule violation.
         // That report indexes the mod table with the thread's root mod id and throws when no mod
@@ -274,6 +360,11 @@ namespace Shared.Patches
 
                 var limitMs = Math.Max(MinLimitMs, Config.ScriptSoftLimitMs);
                 var state = RunStateOf.GetOrCreateValue(__instance);
+                if (graceRun)
+                {
+                    state.SlowRuns = 0;
+                    return;
+                }
                 if (scriptTicks * 1000.0 <= limitMs * (double)Stopwatch.Frequency)
                 {
                     state.SlowRuns = 0;

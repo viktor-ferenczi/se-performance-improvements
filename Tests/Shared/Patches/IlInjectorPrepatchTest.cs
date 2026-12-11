@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -133,5 +134,80 @@ public class IlInjectorPrepatchTest
         );
         field.SetValue(null, 1234L);
         Assert.Equal(1234L, field.GetValue(null));
+    }
+
+    // SE-2665: each thread has its own limit, so ScriptRunner sets it before every run
+    [Fact]
+    public void TimeLimitIsPerThread()
+    {
+        var injector = LoadPatched();
+        if (injector == null)
+            return;
+
+        var field = injector.GetField(
+            "m_maxAllowedTicks",
+            BindingFlags.NonPublic | BindingFlags.Static
+        );
+        Assert.True(field.IsDefined(typeof(ThreadStaticAttribute), false));
+        field.SetValue(null, 1234L);
+
+        object seen = null;
+        var other = new Thread(() =>
+        {
+            seen = field.GetValue(null);
+            field.SetValue(null, 5678L);
+        });
+        other.Start();
+        other.Join();
+
+        Assert.Equal(0L, seen);
+        Assert.Equal(1234L, field.GetValue(null));
+    }
+
+    // A run block with the time check on stops at the calling thread's limit
+    [Fact]
+    public void TimeLimitStopsAtTheThreadsLimit()
+    {
+        var injector = LoadPatched();
+        if (injector == null)
+            return;
+
+        var field = injector.GetField(
+            "m_maxAllowedTicks",
+            BindingFlags.NonPublic | BindingFlags.Static
+        );
+        var begin = injector.GetMethod("BeginRunBlock");
+        var count = (Action)
+            Delegate.CreateDelegate(typeof(Action), injector.GetMethod("CountInstructions"));
+
+        // Milliseconds until the block was stopped, -1 if it ran out its 200 ms
+        double Run(double limitMs)
+        {
+            double stoppedAfter = -1;
+            var thread = new Thread(() =>
+            {
+                field.SetValue(null, (long)(limitMs * Stopwatch.Frequency / 1000));
+                var handle = (IDisposable)
+                    begin.Invoke(null, new object[] { int.MaxValue, 10000, true });
+                var watch = Stopwatch.StartNew();
+                try
+                {
+                    while (watch.ElapsedMilliseconds < 200)
+                        count();
+                }
+                catch (Exception e) when (e.GetType().Name == "ScriptOutOfTimeException")
+                {
+                    stoppedAfter = watch.Elapsed.TotalMilliseconds;
+                }
+                handle.Dispose();
+            });
+            thread.Start();
+            thread.Join();
+            return stoppedAfter;
+        }
+
+        var stopped = Run(20);
+        Assert.InRange(stopped, 19, 150);
+        Assert.Equal(-1, Run(1000));
     }
 }

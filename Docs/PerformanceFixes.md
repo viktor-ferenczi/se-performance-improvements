@@ -762,7 +762,24 @@ on a server where no mod script was ever compiled.
 `ScriptRunLimitMs` (0.1 to 1000 ms in steps of 0.1, default 100) is the hard limit. It replaces the game's 3 s
 wall clock limit per run while `FixScriptCounter` is on. A script over it is stopped in the
 middle of the run like one over the instruction limit, with a message that names the limit,
-and stays stopped until it is recompiled, as in the game.
+and stays stopped until it is recompiled, as in the game. Every such stop is logged with the PB,
+its grid and owner, the run's time and the limit (`PB run limit stopped PB ...`). The prepatch
+makes the limit per thread too, and the plugin sets it before every run.
+
+`ScriptWakeRunLimitMs` (0.1 to 1000 ms in steps of 0.1, default 500) is the hard limit of the
+first 10 runs of a script instance the server made when it loaded the PB: at a world load, a
+cluster handover or wake, or a paste. Many scripts set themselves up again over their first
+runs, and a step of that setup can take longer than the hard limit. On a cluster, a player's
+inventory script was stopped in step 3 of its setup when their base was woken from offline,
+while it ran fine afterwards (SE-2665). The constructor run counts as one of the 10. Neither the
+soft limit nor the per-player quota counts these runs. A recompile, by the player or a mod,
+makes an instance without grace, so a script that is too slow cannot get more time by
+recompiling. Grace runs don't stack up in one frame: once one ran longer than `ScriptRunLimitMs`,
+the other grace runs that can wait are held to a later frame. Those are the creation of a loaded
+PB's instance and, with `FixScriptScheduler`, the runs from the update frequency; runs from
+timers, buttons, other scripts and mods keep their grace. So waking 20 PBs with heavy setup
+costs 20 frames of one heavy run each, not one frame of 20. Grace runs run on the main thread.
+Set it at or below `ScriptRunLimitMs` to turn it off.
 
 `ScriptSoftLimitMs` (0.1 to 100 ms, default 10) is the soft limit. It is checked after each run,
 against the time of the script's own code, without the game's work before it such as the

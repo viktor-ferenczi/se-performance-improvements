@@ -398,6 +398,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // ScriptRunner.SoftLimitRuns runs in a row is stopped. Takes effect only with FixScriptCounter.
     float ScriptSoftLimitMs { get; set; }
 
+    // The run limit of the first runs of a script the server loaded (world load, handover, wake,
+    // paste), in milliseconds, see ScriptGrace. Off at or under ScriptRunLimitMs.
+    float ScriptWakeRunLimitMs { get; set; }
+
     // Limits the programmable block time of each player per frame by turning off their most
     // expensive PB, see ScriptQuota. Takes effect only with FixScriptCounter.
     ScriptPlayerQuotaMode ScriptPlayerQuota { get; set; }

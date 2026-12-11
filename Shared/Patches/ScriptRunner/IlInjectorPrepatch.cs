@@ -15,8 +15,10 @@ namespace Shared.Patches;
 //
 // The prepatch marks those fields [ThreadStatic] and replaces the shared handle with one created
 // lazily per thread. Script IL does not change, so compiled script caches stay valid, and on the
-// main thread the counter behaves exactly as before. m_maxAllowedTicks loses its readonly flag,
-// so ScriptRunner can set the per-run time limit (ScriptRunLimitMs).
+// main thread the counter behaves exactly as before. The time limit, m_maxAllowedTicks, is per
+// thread too and loses its readonly flag, so ScriptRunner sets it before every run: the limit
+// of a script instance's first runs after a wake can differ from the others (SE-2665). It is 0
+// on every thread but the one that loaded the type until ScriptRunner sets it.
 //
 // It runs from the Preloader, before the game assembly loads, and only when the option is on in
 // the config file (see PreloadConfig). It does nothing if any field it expects is missing.
@@ -76,7 +78,7 @@ public static class IlInjectorPrepatch
         var threadStatic = new CustomAttribute(
             module.ImportReference(typeof(ThreadStaticAttribute).GetConstructor(Type.EmptyTypes))
         );
-        foreach (var field in fields.Append(handle))
+        foreach (var field in fields.Append(handle).Append(maxTicks))
         {
             field.CustomAttributes.Add(threadStatic);
         }
@@ -118,6 +120,6 @@ public static class IlInjectorPrepatch
         }
 
         Result =
-            $"applied: {fields.Count + 1} fields per thread, {replaced} handle reads redirected";
+            $"applied: {fields.Count + 2} fields per thread, {replaced} handle reads redirected";
     }
 }

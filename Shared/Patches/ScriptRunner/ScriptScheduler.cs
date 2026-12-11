@@ -29,7 +29,9 @@ namespace Shared.Patches
     // time counts against the budget. See RunQueue for the order and how a run is fitted.
     //
     // A run is still limited by ScriptRunLimitMs, which is not lowered under load: a script
-    // stopped by the limit stays stopped until it is recompiled. When the budget cannot keep up,
+    // stopped by the limit stays stopped until it is recompiled. The grace runs of a loaded
+    // script (ScriptGrace) run on the main thread, and once one of them ran over the limit, the
+    // others wait for a later frame. When the budget cannot keep up,
     // scripts run less often instead, and once a minute the log says by how much.
     //
     // It needs the per-thread counter (FixScriptCounter), which makes the run limit settable.
@@ -62,6 +64,8 @@ namespace Shared.Patches
         };
 
         private static readonly Func<long> Clock = Stopwatch.GetTimestamp;
+
+        private static readonly Func<MyProgrammableBlock, bool> Hold = ScriptGrace.Hold;
 
         private static readonly AccessTools.FieldRef<
             MyProgrammableBlock,
@@ -155,7 +159,7 @@ namespace Shared.Patches
             }
             try
             {
-                result = Queue.Drain(usedTicks, BudgetTicks, RunBlock, Clock, parallel);
+                result = Queue.Drain(usedTicks, BudgetTicks, RunBlock, Clock, parallel, Hold);
             }
             finally
             {
@@ -218,8 +222,9 @@ namespace Shared.Patches
             )
                 return null;
 
+            // A grace run may be held, which only the main thread's runs can be
             var program = InstanceOf(pb);
-            if (program == null)
+            if (program == null || ScriptGrace.InGrace(pb))
                 return null;
             var state = ScriptRoots.State(program);
             if (Config.ScriptLogThreadDecisions)

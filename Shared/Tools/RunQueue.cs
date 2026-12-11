@@ -15,7 +15,8 @@ namespace Shared.Tools;
 // HistoryLength run times: the item starts only if the time used so far plus that reservation
 // fits the budget. Items that do not fit are skipped, and smaller ones behind them may still run.
 // The first item of a drain always runs, so the queue makes progress even when other work used
-// up the budget. An item with no run history reserves nothing.
+// up the budget. An item with no run history reserves nothing. An item the hold callback holds
+// right before its run stays waiting for a later drain, without counting as passed over.
 //
 // With Parallel, the items given a group run after the others on several threads, each thread
 // with a budget of its own, see DrainParallel. UsedTicks is then the time of all threads.
@@ -116,13 +117,15 @@ public sealed class RunQueue<T>
 
     // Runs the waiting items that fit the budget. usedTicks is the time already used in this
     // frame by runs outside the queue; clock gives timestamps in the same unit as the budget.
-    // With parallel, the items it gives a group run after the others, on Threads threads.
+    // With parallel, the items it gives a group run after the others, on Threads threads. hold is
+    // asked on the calling thread right before an item without a group would run.
     public DrainResult Drain(
         long usedTicks,
         long budgetTicks,
         Action<T, int> run,
         Func<long> clock,
-        Parallel parallel = null
+        Parallel parallel = null,
+        Func<T, bool> hold = null
     )
     {
         var result = new DrainResult { Due = entries.Count, UsedTicks = usedTicks };
@@ -145,6 +148,8 @@ public sealed class RunQueue<T>
             foreach (var entry in entries)
             {
                 if (entry.Group != null)
+                    continue;
+                if (hold != null && hold(entry.Item))
                     continue;
                 if (result.Ran > 0 && result.UsedTicks + Reservation(entry.Item) > budgetTicks)
                 {
