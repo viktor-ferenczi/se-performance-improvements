@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Threading;
@@ -136,6 +137,26 @@ public class IlInjectorPrepatchTest
         Assert.Equal(1234L, field.GetValue(null));
     }
 
+    // The plugin's way to the per-thread limit: compiled field access, see ScriptRunner
+    private static (Func<long> Get, Action<long> Set) LimitOf(Type injector)
+    {
+        var field = injector.GetField(
+            "m_maxAllowedTicks",
+            BindingFlags.NonPublic | BindingFlags.Static
+        );
+        Assert.True(field.IsDefined(typeof(ThreadStaticAttribute), false));
+        var value = Expression.Parameter(typeof(long));
+        return (
+            Expression.Lambda<Func<long>>(Expression.Field(null, field)).Compile(),
+            Expression
+                .Lambda<Action<long>>(
+                    Expression.Assign(Expression.Field(null, field), value),
+                    value
+                )
+                .Compile()
+        );
+    }
+
     // SE-2665: each thread has its own limit, so ScriptRunner sets it before every run
     [Fact]
     public void TimeLimitIsPerThread()
@@ -144,24 +165,27 @@ public class IlInjectorPrepatchTest
         if (injector == null)
             return;
 
-        var field = injector.GetField(
-            "m_maxAllowedTicks",
-            BindingFlags.NonPublic | BindingFlags.Static
-        );
-        Assert.True(field.IsDefined(typeof(ThreadStaticAttribute), false));
-        field.SetValue(null, 1234L);
-
-        object seen = null;
-        var other = new Thread(() =>
+        var (get, set) = LimitOf(injector);
+        long seen = -1,
+            kept = -1;
+        var thread = new Thread(() =>
         {
-            seen = field.GetValue(null);
-            field.SetValue(null, 5678L);
+            set(1234L);
+            var other = new Thread(() =>
+            {
+                seen = get();
+                set(5678L);
+            });
+            other.Start();
+            other.Join();
+            kept = get();
         });
-        other.Start();
-        other.Join();
+        thread.Start();
+        thread.Join();
 
+        // A thread that did not load the type starts at 0
         Assert.Equal(0L, seen);
-        Assert.Equal(1234L, field.GetValue(null));
+        Assert.Equal(1234L, kept);
     }
 
     // A run block with the time check on stops at the calling thread's limit
@@ -172,10 +196,7 @@ public class IlInjectorPrepatchTest
         if (injector == null)
             return;
 
-        var field = injector.GetField(
-            "m_maxAllowedTicks",
-            BindingFlags.NonPublic | BindingFlags.Static
-        );
+        var (_, set) = LimitOf(injector);
         var begin = injector.GetMethod("BeginRunBlock");
         var count = (Action)
             Delegate.CreateDelegate(typeof(Action), injector.GetMethod("CountInstructions"));
@@ -186,7 +207,7 @@ public class IlInjectorPrepatchTest
             double stoppedAfter = -1;
             var thread = new Thread(() =>
             {
-                field.SetValue(null, (long)(limitMs * Stopwatch.Frequency / 1000));
+                set((long)(limitMs * Stopwatch.Frequency / 1000));
                 var handle = (IDisposable)
                     begin.Invoke(null, new object[] { int.MaxValue, 10000, true });
                 var watch = Stopwatch.StartNew();
@@ -206,8 +227,7 @@ public class IlInjectorPrepatchTest
             return stoppedAfter;
         }
 
-        var stopped = Run(20);
-        Assert.InRange(stopped, 19, 150);
+        Assert.InRange(Run(20), 19, 150);
         Assert.Equal(-1, Run(1000));
     }
 }
