@@ -5,6 +5,7 @@ using HarmonyLib;
 using Sandbox.Engine.Multiplayer;
 using Shared.Config;
 using Shared.Plugin;
+using Shared.Tools;
 using VRage;
 using VRage.Network;
 using VRage.Replication;
@@ -73,11 +74,21 @@ namespace Shared.Patches
         // Entries let go of, to queue again
         private static readonly List<MyStateDataEntry> Released = new List<MyStateDataEntry>();
 
+        // Runs after every other prefix, and sends nothing when one of them already cancelled the
+        // game's FilterStateSync, like the cluster plugin does for a client in a handover. The
+        // hash guards the copy below: a game update that changes FilterStateSync turns this off.
         [HarmonyPrefix]
+        [HarmonyPriority(Priority.Last)]
         [HarmonyPatch(nameof(MyReplicationServer.FilterStateSync))]
-        private static bool FilterStateSyncPrefix(MyReplicationServer __instance, MyClient client)
+        [EnsureCode("fd5fb3a1")]
+        private static bool FilterStateSyncPrefix(
+            MyReplicationServer __instance,
+            MyClient client,
+            bool __runOriginal
+        )
         {
-            FilterStateSync(__instance, client);
+            if (__runOriginal)
+                FilterStateSync(__instance, client);
             return false;
         }
 
