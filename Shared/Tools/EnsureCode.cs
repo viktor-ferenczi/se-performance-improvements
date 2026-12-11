@@ -158,7 +158,23 @@ public class EnsureCode : Attribute
             patchedMethod != null ? patchedMethod.HashBody() : patchedConstructor.HashBody()
         ).ToString("x8");
         if (IsAllowed(methodBodyHash))
+        {
+            // The hash leaves other plugins' transpilers out, so name them for the log reader
+            var target = (MethodBase)patchedMethod ?? patchedConstructor;
+            var others = Harmony
+                .GetPatchInfo(target)
+                ?.Transpilers.Where(t =>
+                    t.PatchMethod.DeclaringType?.Assembly != patchType.Assembly
+                )
+                .Select(t => t.owner)
+                .Distinct()
+                .ToList();
+            if (others?.Count > 0)
+                Plugin.Common.Logger.Info(
+                    $"{target.DeclaringType?.Name}.{target.Name} is also transpiled by {string.Join(", ", others)}"
+                );
             yield break;
+        }
 
         yield return new CodeChange(
             patchedMethod,

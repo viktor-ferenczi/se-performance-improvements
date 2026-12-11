@@ -28,17 +28,20 @@ public static class Hashing
         }
     }
 
+    // The original body, as loaded: other plugins' Harmony transpilers do not change it, so they
+    // don't fail EnsureCode (SE-2649). Changes made before loading, by a game update or a
+    // preloader rewriting the game's assemblies, do.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int HashBody(this MethodInfo methodInfo)
     {
-        var code = PatchProcessor.GetCurrentInstructions(methodInfo);
+        var code = PatchProcessor.GetOriginalInstructions(methodInfo);
         return code.HashInstructions().CombineHashCodes();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int HashBody(this ConstructorInfo constructorInfo)
     {
-        var code = PatchProcessor.GetCurrentInstructions(constructorInfo);
+        var code = PatchProcessor.GetOriginalInstructions(constructorInfo);
         return code.HashInstructions().CombineHashCodes();
     }
 

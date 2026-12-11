@@ -390,3 +390,16 @@ a few seconds, so lost state groups show up there if anywhere. It runs the optio
 PROBE_CHECK=1 PROBE_CHECK_EVERY=1 python3 Tools/PendingStateSync/ab.py <world> --options on --runs 5 --cycles 3
 ```
 
+## PatchCheck
+
+Checks that Performance applies all its patches next to other plugins (SE-2649). `rig.py`
+starts Performance from this checkout (or `--performance <dir>`) on an isolated, headless client
+or Magnetar server in a claimed test slot (`PATCH_SLOT`), once alone and once with the `--with`
+plugins, reads the patch counts Performance logs after each patch phase, and passes when both
+runs applied every phase, found no conflicting code change and applied the same number of
+patches.
+
+```bash
+PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py client --with ~/ws/se/se1/plugins/bugfixes:BugfixesClient.xml:bugfixes
+PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py server --with ~/ws/se/se1/plugins/bugfixes:BugfixesServer.xml:bugfixes
+```
