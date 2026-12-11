@@ -139,16 +139,13 @@ namespace Shared.Patches
                 return false;
             }
 
-            if (log.IsDebugEnabled)
-            {
-                LogAppliedPatches(log, harmony, before, what);
-            }
+            LogAppliedPatches(log, harmony, before, what);
 
             return true;
         }
 
-        // Proof that the patches were applied: debug-log every game method this phase patched (each
-        // with the plugin patch class targeting it) with a running count, then an info line with
+        // Proof that the patches were applied: with debug logging on (SE_PERFORMANCE_DEBUG_LOG), log
+        // every game method this phase patched (each with the plugin patch class targeting it) with a running count, then an info line with
         // the total. A test run can be verified from the log — enable all fixes and confirm every
         // expected patch appears. Note the applied set depends on the config: patches on hot paths
         // are applied only while their option is on (OptionalPatch), and the transpilers only if
@@ -168,11 +165,18 @@ namespace Shared.Patches
                 .ThenBy(method => method.ToString(), StringComparer.Ordinal)
                 .ToList();
 
-            var count = 0;
-            foreach (var method in applied)
-                log.Debug($"Patch applied #{++count}: {DescribePatchedMethod(harmony, method)}");
+            if (log.IsDebugEnabled)
+            {
+                var count = 0;
+                foreach (var method in applied)
+                    log.Debug(
+                        $"Patch applied #{++count}: {DescribePatchedMethod(harmony, method)}"
+                    );
+            }
 
-            log.Debug($"Applied {count} {(count == 1 ? "patch" : "patches")} ({what})");
+            log.Info(
+                $"Applied {applied.Count} {(applied.Count == 1 ? "patch" : "patches")} ({what})"
+            );
         }
 
         // Renders a patched game method as "Namespace.Type.Method(argTypes) <- PatchClass[, ...]",

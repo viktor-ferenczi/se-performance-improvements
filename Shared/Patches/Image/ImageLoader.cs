@@ -23,8 +23,8 @@ public static class ImageLoader
         var image = ImageSharpRuntime.Load(stream, oneChannel, headerOnly);
         timer.Stop();
 
-        // Log.IsDebugEnabled is true in every game build, so only the DEBUG symbol keeps the
-        // full-image hash out of release builds (about 1.7 s per face of a 32764² heightmap)
+        // Only the DEBUG symbol keeps the full-image hash out of release builds, even with
+        // SE_PERFORMANCE_DEBUG_LOG set (about 1.7 s per face of a 32764² heightmap)
         if (Log.IsDebugEnabled)
             LogLoad(image, headerOnly, debugName, timer.Elapsed.TotalMilliseconds);
 

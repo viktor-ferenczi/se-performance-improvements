@@ -42,7 +42,8 @@ load (and close) time when loading offline games as well.
 
 There are also calls elsewhere, for example in `MyPlanetTextureMapProvider` and
 `MySimpleProfiler.LogPerformanceTestResults`, which may be invoked during
-gameplay. The patched calls are logged at the DEBUG log level.
+gameplay. The patched calls are logged at the DEBUG log level (see
+[Debug logging](#debug-logging)).
 
 Parallel GC should happen later and free up memory anyway. Consider disabling
 this setting if your PC or server does not have at least 8 GB RAM.
@@ -1658,3 +1659,11 @@ less than local spawns because about 2,550 of the methods still compiled are the
 accessors of the object builder classes (`MyObjectBuilder_*+…<>Accessor`). They compile while
 the streamed grid is deserialized, before `MyCubeGrid.Init`, so this hook doesn't reach them;
 the `PrecompileMethods` recorder lists them for the next session.
+
+## Debug logging
+
+The game's log has no level filter, so the plugin writes its debug lines only when the
+`SE_PERFORMANCE_DEBUG_LOG` environment variable is set (to any value) when the game or the
+server starts, or in a build with the `DEBUG` symbol. They include one line for every game
+method each patch phase patched, which test runs use as proof. Without the variable the log
+gets only the total per phase, like `Applied 104 patches (uncategorized patches)`.

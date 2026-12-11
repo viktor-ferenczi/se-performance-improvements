@@ -9,8 +9,17 @@ public class PluginLogger : LogFormatter, IPluginLogger
     public PluginLogger(string pluginName)
         : base($"{pluginName}: ") { }
 
-    public bool IsTraceEnabled => MyLog.Default.LogEnabled;
-    public bool IsDebugEnabled => MyLog.Default.LogEnabled;
+    // The game's log writes every severity, so debug and trace lines would reach every player's
+    // log. They are written only in DEBUG builds or with SE_PERFORMANCE_DEBUG_LOG set.
+#if DEBUG
+    private static readonly bool DebugLog = true;
+#else
+    private static readonly bool DebugLog =
+        Environment.GetEnvironmentVariable("SE_PERFORMANCE_DEBUG_LOG") != null;
+#endif
+
+    public bool IsTraceEnabled => DebugLog && MyLog.Default.LogEnabled;
+    public bool IsDebugEnabled => DebugLog && MyLog.Default.LogEnabled;
     public bool IsInfoEnabled => MyLog.Default.LogEnabled;
     public bool IsWarningEnabled => MyLog.Default.LogEnabled;
     public bool IsErrorEnabled => MyLog.Default.LogEnabled;
