@@ -45,6 +45,8 @@ namespace Tests.Shared.Patches
 {
     using Policy.Ingame;
 
+    // Shares the global policy table with the other tests of the collection, so they run one at a time
+    [Collection(nameof(ScriptPolicy))]
     public class ScriptPolicyTest
     {
         private const string Table =
@@ -62,7 +64,7 @@ namespace Tests.Shared.Patches
         [StandInFor("Policy.Ingame.ILamp.Describe")]
         public static string Describe(ILamp lamp, int detail) => $"stand-in {detail} {lamp.Name}";
 
-        static ScriptPolicyTest()
+        public ScriptPolicyTest()
         {
             ScriptPolicy.Load(new StringReader(Table));
         }
