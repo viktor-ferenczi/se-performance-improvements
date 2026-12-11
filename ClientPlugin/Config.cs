@@ -185,6 +185,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Precompile arriving grids",
+        description: "Compiles the code of blocks new to the world on a worker thread while a grid streams in, is pasted or spawned, before it goes live, so the game does not stall compiling it"
+    )]
+    public bool PrecompileArrivingGrids
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Separator("Simulation")]
     [Checkbox(
         label: "Lower safe zone CPU load",

@@ -39,6 +39,7 @@
     <Compile Include="..\Shared\Tools\Hashing.cs" Link="Shared\Tools\Hashing.cs" />
     <Compile Include="..\Shared\Tools\HashSetVersion.cs" Link="Shared\Tools\HashSetVersion.cs" />
     <Compile Include="..\Shared\Tools\MethodList.cs" Link="Shared\Tools\MethodList.cs" />
+    <Compile Include="..\Shared\Tools\TypePrecompiler.cs" Link="Shared\Tools\TypePrecompiler.cs" />
     <Compile Include="..\Shared\Tools\JitRecorder.cs" Link="Shared\Tools\JitRecorder.cs" />
     <Compile Include="..\Shared\Tools\RunQueue.cs" Link="Shared\Tools\RunQueue.cs" />
     <Compile Include="..\Shared\Tools\PlayerQuota.cs" Link="Shared\Tools\PlayerQuota.cs" />

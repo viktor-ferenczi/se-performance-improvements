@@ -304,6 +304,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // on the game thread (Shared.Patches.Jit.MethodPrecompiler)
     bool PrecompileMethods { get; set; }
 
+    // Compiles the code of the blocks new to the session while a grid is created, before it goes
+    // live on the game thread (Shared.Patches.Jit.GridPrecompiler)
+    bool PrecompileArrivingGrids { get; set; }
+
     // Caches frequent recalculations in safe zones
     bool FixSafeZone { get; set; }
 

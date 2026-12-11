@@ -186,7 +186,17 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
+
+    [BoolOption(
+        "Compile the code of blocks new to the world on a worker thread while a grid is pasted, spawned or moved in, before it goes live, so the server does not stall compiling it",
+        Parent = "worldload"
+    )]
+    public bool PrecompileArrivingGrids
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
 
     // ---- Simulation -----------------------------------------------------
 
@@ -243,7 +253,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Skip the sound emitter updates of blocks, the dedicated server plays no sound",
@@ -253,7 +263,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption("Cache the result of MyWindTurbine.IsInAtmosphere", Parent = "simulation")]
     public bool FixWindTurbine
@@ -270,7 +280,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Drop changes of a solar panel's output smaller than the threshold below, so the power network recomputes its distribution less often. Turning on and going dark still count at once",
@@ -302,7 +312,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Reduce memory allocations in IMyStorageExtensions.GetMaterialAt",
@@ -322,7 +332,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Optimize frequent memory allocations in various parts of the game",
@@ -372,7 +382,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Push apart two grids stuck inside each other after a collision, which costs most of the simulation speed while it lasts, like a ship rammed into a station in a safe zone without damage. Static grids never move",
@@ -439,7 +449,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Set aside the state sync of objects a client is still loading, instead of putting it back into the queue every tick",
@@ -449,7 +459,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [IntOption(
         ClusterPadding.Minimum,
@@ -541,7 +551,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     // Client only: the dedicated server has no toolbar updates
     public bool FixToolbar

@@ -19,8 +19,19 @@ analyze.cs.
             startup until the world is ready; the next run plays it back
 --keep-profile   keeps the Startup.profile an earlier run left; by default it is deleted first,
             so a run doesn't depend on the one before
+--spawn N   grid arrivals (SE-2586): the probe spawns N prefabs which bring block types new to the
+            world, one every --spawn-every seconds (20) from --spawn-start seconds (60) after the
+            world is ready; arrivals.py sums the game-thread JIT after each
+--keep-method-list  keeps the method list (PrecompileMethods) an earlier run recorded; by
+            default it is deleted first, so every run starts from the same state
 --env NAME=VALUE  sets an environment variable for the game only (repeatable), for example
             DOTNET_TC_QuickJitForLoops=0 or DOTNET_TieredPGO=0 to try the runtime's JIT knobs
+Stream (SE-2586): `rig.py stream <world> --spawn N --performance ...` runs a vanilla DS with
+Direct Transport (DIRECT_TRANSPORT_REPO, default se1/direct-transport) and a headless client
+that joins it. The server's probe spawns the prefabs above the client's player, so they stream
+to the client; --performance and --option apply to the client. Results: the client's probe
+folder (ticks, trace, report) and the server's (arrivals.tsv); compare with
+arrivals.py LABEL=<client probe>,<server probe>.
 Client only:
 --no-render no rendering at all (by default it renders headless at minimal quality, so the render
             thread's JIT shows up too)
@@ -59,6 +70,9 @@ REPO = HERE.parents[1]
 WORKSPACE = Path(os.environ.get("SE_WORKSPACE", HOME / "ws/se"))
 PARALLEL = WORKSPACE / "testing/parallel-test-work"
 REMOTE = Path(os.environ.get("REMOTE_REPO", WORKSPACE / "se1/plugins/remote"))
+DIRECT_TRANSPORT = Path(
+    os.environ.get("DIRECT_TRANSPORT_REPO", WORKSPACE / "se1/direct-transport")
+)
 MAGNETAR = Path(os.environ.get("MAGNETAR", HOME / ".config/Magnetar"))
 PULSAR_INSTALL = Path(os.environ.get("PULSAR", HOME / ".config/Pulsar"))
 DS64 = Path(
@@ -163,6 +177,8 @@ class Server:
     data_root = data
     marker = str(config)
 
+    direct_transport = False
+
     def configure(self, world: Path, performance: bool, options: list[str]) -> None:
         self.config.mkdir(parents=True, exist_ok=True)
         # Magnetar keeps a DevFolder build across runs even after its sources changed
@@ -178,6 +194,14 @@ class Server:
         # No DirectTransport: nobody joins, and the DS needs Steam to download the world's mods
         register_source(sources, "jit-probe", HERE / "probe-plugin", "JitProbe.xml")
         ids = ["jit-probe"]
+        if self.direct_transport:
+            register_source(
+                sources,
+                "direct-transport",
+                DIRECT_TRANSPORT,
+                "DirectTransportServer.xml",
+            )
+            ids.append("direct-transport")
         if performance:
             register_source(
                 sources, PERFORMANCE_SERVER_ID, REPO, "PerformanceServer.xml"
@@ -234,7 +258,10 @@ class Server:
         ]  # fmt: skip
 
     cwd = MAGNETAR
-    env = {}
+
+    @property
+    def env(self) -> dict:
+        return {"SE_DIRECT_TRANSPORT": "1"} if self.direct_transport else {}
 
     def load(self, process) -> None:
         pass  # the DS loads LoadWorld by itself
@@ -252,6 +279,8 @@ class Client:
     target: Path
     render = True
     stops: list = []
+    # rig.py stream: joins the slot's server over Direct Transport instead of loading a world
+    join = False
 
     def stage_mods(self, sandbox: Path) -> None:
         """The client has no Steam login, so Remote loads the world's mods from <appdata>/Mods;
@@ -306,6 +335,14 @@ class Client:
         register_source(sources, "remote", REMOTE, "Remote.xml")
         register_source(sources, "jit-probe", HERE / "probe-plugin", "JitProbe.xml")
         ids = ["remote", "jit-probe"]
+        if self.join:
+            register_source(
+                sources,
+                "direct-transport",
+                DIRECT_TRANSPORT,
+                "DirectTransportClient.xml",
+            )
+            ids.append("direct-transport")
         if performance:
             register_source(sources, "performance", REPO, "PerformanceClient.xml")
             ids.append(PERFORMANCE_CLIENT_ID)
@@ -327,6 +364,11 @@ class Client:
         if not game_cfg.exists():
             shutil.copy(HOME / ".config/SpaceEngineers/SpaceEngineers.cfg", game_cfg)
         set_game_cfg(game_cfg, CLIENT_CFG)
+
+        for old in self.appdata.glob("*.log"):
+            old.unlink()
+        if self.join:
+            return
 
         self.target = self.appdata / "Saves/tests" / world.name
         shutil.rmtree(self.target, ignore_errors=True)
@@ -355,6 +397,8 @@ class Client:
         ]  # fmt: skip
         if not self.render:
             launch.append("--no-render")
+        if self.join:
+            launch += ["--connect", f"127.0.0.1:{28000 + 10 * SLOT}"]
         # Hosts without a Steam client have no libraryfolders.vdf for Pulsar to find the game in
         if "BIN64" in os.environ:
             launch += ["-bin64", os.environ["BIN64"]]
@@ -382,11 +426,13 @@ class Client:
                 break
             except Exception:  # noqa: BLE001
                 time.sleep(2)
+        self.api = api
+        if self.join:
+            return
         try:
             api.load(str(self.target))
         except Exception:  # noqa: BLE001 -- the load outlives the HTTP timeout
             pass
-        self.api = api
 
     def spawn(self, timeout: float = 300) -> str:
         """Takes the new player through the vanilla respawn screen, as the cluster bench does"""
@@ -424,7 +470,15 @@ class Client:
                         # A respawn point can leave the button disabled while the suit row works
                         self.api.control_set(table, attempt % rows, screen=index)
                         attempt += 1
-                        self.api.control_click(text="Respawn", screen=index)
+                        try:
+                            self.api.control_click(text="Respawn", screen=index)
+                        except Exception:  # noqa: BLE001 -- a joining player gets Join
+                            self.api.control_click(text="Join", screen=index)
+                    elif table:
+                        # A new player joining a server picks a faction first: its table has
+                        # the factions, and Join spawns the player
+                        self.api.control_set(table, 0, screen=index)
+                        self.api.control_click(text="Join", screen=index)
             except Exception:  # noqa: BLE001 -- screens come and go while spawning
                 pass
             time.sleep(2)
@@ -553,9 +607,151 @@ def probe_log(target) -> str:
     return path.read_text(errors="replace") if path.exists() else ""
 
 
+def stream(args) -> int:
+    """SE-2586: a vanilla DS with Direct Transport and the probe, and a headless client joined to
+    it with the probe and optionally Performance. Once the client's player has spawned, the
+    server's probe spawns the --spawn prefabs 1.5 km above it, so they stream to the client.
+    The trace and the ticks are the client's; arrivals.py lines them up with the server's
+    arrivals.tsv by the probes' ready_epoch.txt."""
+    server, client = Server(), Client()
+    server.direct_transport = True
+    client.join = True
+    client.render = not args.no_render
+    for target in (server, client):
+        stop(None, target.marker)
+    server.configure(args.world.resolve(), False, [])
+    client.configure(args.world.resolve(), args.performance, args.option)
+    if not args.keep_method_list:
+        for folder in client.data_root.rglob("PrecompiledMethods"):
+            shutil.rmtree(folder, ignore_errors=True)
+    for target in (server, client):
+        shutil.rmtree(target.probe, ignore_errors=True)
+        target.probe.mkdir(parents=True)
+
+    pin = ["taskset", "-c", args.cpus] if args.cpus else []
+    ram = args.ram or "6"
+
+    def launch(target, env):
+        return subprocess.Popen(
+            [str(PARALLEL / "run-test.sh"), "se1", ram, "--", *pin, *target.command()],
+            cwd=target.cwd,
+            env={
+                **os.environ,
+                **target.env,
+                **dict(e.split("=", 1) for e in args.env),
+                **env,
+            },
+            stdout=open(target.log, "w"),
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    started = time.monotonic()
+    result = "SERVER OR CLIENT STOPPED, OR TIMEOUT"
+    tracer = None
+    cli = None
+    srv = launch(
+        server,
+        {
+            "JIT_PROBE_DIR": str(server.probe),
+            "JIT_PROBE_SPAWN": str(args.spawn),
+            "JIT_PROBE_SPAWN_NEAR_PLAYER": "1",
+            "JIT_PROBE_SPAWN_START": str(args.spawn_start),
+            "JIT_PROBE_SPAWN_EVERY": str(args.spawn_every),
+        },
+    )
+    try:
+        deadline = time.monotonic() + 1800
+        while "world ready" not in probe_log(server) and time.monotonic() < deadline:
+            if srv.poll() is not None and not dotnet_pid(server.marker):
+                break
+            time.sleep(2)
+        if "world ready" not in probe_log(server):
+            print(f"== the server never got ready; see {server.log}")
+            return 1
+        cli = launch(
+            client,
+            {
+                "JIT_PROBE_DIR": str(client.probe),
+                "JIT_PROBE_SECONDS": str(args.seconds),
+                "JIT_PROBE_GRIDS": "1",
+            },
+        )
+        pid = None
+        while pid is None and time.monotonic() < deadline and cli.poll() is None:
+            pid = dotnet_pid(client.marker)
+            time.sleep(0.2)
+        if pid is None:
+            print(f"== the client never started; see {client.log}")
+            return 1
+        if not args.no_trace:
+            tracer = subprocess.Popen(
+                [
+                    *pin, DOTNET_TRACE, "collect", "-p", str(pid), "--providers", PROVIDERS,
+                    "-o", str(client.probe / "trace.nettrace"),
+                    "--stopping-event-provider-name", "JitProbe",
+                    "--stopping-event-event-name", "Done",
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=open(client.probe / "dotnet-trace.out", "w"),
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )  # fmt: skip
+        client.load(cli)
+        while "world ready" not in probe_log(client) and dotnet_pid(client.marker):
+            if time.monotonic() > deadline:
+                break
+            client.poke()
+            time.sleep(2)
+        if "world ready" in probe_log(client):
+            (client.probe / "tour.log").write_text(
+                f"{time.time():.0f} spawn: {client.spawn()}\n"
+            )
+            while (
+                "done after" not in probe_log(client)
+                and dotnet_pid(client.marker)
+                and dotnet_pid(server.marker)
+            ):
+                time.sleep(5)
+            if "done after" in probe_log(client):
+                result = "finished"
+            if tracer is not None:
+                try:
+                    tracer.wait(600)
+                except subprocess.TimeoutExpired:
+                    pass
+    finally:
+        if tracer is not None and tracer.poll() is None:
+            tracer.send_signal(signal.SIGINT)
+            try:
+                tracer.wait(300)
+            except subprocess.TimeoutExpired:
+                tracer.kill()
+        if cli is not None:
+            client.exit(cli)
+            stop(cli.pid, client.marker)
+        stop(srv.pid, server.marker)
+
+    print(
+        f"== {result} after {time.monotonic() - started:.0f} s; results in {client.probe} and {server.probe}"
+    )
+    print("-- server\n" + (probe_log(server) or "(no probe log)"))
+    print("-- client\n" + (probe_log(client) or "(no probe log)"))
+    trace = client.probe / "trace.nettrace"
+    if trace.exists() and result == "finished":
+        report = subprocess.run(
+            ["dotnet", "run", str(HERE / "analyze.cs"), "--", str(trace), str(client.probe / "report")],
+            capture_output=True,
+            text=True,
+        )  # fmt: skip
+        print(report.stdout or report.stderr)
+    return 0 if result == "finished" else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["server", "client"])
+    ap.add_argument("mode", choices=["server", "client", "stream"])
     ap.add_argument("world", type=Path)
     ap.add_argument("--seconds", type=int, default=900)
     ap.add_argument("--performance", action="store_true")
@@ -569,10 +765,16 @@ def main():
     ap.add_argument("--keep-profile", action="store_true")
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--tour", type=int, default=0)
+    ap.add_argument("--spawn", type=int, default=0)
+    ap.add_argument("--spawn-start", type=float, default=60)
+    ap.add_argument("--spawn-every", type=float, default=20)
+    ap.add_argument("--keep-method-list", action="store_true")
     args = ap.parse_args()
 
     # The cleanup in the finally block below runs on SIGTERM too
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    if args.mode == "stream":
+        return stream(args)
     target = Server() if args.mode == "server" else Client()
     if isinstance(target, Client):
         target.render = not args.no_render
@@ -582,6 +784,9 @@ def main():
         (target.data_root / "ProfileOptimization/Startup.profile").unlink(
             missing_ok=True
         )
+    if not args.keep_method_list:
+        for folder in target.data_root.rglob("PrecompiledMethods"):
+            shutil.rmtree(folder, ignore_errors=True)
     shutil.rmtree(target.probe, ignore_errors=True)
     target.probe.mkdir(parents=True)
 
@@ -597,6 +802,9 @@ def main():
             "JIT_PROBE_DIR": str(target.probe),
             "JIT_PROBE_SECONDS": str(args.seconds),
             "JIT_PROBE_WRITE_PROFILE": "1" if args.write_profile else "0",
+            "JIT_PROBE_SPAWN": str(args.spawn),
+            "JIT_PROBE_SPAWN_START": str(args.spawn_start),
+            "JIT_PROBE_SPAWN_EVERY": str(args.spawn_every),
         },
         stdout=open(target.log, "w"),
         stderr=subprocess.STDOUT,
