@@ -68,6 +68,7 @@ the code that implements them is organized.
 - Disable functional blocks in projected grids
 - Eliminate the blueprint-not-found log flooding from `GetBlueprintDefinition`
 - Ore detectors read only the voxels within their range, not the whole box around it: about half the background CPU of the ore markers, mostly felt on planets. Markers past the range are gone, and on asteroids, which the game rotates, the detector now reads the rock around it instead of a misplaced box.
+- Ore detector data for the Ore Detector GPS to Script mod: the mod takes the ores from the plugin instead of reading the voxels itself, from the game's own ore detector scan where that runs. Does nothing until the mod asks.
 
 </details>
 

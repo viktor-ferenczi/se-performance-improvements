@@ -1462,8 +1462,8 @@ byte-identical with the fix off and on for both worlds.
 
 ## Ore detector query within the range
 
-Option `FixOreDetector`, on by default. `MyOreDepositGroupPatch.cs`, `OreQuery.cs`,
-`OreQueryCells.cs` (SE-1607).
+Option `FixOreDetector`, on by default. `MyOreDepositGroupPatch.cs`, `MyDepositQueryPatch.cs`,
+`OreQuery.cs`, `OreQueryCells.cs` (SE-1607).
 
 An ore detector on the grid the local player controls queries the voxels around it every
 100 frames, on worker threads. `MyOreDepositGroup.UpdateDeposits` takes the bounding box of
@@ -1505,6 +1505,43 @@ ores, at every spot and range. At one spot the patch found three more, in the co
 vanilla never reads. The farthest marker at 250 m went from up to 370 m to at most 284 m.
 At a point 117 m off the center of a procedural asteroid, at 150 m, vanilla found 34 of the
 44 deposit cells within the range (and 3 outside it), the patch all 44.
+
+## Ore detector data for mods
+
+Option `OreDetectorModData`, on by default on both sides. `OreModData.cs`, with
+`MyDepositQueryPatch.cs` and `OreQuery.cs` (SE-2666).
+
+The [Ore Detector GPS to Script](https://tasks.cometworks.se/tasks/SE-2666) mod lists the ores an
+ore detector found as GPS lines in its custom info, for scripts. It works without this plugin:
+then it reads the voxels of each detector's range itself, on a worker thread, every 10 seconds.
+With the plugin on the server (or the host of an offline or hosted game), the mod asks the plugin
+instead and reads no voxels at all:
+
+- The game runs its own ore detector scan (the HUD deposit query) only for the grid a local
+  player controls, or reaches through antennas: in an offline or hosted game while the host sits
+  in that grid, never on a dedicated server. While it runs for the detector, the plugin answers
+  from its deposit groups. That needs `FixOreDetector` too, because the vanilla scan reads a
+  misplaced box on rotated asteroids.
+- Otherwise the plugin starts the game's `MyDepositQuery` jobs through `OreQuery`, the same
+  query as the range fix: only the 32 m cells within the range. Its `DoWork` transpiler
+  (`MyDepositQueryPatch`) is applied while `FixOreDetector` is on, or once a mod has asked.
+
+The mod and the plugin meet through the mod API's message handlers, which are process-wide, with
+delegates of whitelisted types only. The mod sends a setter on id `266616070001`, the plugin
+answers with its query function, and also sends it on `266616070002` when it registers, in case
+the mod asked first. The function takes the detector's entity id, a callback per ore and a done
+callback, all called on the main thread, and returns false when it doesn't serve the query (the
+option is off, the detector isn't working, or the transpiler isn't applied yet). The mod scans by
+itself then.
+
+Why on by default, also on the server, where new fixes start off: until a mod asks, the option
+does nothing, not even the transpiler. Once the mod asks, it replaces the mod's own scan of the
+same cells with the game's own query code, or with no scan at all.
+
+`OreQuery` ties each recorded sphere to the completion callback its query was started with, and
+removes it when the query completes. The pooled `MyDepositQuery` instances are shared with
+vanilla code, which, with `FixOreDetector` off, may reuse one that this plugin started: such a
+query reads its whole box as before.
 
 ## Precompiling game methods
 
