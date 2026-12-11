@@ -314,6 +314,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes the turret target groups in linear instead of quadratic time
     bool FixTargetGroups { get; set; }
 
+    // Refreshes a radio antenna's broadcaster and receiver sets only when something in range changed
+    bool FixAntennaRefresh { get; set; }
+
     // Reorder padding around each body's box, in meters
     int PhysicsClusterPadding { get; set; }
 

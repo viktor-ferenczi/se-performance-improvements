@@ -391,6 +391,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Fix antenna refresh",
+        description: "Refreshes a radio antenna's broadcaster and receiver sets only when something in range changed, and at least once per second (MyRadioAntenna.UpdateAfterSimulation10)"
+    )]
+    public bool FixAntennaRefresh
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Slider(
         ClusterPadding.Minimum,
         ClusterPadding.Default,

@@ -258,6 +258,7 @@ namespace Shared.Patches
             MyStorageExtensionsPatch.Update();
             MyOreDepositGroupPatch.Update();
             MyGridTargetingPatch.Update();
+            MyRadioAntennaPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
             MyReplicationServerPatch.Update();

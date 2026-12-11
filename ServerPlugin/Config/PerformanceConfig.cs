@@ -421,6 +421,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Refresh a radio antenna's broadcaster and receiver sets only when something in range changed, and at least once per second",
+        Parent = "simulation"
+    )]
+    public bool FixAntennaRefresh
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [IntOption(
         ClusterPadding.Minimum,
         ClusterPadding.Default,

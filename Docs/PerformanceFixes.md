@@ -280,6 +280,48 @@ over thousands of refreshes with a probe. Measured in the "Many Lifters Slowness
 test world (600 grids in range of the turret grids), the refresh went from 2.3% of
 the main thread's time to under 0.1%.
 
+## Antenna refresh only on change
+
+Every radio antenna rebuilds its broadcaster and receiver sets every 10 ticks
+(`MyRadioAntenna.UpdateAfterSimulation10` calls `MyDataReceiver.UpdateBroadcastersInRange`): two
+sphere queries over all broadcasters, a walk of the radio systems of its grid group, and a clear
+and refill of both hash sets. With N antennas in range of each other that is N x N work every 10
+ticks, also on a world where nothing moves. The game's relay graph (`MyAntennaSystem`) reads these
+sets for the HUD antenna markers, the terminal's list of reachable grids and IGC between PBs.
+
+`FixAntennaRefresh` skips the refresh while nothing that feeds the two sets changed since the
+antenna's last refresh:
+
+- the antenna itself: its position, grid, receiver and broadcaster state and broadcast radius,
+- a broadcaster in the game's broadcaster tree (`MyRadioBroadcasters`) that was added, removed,
+  moved or resized so that it crossed the edge of one of the antenna's two spheres (its 0.5 m
+  receiver sphere grown by the broadcaster's radius, or its own broadcast sphere). The plugin
+  keeps a log of the tree's changes, and each antenna reads only the entries since its last
+  refresh, with the same double math as the game,
+- any logical grid group change, radio system change, or receiver or broadcaster component added
+  to or removed from an entity. These refresh every antenna.
+
+Every antenna still runs the game's refresh at least once per second, which bounds the effect of
+any change the list above misses. A refresh is the game's own code, so `OnBroadcasterFound` and
+`OnBroadcasterLost` fire from there as before. Found fires when a refresh adds a broadcaster to
+the set, which a skip never does. Lost fires when a remembered broadcaster lost its entity, which
+removes its component and so refreshes every antenna.
+
+The regression rig (`Tools/Antenna`) compares every antenna's sets with a fresh computation after
+each update, and checks that the found/lost bookkeeping left nothing behind. On "Safe Zone Space
+Test" (55 antennas), on a Magnetar server and on an offline client, with the fix on and off, with
+and without stirring (grids with antennas moved, radius, broadcasting and power changed, grids
+deleted), over 640,000 antenna updates were checked with no difference. With the world left
+alone the fix skips 5 of 6 refreshes, with stirring about 79%. On the same world on a dedicated
+server, the antenna updates took 0.24 ms of main thread time per tick without the fix and 0.05 ms
+with it (minimum of 5 interleaved runs each, `Tools/Antenna/rig.py ab`, on a shared host, so
+provisional).
+
+Default: on, on the client and on the dedicated server. Turning it on during a game
+works, but game code compiled before that may have inlined the small broadcaster tree methods
+the fix listens to, so a restart is the safe way. Applies to Legacy and Interim, all OSes, the
+dedicated server and offline or hosted games (multiplayer clients run the same antenna updates).
+
 ## Caching the result of wind turbine atmosphere checks
 
 Since the result of `MyWindTurbine.IsInAtmosphere` does not change often, it can
