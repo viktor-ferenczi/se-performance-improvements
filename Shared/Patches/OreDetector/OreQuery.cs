@@ -37,18 +37,10 @@ namespace Shared.Patches
             }
         }
 
-        // The sphere of every query started here, with the completion callback it was started
-        // with. Queries come from a pool and vanilla code may reuse one of them, so an entry
-        // counts only while the query still has that callback, and it is removed when the query
-        // completes.
-        private static readonly ConcurrentDictionary<
-            MyDepositQuery,
-            (Sphere sphere, Action<List<MyEntityOreDeposit>, List<Vector3I>> callback)
-        > Spheres =
-            new ConcurrentDictionary<
-                MyDepositQuery,
-                (Sphere, Action<List<MyEntityOreDeposit>, List<Vector3I>>)
-            >();
+        // The sphere of every query started here. Queries come from a pool, so this holds one
+        // entry per pooled instance, overwritten when the instance is reused.
+        private static readonly ConcurrentDictionary<MyDepositQuery, Sphere> Spheres =
+            new ConcurrentDictionary<MyDepositQuery, Sphere>();
 
         // The detection sphere in the voxel map's storage voxels and the cells of its bounding box,
         // clamped to the storage. Vanilla places the box with PositionLeftBottomCorner along the
@@ -139,22 +131,13 @@ namespace Shared.Patches
             if (query == null)
                 return;
 
-            Action<List<MyEntityOreDeposit>, List<Vector3I>> completion = null;
-            completion = (deposits, emptyCells) =>
-            {
-                // On the main thread, as every Start
-                if (Spheres.TryGetValue(query, out var entry) && entry.callback == completion)
-                    Spheres.TryRemove(query, out _);
-                callback(deposits, emptyCells);
-            };
-
             query.Min = min;
             query.Max = max;
             query.DetectorId = detectorId;
             query.VoxelMap = voxelMap;
-            query.CompletionCallback = completion;
+            query.CompletionCallback = callback;
             query.m_canceled = false;
-            Spheres[query] = (sphere, completion);
+            Spheres[query] = sphere;
             MyOreDetectorSessionComponent.Static.Track(query);
             Parallel.Start(query, query.m_onComplete);
         }
@@ -170,16 +153,15 @@ namespace Shared.Patches
         {
             // A query started by vanilla code has no sphere: read the whole box then
             if (
-                Spheres.TryGetValue(query, out var entry)
-                && entry.callback == query.CompletionCallback
+                Spheres.TryGetValue(query, out var sphere)
                 && !OreQueryCells.Touches(
                     cell.X,
                     cell.Y,
                     cell.Z,
-                    entry.sphere.X,
-                    entry.sphere.Y,
-                    entry.sphere.Z,
-                    entry.sphere.Radius
+                    sphere.X,
+                    sphere.Y,
+                    sphere.Z,
+                    sphere.Radius
                 )
             )
                 return;

@@ -335,16 +335,6 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
-        "Give mods such as Ore Detector GPS to Script the ores an ore detector found, so they don't read the voxels a second time. Does nothing until a mod asks.",
-        Parent = "simulation"
-    )]
-    public bool OreDetectorModData
-    {
-        get;
-        set => SetField(ref field, value);
-    } = true;
-
-    [BoolOption(
         "Optimize frequent memory allocations in various parts of the game",
         Parent = "simulation"
     )]
