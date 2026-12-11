@@ -285,6 +285,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = 1f;
 
     [BoolOption(
+        "Skip the physics query of a thruster flame's damage check while nothing it could damage is in the flame",
+        Parent = "simulation"
+    )]
+    public bool FixThrusterDamage
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Reduce memory allocations in IMyStorageExtensions.GetMaterialAt",
         Parent = "simulation"
     )]

@@ -270,3 +270,26 @@ Scripts, in a claimed test slot (`GEAR_SLOT`, see `testing/parallel-test-work` i
 - `ab.py <world> [--reps 5] [--cpus LIST]`: interleaved off and on runs without the shadow check,
   min and median of the per-frame times. Final numbers follow the timing protocol: an exclusive
   host pinned to its performance cores, at least 5 repeats, the minimum reported.
+
+## ThrusterDamage
+
+Regression and timing rig for skipping empty thruster flame damage checks (`FixThrusterDamage`,
+SE-2603). `probe-plugin` is a source-only plugin (`FlameProbe.xml`) that times the session
+update, `ThrustDamageAsync` and `ThrustDamageShapeCast`, and checks every flame cast the fix
+skips (fix on) or would skip (fix off) against the game's own Havok query: a skipped cast that
+would have damaged something is a violation. With `--scenario` it puts 18 static test rigs far
+from the world's ships, each with an ion thruster firing or idling at a target: a block of its own
+grid, an armor cube, a cargo container or a character, at several distances.
+It writes `damage.tsv` (every thruster damage dealt), `hits.tsv` (what the flames' queries found)
+and `targets.tsv` (the targets' health every 10 seconds).
+
+- `rig.py <world> --fix on|off [--scenario] [--replicate] [--disable] [--no-verify]`: an isolated
+  Magnetar server in a claimed test slot (`FLAME_SLOT`). `--replicate` marks every grid as seen
+  by a player: a server runs the flame checks every 100 frames only for grids near a connected
+  player, and every 3600 frames or never for the rest. `--disable` skips the damage path, the
+  most any fix could save.
+- `client.py <world> --fix on|off [...]`: the same on a headless offline Pulsar client, loaded
+  through the Remote plugin.
+- `compare.py <run A> <run B>`: target health, damage dealt and query hits of two scenario runs.
+- `ab.py <world> [--compare fix|disable] [--client] [--replicate] [--reps 5] [--cpus LIST]`:
+  interleaved timing runs, min and median per side.

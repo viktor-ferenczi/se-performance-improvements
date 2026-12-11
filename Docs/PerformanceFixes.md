@@ -371,6 +371,60 @@ seconds. Near the panels' peak output almost nothing passes. The rig is in `Tool
 Option `FixSolarPanel`, on by default in both plugins. The patch is applied only while the
 option is on.
 
+## Skipping empty thruster flame damage checks
+
+Wherever the game runs the server side (dedicated servers, offline games, the host of a
+multiplayer game), every flame of every working thruster checks for damage every 100 frames, idle
+thrusters included. Each check creates a Havok capsule along the flame and runs a penetration
+query with it on the main thread (`MyThrust.ThrustDamageShapeCast`). Almost always the flame
+touches nothing but its own grid, or a safe zone around it.
+
+The game deals damage from that query's hits to destroyable entities (characters, floating
+objects, ...) and to the blocks of grids, but only to blocks that intersect the flame's box
+(`DamageGrid`), never to the thruster itself. Voxels and safe zones take no flame damage. So the
+plugin first looks at what is near the flame: if no grid has a block in the flame's box and no
+other entity's AABB reaches into it, the query could not lead to any damage, and the plugin skips
+it, leaving the hit list empty as when the query finds nothing. Otherwise the game runs its query
+as before.
+
+The neighbors come from the pruning structure, but not per flame: its boxes are padded around
+anything that moved recently, so in a crowded parking area one flame's query returns over a hundred
+entities and costs more than the Havok query. A grid's thrusters check on the same frame, so the
+plugin makes one list of nearby entities per grid and frame and shares it between the flames. A new
+entity anywhere starts the lists over. Something that teleports next to a flame in the middle of a
+frame, after that grid's list was made, is seen at the flame's next check.
+
+A dedicated server runs these checks every 100 frames only for grids near a connected player.
+Grids no player sees check every 3600 frames or not at all (`MyTieredUpdateSystem`), which is why
+a server without players hardly spends any time here.
+
+Measured with the rig in `Tools/ThrusterDamage` (Linux, .NET 10, shared host, provisional),
+Safe Zone Space Test and Many Lifters Slowness, 13232 thrusters, 132 flame checks per frame:
+
+| ms per frame, min of 3 | Option off | Option on |
+|---|---|---|
+| Safe Zone, offline client: game update (`MySession.Update`) | 3.61 | 3.07 |
+| Safe Zone, offline client: flame damage checks | 0.83 | 0.31 |
+| Safe Zone, dedicated server: game update | 2.61 | 2.34 |
+| Safe Zone, dedicated server: flame damage checks | 0.57 | 0.32 |
+| Many Lifters, dedicated server: flame damage checks | 0.52 | 0.30 |
+
+With the damage checks turned off altogether the client's game update takes 2.89 ms, so the option
+saves about two thirds of what they cost. What is left is mostly the plugin's own look at the
+thruster's grid. The server runs were made with every grid marked as seen by a player. In Many
+Lifters the game update takes about 24 ms and varies more between runs than the saving.
+
+Correctness: the rig's probe repeats every query the plugin skips (or would skip, with the option
+off) and works out whether it would have damaged anything. That never happened, in over 3
+million skipped queries. A scenario of 18 thrusters, firing and idle, aimed at blocks of their own
+grid, armor, a container and characters at several distances, gives the same damage, target
+health and query hits with the option off and on, on a dedicated server and an offline client.
+Floating objects take the same path as characters. In both worlds more than 99.9% of the queries
+are skipped.
+
+Option `FixThrusterDamage`, on by default in both plugins. The patch is applied only while the
+option is on.
+
 ## Less frequent sync of block counts for limit checking
 
 Suppresses frequent calls to `MyPlayerCollection.SendDirtyBlockLimits`.

@@ -42,6 +42,7 @@ the code that implements them is organized.
 - Cache wind turbine atmosphere checks
 - Skip the landing gear and magnetic plate lock search while nothing they could lock to is near them (server, offline games and hosted multiplayer games)
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
+- Skip the thruster flame damage check's physics query while nothing it could damage is in the flame (server, offline games and hosted multiplayer games)
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
 - Cache the toolbar actions of large block groups while seated
 - Inventory changes recompute the grid mass of only the blocks whose inventory changed
