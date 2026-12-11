@@ -76,7 +76,7 @@ PROXIES_PROGRAM = (
     "List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>(); int runs = 0; int chars = 0; "
     "public Program() { Runtime.UpdateFrequency = UpdateFrequency.Update1; } "
     "public void Main(string argument) { if (++runs == 3) { GridTerminalSystem.GetBlocks(blocks); "
-    "foreach (var block in blocks) { chars += block.CustomName.Length; } } Echo(\"run \" + runs); }"
+    'foreach (var block in blocks) { chars += block.CustomName.Length; } } Echo("run " + runs); }'
 )
 
 PROBE_STEPS = {
@@ -90,7 +90,7 @@ FIRST_RUN_PROGRAM = (
     "List<int> list = new List<int>(); int runs = 0; "
     "public Program() { for (int i = 0; i < 2000; i++) { list.Add(i); } Runtime.UpdateFrequency = UpdateFrequency.Update1; } "
     "public void Main(string argument) { if (++runs == 1) { var start = DateTime.UtcNow; "
-    "while ((DateTime.UtcNow - start).TotalMilliseconds < FIRST_RUN_MS) { list.Reverse(); list.Sort(); } } Echo(\"run \" + runs); }"
+    'while ((DateTime.UtcNow - start).TotalMilliseconds < FIRST_RUN_MS) { list.Reverse(); list.Sort(); } } Echo("run " + runs); }'
 )
 
 TURNED_OFF = re.compile(r"PB player quota turned off PB .*?\((\d+)\) on .*\(tick (\d+)\)")
@@ -207,13 +207,23 @@ def main() -> int:
             check(results, bool(off), f"{case}: the heavy first runs turned PBs off ({len(off)})")
         elif case == "soft":
             check(results, len(off) == PB_COUNT, f"{case}: every PB turned off ({len(off)})")
-            check(results, min(gaps, default=3) >= 3, f"{case}: one PB per 3 frames at most (min gap {min(gaps, default=None)})")
+            check(
+                results,
+                min(gaps, default=3) >= 3,
+                f"{case}: one PB per 3 frames at most (min gap {min(gaps, default=None)})",
+            )
         else:
             # About 1.5 ms a PB: the 10 ms soft limit leaves a handful running
             on = PB_COUNT - len(off)
             check(results, 2 <= on <= 12, f"{case}: {on} PBs left running, about 10 ms worth")
-            check(results, len(soft) == len(turned), f"{case}: only the soft limit acted ({len(soft)} of {len(turned)})")
-            check(results, min(gaps, default=3) >= 3, f"{case}: one PB per 3 frames at most (min gap {min(gaps, default=None)})")
+            check(
+                results, len(soft) == len(turned), f"{case}: only the soft limit acted ({len(soft)} of {len(turned)})"
+            )
+            check(
+                results,
+                min(gaps, default=3) >= 3,
+                f"{case}: one PB per 3 frames at most (min gap {min(gaps, default=None)})",
+            )
 
     failed = not all(results)
     print("== RESULT", "FAIL" if failed else "PASS")
