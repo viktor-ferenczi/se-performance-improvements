@@ -129,3 +129,24 @@ Run it with and without a change (`--performance --option ...`) and compare the 
 trace adds the event overhead to the tick times, so use `--no-trace` for tick times alone. For
 timing runs use `--bench` (the machine to itself) and `--cpus` to pin the game to the performance
 cores, for example `--cpus 0-11` on a CPU whose cores 12 and up are efficiency cores.
+
+## Allocations
+
+Garbage per simulation tick (SE-2589), on an isolated Magnetar server (`rig.py`) or an offline
+headless Pulsar client (`client_test.py`), both .NET 10 (Interim). `probe-plugin` is a
+source-only plugin. Once the world is ready it skips `--warmup` ticks, measures `--ticks` ticks
+and writes `result.tsv` and per-600-tick `periods.tsv`: bytes allocated by the process and by
+the game thread alone, GCs per generation and GC pause time. The rigs print them per tick.
+`--trace N` then records a `dotnet-trace` gc-verbose profile for N seconds, and `AllocReport`
+ranks its allocation sites, split into the game thread and the rest with `--tid` (the probe logs
+the game thread's id).
+
+```bash
+ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label after [--vanilla] [--trace 30]
+PERFORMANCE=<other checkout> ALLOC_SLOT=<slot> python3 Tools/Allocations/rig.py <world> --label before
+ALLOC_SLOT=<slot> uv run --no-project --with httpx python3 Tools/Allocations/client_test.py <world> --label after
+dotnet run -c Release --project Tools/Allocations/AllocReport -- <results>/trace.nettrace --tid <id>
+```
+
+Allocation counts can share the machine with other tests; GC pause times are only comparable
+between runs on an otherwise idle machine (`--bench` on the server rig).

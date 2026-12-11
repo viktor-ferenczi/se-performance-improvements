@@ -43,11 +43,16 @@ namespace Shared.Patches
         private sealed class Candidates
         {
             public long Generation;
+            public long ValidUntil;
             public readonly List<MyAssembler> Assemblers = new List<MyAssembler>();
         }
 
         // Five seconds of simulation, then the walk runs again
         private const int LifetimeTicks = 5 * 60;
+
+        // Entries outlive their result, so a new walk refills the same lists. The cache drops
+        // only those of assemblers that stopped asking.
+        private const int KeepTicks = 60 * 60;
 
         private static readonly Cache<long, Candidates> Cache = new Cache<long, Candidates>(
             60 * 60
@@ -104,6 +109,7 @@ namespace Shared.Patches
             if (
                 !Cache.TryGetValue(__instance.EntityId, out var candidates)
                 || candidates.Generation != MyGridConveyorSystemPatch.Generation
+                || candidates.ValidUntil < Common.Plugin.Tick
             )
             {
                 // Let the game walk the network, the postfix captures the result
@@ -132,7 +138,19 @@ namespace Shared.Patches
 
             // The game leaves the reachable assemblers (all but the caller, friendly owners
             // only) in this static list. Its order is random, which does not matter here.
-            var candidates = new Candidates { Generation = MyGridConveyorSystemPatch.Generation };
+            // A stale entry is refilled in place: conveyor changes make this run often.
+            var reused = Cache.TryGetValue(__instance.EntityId, out var candidates);
+            if (reused)
+            {
+                candidates.Assemblers.Clear();
+            }
+            else
+            {
+                candidates = new Candidates();
+            }
+
+            candidates.Generation = MyGridConveyorSystemPatch.Generation;
+            candidates.ValidUntil = Common.Plugin.Tick + LifetimeTicks;
             foreach (var endpoint in MyAssembler.m_conveyorEndpoints)
             {
                 if (endpoint.CubeBlock is MyAssembler assembler)
@@ -141,7 +159,14 @@ namespace Shared.Patches
                 }
             }
 
-            Cache.Store(__instance.EntityId, candidates, LifetimeTicks);
+            if (reused)
+            {
+                Cache.Extend(__instance.EntityId, KeepTicks);
+            }
+            else
+            {
+                Cache.Store(__instance.EntityId, candidates, KeepTicks);
+            }
         }
 
         // Same choice as the game makes over its freshly walked list
