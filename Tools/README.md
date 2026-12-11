@@ -195,3 +195,26 @@ blacklists a contained grid, so the cache has changes to follow.
 - `client_test.py <world> --tag NAME [...]`: the same offline on a headless Pulsar client.
 - `ab.py <world> --name NAME [--runs 5] [--cpus ...] [--bench]`: interleaved off/on runs; per
   run the zone loop, emitter and main thread time per tick, then min and median per side.
+
+## InventoryMass
+
+Inventory mass updates (`FixInventoryMass`, SE-2598) on an isolated Magnetar server or an offline
+headless client, in a claimed test slot (`testing/parallel-test-work` in the workspace).
+
+- `probe-plugin` is a source-only plugin. It logs every 10 s the time spent in
+  `MyCubeGrid.UpdateInventoryMass` per tick and the main thread's busy time. With the option on
+  it compares, every `--every` ticks, the patch's mass properties of each ship with the game's
+  own computation from scratch, bit for bit. `--scenario` runs a fixed sequence instead: fill and
+  empty inventories, convert the largest static grid to a ship and back, a static grid joining a
+  shared inertia tensor, a pilot entering and leaving a cockpit (client only), and records the
+  mass state of every grid after each step.
+- `rig.py` (server) and `client_test.py` (offline client) start the game with this checkout's
+  plugin and the probe; `compare_steps.py` compares the scenario of an option-off run with an
+  option-on run; `ab.py` runs interleaved off/on timing runs and prints min and median.
+
+```bash
+MASS_SLOT=<slot> python3 Tools/InventoryMass/rig.py <world> --tag off --option FixInventoryMass=false --scenario
+MASS_SLOT=<slot> python3 Tools/InventoryMass/rig.py <world> --tag on --option FixInventoryMass=true --scenario
+python3 Tools/InventoryMass/compare_steps.py ~/.se-test/<task>-ds0/runs/off ~/.se-test/<task>-ds0/runs/on
+MASS_SLOT=<slot> python3 Tools/InventoryMass/ab.py <world> --name ab --runs 5 --cpus 0-3,12-15 [--convert] [--bench]
+```

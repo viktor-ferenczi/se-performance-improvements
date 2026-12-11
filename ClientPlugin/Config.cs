@@ -287,6 +287,16 @@ public class Config : IPluginConfig
     }
 
     [Checkbox(
+        label: "Inventory mass updates",
+        description: "An inventory change recomputes the mass of only the blocks whose inventory changed, not of every inventory block on the grid"
+    )]
+    public bool FixInventoryMass
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Separate stuck grids",
         description: "Pushes apart grids stuck inside each other after a collision, like a ship rammed into a station in a no-damage safe zone. Only in offline games and multiplayer games hosted by this client."
     )]

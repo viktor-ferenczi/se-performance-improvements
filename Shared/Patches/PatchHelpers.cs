@@ -270,6 +270,7 @@ namespace Shared.Patches
             MyInventoryVolumePatch.Update();
             MySessionUpdateComponentsPatch.Update();
             MyGridTerminalSystemSearchPatch.Update();
+            InventoryMassPatch.Update();
             ScriptRunner.Update();
             ScriptScheduler.Update();
             ScriptQuota.Update();

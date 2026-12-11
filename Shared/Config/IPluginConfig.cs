@@ -467,6 +467,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Disables the tracking of wheel trails on the server, where they are not needed (trails are only visual)
     bool FixWheelTrail { get; set; }
 
+    // Inventory mass updates of grids redo only the blocks whose inventory changed (SE-2598)
+    bool FixInventoryMass { get; set; }
+
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }
 
