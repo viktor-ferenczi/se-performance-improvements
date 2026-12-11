@@ -300,6 +300,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Ore detector data for mods",
+        description: "Gives mods such as Ore Detector GPS to Script the ores an ore detector found, so they don't read the voxels a second time. Does nothing until a mod asks."
+    )]
+    public bool OreDetectorModData
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Fix frequent memory allocations",
         description: "Optimizes frequent memory allocations in various parts of the game"
     )]

@@ -356,6 +356,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // overlapping quarters (SE-1607)
     bool FixOreDetector { get; set; }
 
+    // Serves the ore deposits of ore detectors to mods that ask, so they need no voxel scan of
+    // their own (SE-2666). Does nothing until a mod asks.
+    bool OreDetectorModData { get; set; }
+
     // Optimizes the MyPhysicsBody.RigidBody getter (needs restart)
     bool FixPhysics { get; set; }
 

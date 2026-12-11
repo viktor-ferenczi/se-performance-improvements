@@ -57,7 +57,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Network\ParkedStateGroups.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Network\PendingStateSyncPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OptionalPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\MyDepositQueryPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\MyOreDepositGroupPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreModData.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreQuery.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreQueryCells.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\PatchHelpers.cs" />

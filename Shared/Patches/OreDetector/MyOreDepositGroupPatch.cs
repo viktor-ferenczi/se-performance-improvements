@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using HarmonyLib;
 using Sandbox.Game.Entities.Cube;
@@ -15,8 +14,8 @@ namespace Shared.Patches
     // MyOreDepositGroup.UpdateDeposits queries the bounding box of the detection sphere in four
     // overlapping quarters, and MyDepositQuery reads every cell of them, corners included: about
     // twice the voxel storage reads of the sphere. The corners also put ore markers on the HUD up
-    // to 1.7 times the range away. This queries the box in quarters without overlap and skips
-    // the cells with no voxel within the range (OreQuery).
+    // to 1.7 times the range away. This queries the box in quarters without overlap, and
+    // MyDepositQueryPatch skips the cells with no voxel within the range (OreQuery).
     //
     // Only a game with a local player runs these queries, for the ore detectors of the grid the
     // player controls, so in practice this is client side. The query runs on worker threads, so
@@ -89,43 +88,6 @@ namespace Shared.Patches
                 __instance.m_onDepositQueryComplete
             );
             return false;
-        }
-
-        // DoWork calls OreQuery.ProcessCellInSphere instead of ProcessCell, which skips the cells
-        // outside the query's sphere
-        [HarmonyTranspiler]
-        [HarmonyPatch(typeof(MyDepositQuery), "ParallelTasks.IWork.DoWork")]
-        [EnsureCode("096ff731")]
-        private static IEnumerable<CodeInstruction> DoWorkTranspiler(
-            IEnumerable<CodeInstruction> instructions
-        )
-        {
-            var processCell = AccessTools.Method(
-                typeof(MyDepositQuery),
-                nameof(MyDepositQuery.ProcessCell)
-            );
-            var processCellInSphere = AccessTools.Method(
-                typeof(OreQuery),
-                nameof(OreQuery.ProcessCellInSphere)
-            );
-
-            var replaced = 0;
-            foreach (var instruction in instructions)
-            {
-                if (instruction.Calls(processCell))
-                {
-                    instruction.opcode = System.Reflection.Emit.OpCodes.Call;
-                    instruction.operand = processCellInSphere;
-                    replaced++;
-                }
-
-                yield return instruction;
-            }
-
-            if (replaced != 1)
-                throw new System.Exception(
-                    $"MyDepositQuery.DoWork: expected 1 call of ProcessCell, found {replaced}"
-                );
         }
     }
 }

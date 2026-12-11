@@ -29,6 +29,9 @@ namespace Shared.Patches
             this.wanted = wanted;
         }
 
+        // Whether the patch class is applied, as far as this helper knows
+        public bool IsActive => active;
+
         public bool Prepare()
         {
             active = wanted();
