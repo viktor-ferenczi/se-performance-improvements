@@ -189,6 +189,23 @@ behavior:
   Sorting the markers of a group compared their types with `Enum.CompareTo`, which boxes
   both values on every comparison. The sort now compares the numbers behind the enum.
 
+- **HUD location markers** (client). Every 10 ticks the antenna receiver registers each
+  marker again, and the HUD made a new list per marker and dropped the previous one. The
+  lists now come from a pool and go back to it.
+- **Localized texts.** `MyTexts.Get` turned the text into a string and ran the placeholder
+  regex over it on every call, though almost no text has a placeholder. Texts known to have
+  none are now returned right away; the check is redone after a language change.
+- **Scenario markers** (client). The HUD cut the first 13 characters of each marked entity's
+  name into a new string every frame to look for `MissionStart_`. It now compares in place.
+- **Thruster flame damage.** Each damage check made a new block list and boxed the flame
+  shapes on every set lookup. The list is reused and the set compares shape handles directly.
+- **Refineries.** Each finished batch made a new object builder per input ore only to name
+  the item type to remove. One builder per type is reused for that.
+- **Inventory volume.** Every inventory change boxed each item to look up its mass and
+  volume. The lookup now takes the item as it is.
+- **Session components.** Each tick walked the session components' sorted sets, and each walk
+  allocated its enumerator's stack. The walk now uses a copy made again only after a change.
+
 Two of the plugin's own patches allocated too: the linear target group refresh below made a
 delegate and a closure per grid it grouped, the largest single source on a server with many
 grids near turrets, and the master assembler cache made a new list each time it refreshed.

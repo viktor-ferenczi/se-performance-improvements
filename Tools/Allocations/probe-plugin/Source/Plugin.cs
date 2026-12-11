@@ -3,13 +3,22 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
+using System.Text;
 using System.Threading;
 using HarmonyLib;
+using Sandbox.Game;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Gui;
+using Sandbox.Game.Localization;
 using Sandbox.Game.World;
 using SpaceEngineers.Game.Entities.Blocks;
 using SpaceEngineers.Game.ModAPI.Ingame;
+using VRage;
+using VRage.Game;
 using VRage.Game.Entity;
+using VRage.Game.ModAPI;
 using VRage.Plugins;
 using VRage.Utils;
 
@@ -21,9 +30,11 @@ namespace AllocProbe;
 //   periods.tsv  one line per 600 ticks of the window
 //   result.tsv   the whole window
 //   probe.log    "world ready", "window open", "DONE", and the game thread's OS thread id
-//   state.tsv    at the end, the landing gears per lock mode and how many lock searches came
-//                back (MyLandingGear.FindBodyResult) and found something, to compare runs
-//                for behavior
+//   state.tsv    at the end, to compare runs for behavior: the landing gears per lock mode
+//                and how many lock searches came back (MyLandingGear.FindBodyResult) and
+//                found something; the total mass, volume and items of all block inventories
+//                and of the refineries' outputs; the thruster flame damage dealt; the HUD's
+//                location markers; and a hash of every localized text MyTexts.Get returns
 // Each line has the bytes allocated by the whole process and by the game thread alone, the
 // garbage collections per generation and the GC pause time, so they can be divided by the ticks.
 public class Plugin : IPlugin
@@ -163,11 +174,74 @@ public static class Probe
             }
         }
 
+        long inventories = 0,
+            mass = 0,
+            volume = 0,
+            items = 0,
+            refined = 0;
+        foreach (var entity in MyEntities.GetEntities())
+        {
+            if (entity is not MyCubeGrid grid)
+                continue;
+            foreach (var block in grid.GetFatBlocks())
+            {
+                for (var i = 0; i < block.InventoryCount; i++)
+                {
+                    if (block.GetInventory(i) is not MyInventory inventory)
+                        continue;
+                    inventories++;
+                    mass += inventory.CurrentMass.RawValue;
+                    volume += inventory.CurrentVolume.RawValue;
+                    items += inventory.GetItemsCount();
+                }
+
+                if (block is MyRefinery refinery && refinery.OutputInventory is MyInventory output)
+                    refined += output.CurrentMass.RawValue;
+            }
+        }
+
         var lines = "kind\tvalue\tcount\n";
         foreach (var pair in modes)
             lines += $"landing_gear\t{pair.Key}\t{pair.Value}\n";
+        lines += $"inventory\tcount\t{inventories}\ninventory\tmass_raw\t{mass}\n";
+        lines += $"inventory\tvolume_raw\t{volume}\ninventory\titems\t{items}\n";
+        lines += $"refinery\toutput_mass_raw\t{refined}\n";
+        lines += $"thrust_damage\tcalls\t{ThrustDamageCalls}\n";
+        lines += $"thrust_damage\tsum_milli\t{Interlocked.Read(ref ThrustDamageMilli)}\n";
+        lines += $"hud\tlocation_markers\t{MyHud.LocationMarkers?.MarkerEntities.Count ?? -1}\n";
+        lines += TextsHash();
         lines += $"gear_search\tresults\t{GearResults}\ngear_search\tfound\t{GearFound}\n";
         File.WriteAllText(Path.Combine(Dir, "state.tsv"), lines);
+    }
+
+    public static int ThrustDamageCalls;
+    public static long ThrustDamageMilli;
+
+    // Every text id of MySpaceTexts and MyCommonTexts through MyTexts.Get, twice: the second
+    // round returns what a cache returns. Both rounds must give the same texts.
+    private static string TextsHash()
+    {
+        var ids = new List<MyStringId>();
+        foreach (var type in new[] { typeof(MySpaceTexts), typeof(MyCommonTexts) })
+        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            if (field.FieldType == typeof(MyStringId))
+                ids.Add((MyStringId)field.GetValue(null));
+
+        ulong first = 14695981039346656037,
+            second = first;
+        foreach (var id in ids)
+            first = Fnv(first, MyTexts.Get(id).ToString());
+        foreach (var id in ids)
+            second = Fnv(second, MyTexts.Get(id).ToString());
+        return $"texts\tcount\t{ids.Count}\ntexts\thash\t{first:x16}\n"
+            + $"texts\tsecond_round_same\t{(first == second ? 1 : 0)}\n";
+    }
+
+    private static ulong Fnv(ulong hash, string text)
+    {
+        foreach (var c in text)
+            hash = (hash ^ c) * 1099511628211;
+        return (hash ^ 0xffff) * 1099511628211;
     }
 
     // The OS thread id, to tell the game thread's allocations in a trace from the workers'
@@ -207,5 +281,32 @@ public static class FindBodyResultPatch
         Interlocked.Increment(ref Probe.GearResults);
         if (PossibleAttachedEntity(__instance) != null)
             Interlocked.Increment(ref Probe.GearFound);
+    }
+}
+
+// Counts the thruster flame damage dealt to blocks and its sum
+[HarmonyPatch(
+    typeof(MySlimBlock),
+    nameof(MySlimBlock.DoDamage),
+    new[]
+    {
+        typeof(float),
+        typeof(MyStringHash),
+        typeof(bool),
+        typeof(MyHitInfo?),
+        typeof(long),
+        typeof(long),
+        typeof(bool),
+        typeof(MyStringHash?),
+    }
+)]
+public static class ThrustDamagePatch
+{
+    public static void Postfix(float damage, MyStringHash damageType)
+    {
+        if (damageType != MyDamageType.Thruster)
+            return;
+        Interlocked.Increment(ref Probe.ThrustDamageCalls);
+        Interlocked.Add(ref Probe.ThrustDamageMilli, (long)Math.Round(damage * 1000.0));
     }
 }

@@ -24,6 +24,7 @@
     <Compile Include="..\Shared\Tools\ProcStatus.cs" Link="Shared\Tools\ProcStatus.cs" />
     <Compile Include="..\Shared\Tools\RateLimiter.cs" Link="Shared\Tools\RateLimiter.cs" />
     <Compile Include="..\Shared\Tools\ReusedSnapshot.cs" Link="Shared\Tools\ReusedSnapshot.cs" />
+    <Compile Include="..\Shared\Tools\SortedSetSnapshot.cs" Link="Shared\Tools\SortedSetSnapshot.cs" />
     <Compile Include="..\Shared\Config\IPluginConfig.cs" Link="Shared\Config\IPluginConfig.cs" />
     <Compile Include="..\Shared\Config\ClusterPadding.cs" Link="Shared\Config\ClusterPadding.cs" />
     <!-- Its only game-dependent reference, Common.Logger, is stubbed in the test -->
