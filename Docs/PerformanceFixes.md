@@ -771,7 +771,7 @@ first 10 runs of a script instance the server made when it loaded the PB: at a w
 cluster handover or wake, or a paste. Many scripts set themselves up again over their first
 runs, and a step of that setup can take longer than the hard limit. On a cluster, a player's
 inventory script was stopped in step 3 of its setup when their base was woken from offline,
-while it ran fine afterwards (SE-2665). The constructor run counts as one of the 10. Neither the
+while it ran fine afterwards (SE-2665). The constructor and `Save()` runs count as two of the 10. Neither the
 soft limit nor the per-player quota counts these runs. A recompile, by the player or a mod,
 makes an instance without grace, so a script that is too slow cannot get more time by
 recompiling. Grace runs don't stack up in one frame: once one ran longer than `ScriptRunLimitMs`,

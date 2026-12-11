@@ -16,7 +16,7 @@ namespace Shared.Patches
     //
     // A PB loaded with a program, at world load, a cluster handover or wake, or a paste, makes a
     // new script instance, and many scripts set themselves up again over their first runs. The
-    // first RunGrace.GraceRuns runs of that instance, the constructor included, may run up to
+    // first RunGrace.GraceRuns runs of that instance, the constructor and Save included, may run up to
     // ScriptWakeRunLimitMs instead of ScriptRunLimitMs. The soft limit and the per-player quota do
     // not count them. An instance made by a recompile (the player's Recompile button or edited
     // program, a mod's Recompile) gets no grace, so a script that is too slow cannot get more time
