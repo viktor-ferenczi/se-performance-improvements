@@ -1535,8 +1535,11 @@ option is off, the detector isn't working, or the transpiler isn't applied yet).
 itself then.
 
 Why on by default, also on the server, where new fixes start off: until a mod asks, the option
-does nothing, not even the transpiler. Once the mod asks, it replaces the mod's own scan of the
-same cells with the game's own query code, or with no scan at all.
+does nothing, not even the transpiler. Once the mod asks, it saves the mod's scan wherever the
+game scans for the detector anyway. Where it doesn't (always on a dedicated server), the game's
+query costs about as much as the mod's own scan, slightly more: for a 250 m detector on Earth,
+33 ms of worker CPU per scan against the mod's 30 ms (minimum of 5 runs of 12 scans each, an
+8 vCPU VM).
 
 `OreQuery` ties each recorded sphere to the completion callback its query was started with, and
 removes it when the query completes. The pooled `MyDepositQuery` instances are shared with
