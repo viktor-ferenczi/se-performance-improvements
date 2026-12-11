@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
+using VRage.Game;
 
 namespace PbProbe;
 
@@ -11,6 +12,8 @@ namespace PbProbe;
 // for example "600:FixScriptProxies=false;900:recompile;1200:FixScriptProxies=true;1500:sighup".
 //   Name=value  sets that Performance config option in the running server, as Quasar does
 //   recompile   recompiles every PB with a program
+//   reload      closes every grid with a PB and adds it again with new entity ids, as a paste
+//               does, so the server makes new script instances (SE-2665)
 //   sighup      sends SIGHUP to the server: Magnetar saves the world and reloads its config
 public static class Steps
 {
@@ -44,6 +47,8 @@ public static class Steps
     {
         if (action == "recompile")
             return $"recompiled {Recompile()} PBs";
+        if (action == "reload")
+            return $"reloaded {Reload()} grids";
         if (action == "sighup")
         {
             System
@@ -63,6 +68,23 @@ public static class Steps
             .First(x => x.Item2 != null);
         property.SetValue(config, Convert.ChangeType(value, property.PropertyType));
         return $"{name} is {property.GetValue(config)}";
+    }
+
+    public static int Reload()
+    {
+        var grids = MyEntities
+            .GetEntities()
+            .OfType<MyCubeGrid>()
+            .Where(g => g.GetFatBlocks<MyProgrammableBlock>().Any())
+            .ToList();
+        foreach (var grid in grids)
+        {
+            var builder = (MyObjectBuilder_CubeGrid)grid.GetObjectBuilder();
+            grid.Close();
+            MyEntities.RemapObjectBuilder(builder);
+            MyEntities.CreateFromObjectBuilderAndAdd(builder, false);
+        }
+        return grids.Count;
     }
 
     public static int Recompile()

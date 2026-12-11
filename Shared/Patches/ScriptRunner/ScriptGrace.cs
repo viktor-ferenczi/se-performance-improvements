@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using HarmonyLib;
 using Sandbox.Game.Entities.Blocks;
+using Sandbox.Game.Multiplayer;
 using Shared.Config;
 using Shared.Plugin;
 using Shared.Tools;
@@ -71,12 +72,13 @@ namespace Shared.Patches
         {
             private static bool Prepare() => Patch.Prepare();
 
-            // The server instantiates a PB loaded with a program on its first update
+            // The server instantiates a PB loaded with a program once it is compiled. The game's
+            // condition, as the plugin's background compilation clears m_needsInstantiation here.
             [HarmonyPostfix]
             [HarmonyPatch(typeof(MyProgrammableBlock), nameof(MyProgrammableBlock.Init))]
             private static void InitPostfix(MyProgrammableBlock __instance)
             {
-                if (__instance.m_needsInstantiation)
+                if (Sync.IsServer && !string.IsNullOrEmpty(__instance.m_programData))
                     Grace.Loaded(__instance);
             }
 

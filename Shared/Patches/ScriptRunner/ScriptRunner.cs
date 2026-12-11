@@ -10,7 +10,6 @@ using HarmonyLib;
 using Sandbox;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Localization;
-using Sandbox.Game.World;
 using Sandbox.ModAPI.Ingame;
 using Shared.Config;
 using Shared.Plugin;
@@ -277,7 +276,16 @@ namespace Shared.Patches
 
             var ticks = Stopwatch.GetTimestamp() - __state.Start;
             if (__state.Grace)
-                ScriptGrace.Ran(__instance, __state.Instance, ticks > Ticks(LimitMs));
+            {
+                var limitMs = LimitMs;
+                var over = ticks > Ticks(limitMs);
+                ScriptGrace.Ran(__instance, __state.Instance, over);
+                if (over && __result == MyProgrammableBlock.ScriptTerminationReason.None)
+                    Common.Logger.Info(
+                        $"PB grace run of \"{__instance.CustomName}\" ({__instance.EntityId}) on \"{__instance.CubeGrid?.DisplayName}\": "
+                            + $"{1000.0 * ticks / Stopwatch.Frequency:0.0} ms, over the {Ms(limitMs)} ms limit per run (tick {Common.Plugin.Tick})"
+                    );
+            }
 
             // The time limit ends a run with InstructionOverflow once it is over the limit
             if (
@@ -290,7 +298,7 @@ namespace Shared.Patches
             var owner = __instance.OwnerId != 0 ? __instance.OwnerId : __instance.BuiltBy;
             Common.Logger.Info(
                 $"PB run limit stopped PB \"{__instance.CustomName}\" ({__instance.EntityId}) on \"{__instance.CubeGrid?.DisplayName}\" "
-                    + $"of player {owner} ({MySession.Static?.Players?.TryGetIdentity(owner)?.DisplayName}): "
+                    + $"of player {owner}: "
                     + $"the run took {1000.0 * ticks / Stopwatch.Frequency:0.0} ms, over the {1000.0 * __state.Ticks / Stopwatch.Frequency:0.#} ms limit per run"
                     + (__state.Grace ? " of a loaded script's first runs" : "")
                     + $" (tick {Common.Plugin.Tick})"
