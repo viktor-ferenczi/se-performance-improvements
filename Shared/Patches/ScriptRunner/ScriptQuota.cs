@@ -21,7 +21,8 @@ namespace Shared.Patches
     // first run of a script instance (ScriptRunner.FirstRun) pays for the JIT and the script's
     // setup, again after every world load, cluster handover, wake or paste, so its first
     // ScriptPlayerSoftLimitMs are not counted. The rest is, so a player's many heavy first runs
-    // in one frame still add up. Nor is the time the plugin spends making the PB proxy types of
+    // in one frame still add up. With ScriptWakeRunLimitMs, the grace runs of a loaded script
+    // (ScriptGrace) are not counted at all; the grace holds them to one heavy run per frame. Nor is the time the plugin spends making the PB proxy types of
     // the game classes a script meets (ScriptProxies.EmitTicks), once per class and process.
     // Between frames the runs are added up by the PB's owner, or its builder if it has no owner;
     // PBs with neither share one bucket. A player over ScriptPlayerHardLimitMs in a frame gets
@@ -203,7 +204,8 @@ namespace Shared.Patches
             private static bool Prepare() => Patch.Prepare();
 
             // A run nested in another (TryRun) is part of the outer run's time, __state is 0 for it.
-            // A script's first run starts the clock ScriptPlayerSoftLimitMs late.
+            // A grace run (ScriptGrace) is not counted either. A script's first run starts the clock
+            // ScriptPlayerSoftLimitMs late.
             [HarmonyPrefix]
             [HarmonyPatch(typeof(MyProgrammableBlock), "ExecuteCode")]
             private static void ExecuteCodePrefix(MyProgrammableBlock __instance, out long __state)
@@ -214,7 +216,9 @@ namespace Shared.Patches
                     return;
                 }
                 ScriptProxies.EmitTicks = 0;
-                if (ScriptRunner.FirstRun(__instance))
+                if (ScriptGrace.InGrace(__instance))
+                    __state = 0;
+                else if (ScriptRunner.FirstRun(__instance))
                     __state = Stopwatch.GetTimestamp() + Ticks(Config.ScriptPlayerSoftLimitMs);
                 else
                     __state = Stopwatch.GetTimestamp();

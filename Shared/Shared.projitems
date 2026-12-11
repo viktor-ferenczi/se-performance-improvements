@@ -91,6 +91,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\ScriptRunner.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\ScriptWrites.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\ScriptQuota.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\ScriptGrace.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\ScriptScheduler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\ScriptStandIns.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\StandIn.cs" />
@@ -146,6 +147,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\SortedSetSnapshot.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PlayerQuota.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RunQueue.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\RunGrace.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WorkerPool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RewriterIdentity.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\CompilationQueue.cs" />

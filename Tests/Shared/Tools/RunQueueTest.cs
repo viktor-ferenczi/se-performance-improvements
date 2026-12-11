@@ -113,6 +113,42 @@ public class RunQueueTest
         Assert.Equal(11, result.UsedTicks);
     }
 
+    [Fact]
+    public void HeldRunsWaitWithoutCountingAsPassedOver()
+    {
+        var pbs = Make(3, 1);
+        AddAll(pbs);
+
+        // SE-2665: held once the first run of the drain has run
+        var result = queue.Drain(0, 100, Run, () => now, hold: _ => now > 0);
+
+        Assert.Equal(1, result.Ran);
+        Assert.Equal(3, result.Due);
+        Assert.Equal(0, result.MaxWait);
+        Assert.Equal(2, queue.Count);
+        Assert.Equal(1, pbs.Count(pb => pb.Runs.Count == 1));
+
+        // Not held: both run in the next drain, the first ones as their flags came
+        result = Drain(100);
+        Assert.Equal(2, result.Ran);
+        Assert.All(pbs, pb => Assert.Equal(new[] { 1 }, pb.Runs));
+    }
+
+    [Fact]
+    public void HeldFirstRunDoesNotCountAsTheFirst()
+    {
+        var pbs = Make(2, 1);
+        AddAll(pbs);
+        var held = pbs[0];
+
+        // The run after a held one is still the drain's first, which always starts
+        var result = queue.Drain(10, 5, Run, () => now, hold: pb => pb == held);
+
+        Assert.Equal(1, result.Ran);
+        Assert.Empty(held.Runs);
+        Assert.Single(pbs[1].Runs);
+    }
+
     // Hands out increasing numbers, so equal waits keep the order the runs were added in
     private sealed class InOrder : Random
     {

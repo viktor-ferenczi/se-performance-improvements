@@ -42,6 +42,7 @@
     <Compile Include="..\Shared\Tools\TypePrecompiler.cs" Link="Shared\Tools\TypePrecompiler.cs" />
     <Compile Include="..\Shared\Tools\JitRecorder.cs" Link="Shared\Tools\JitRecorder.cs" />
     <Compile Include="..\Shared\Tools\RunQueue.cs" Link="Shared\Tools\RunQueue.cs" />
+    <Compile Include="..\Shared\Tools\RunGrace.cs" Link="Shared\Tools\RunGrace.cs" />
     <Compile Include="..\Shared\Tools\PlayerQuota.cs" Link="Shared\Tools\PlayerQuota.cs" />
     <Compile Include="..\Shared\Tools\WorkerPool.cs" Link="Shared\Tools\WorkerPool.cs" />
     <Compile Include="..\Shared\Patches\ScriptRunner\ScriptEligibility.cs" Link="Shared\Patches\ScriptEligibility.cs" />

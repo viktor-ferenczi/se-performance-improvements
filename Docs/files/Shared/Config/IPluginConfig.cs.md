@@ -34,7 +34,7 @@ Most are `bool`. The exception is the Havok physics thread count, which is a `Ha
 | `FixSafeZone` / `FixSafeAction` | Properties | Cache safe-zone membership and action-allowed results. |
 | `FixConveyor` | Property | Cache conveyor network reachability lookups. |
 | `FixAccess` / `FixTerminal` | Properties | Cache block access rights and PB access checks. |
-| `FixScriptCounter` / `ScriptRunLimitMs` / `ScriptSoftLimitMs` | Properties | Per-thread PB instruction counter (needs restart, applied by the Preloader), the hard time limit per PB run in ms, and the soft limit that stops a script slower than it in 3 runs in a row. |
+| `FixScriptCounter` / `ScriptRunLimitMs` / `ScriptSoftLimitMs` / `ScriptWakeRunLimitMs` | Properties | Per-thread PB instruction counter (needs restart, applied by the Preloader), the hard time limit per PB run in ms, the soft limit that stops a script slower than it in 3 runs in a row, and the hard limit of the first 10 runs of a script the server loaded (see `ScriptGrace`). |
 | `ScriptPlayerQuota` / `ScriptPlayerSoftLimitMs` / `ScriptPlayerHardLimitMs` / `ScriptPlayerQuotaExemptAdmins` | Properties | Per-player PB time quota per frame (`ScriptPlayerQuotaMode` Off, Report, Enforce): turns off a player's most expensive PBs until the rest fits over the hard limit, or the most expensive one over the soft limit in 3 frames in a row. See `ScriptQuota`. |
 | `FixScriptProxies` | Property | Gives the PB scripts that may run on a worker thread proxies behind their roots, with the policy of `ScriptPolicyTable.cs` for every game member they call. |
 | `FixScriptScheduler` / `ScriptFrameBudgetMs` | Properties | PB time budget per frame in ms; the scheduled runs over it wait for later frames. |

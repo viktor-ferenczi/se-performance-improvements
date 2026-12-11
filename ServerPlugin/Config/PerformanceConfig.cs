@@ -623,6 +623,18 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = 100f;
 
+    [FloatOption(
+        0.1f,
+        1000f,
+        "Longest time each of the first 10 runs of a script the server loaded may take, in milliseconds: after a world load, a cluster handover or wake, or a paste, many scripts set themselves up again. Not for a recompile. The per-player limits do not count these runs, and once one of them ran over the limit above in a frame, the others that can wait are held to a later frame. Off at or under the limit above. Needs the per-thread instruction counter",
+        Parent = "scripts"
+    )]
+    public float ScriptWakeRunLimitMs
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 500f;
+
     [EnumOption(
         "Per-player programmable block time quota: Off does nothing; Report logs the PBs it would turn off; Enforce turns off a player's most expensive PBs of the frame when all their PBs together run longer than the limits below. The PB's detailed info says why and the owner gets a chat message. NPCs are not limited. Needs the per-thread instruction counter",
         Parent = "scripts"

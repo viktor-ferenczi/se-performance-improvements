@@ -284,6 +284,7 @@ namespace Shared.Patches
             ScriptRunner.Update();
             ScriptScheduler.Update();
             ScriptQuota.Update();
+            ScriptGrace.Update();
             ScriptRoots.Update();
             ScriptStandIns.Update();
             Jit.MethodPrecompiler.Update();

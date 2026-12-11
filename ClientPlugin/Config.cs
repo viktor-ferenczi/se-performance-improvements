@@ -624,6 +624,22 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = 100f;
 
+    [Slider(
+        0.1f,
+        1000f,
+        0.1f,
+        SliderAttribute.SliderType.Float,
+        label: "Run time limit after loading",
+        description: "Longest time each of the first 10 runs of a script the game loaded may take: after a world load or a paste, many scripts set themselves up again. Not for a recompile. The per-player limits do not count these runs, and once one of them ran over the per-PB limit in a frame, the others that can wait are held to a later frame. Off at or under the per-PB hard limit. Needs the per-thread PB instruction counter.",
+        enabledBy: nameof(FixScriptCounter),
+        unit: "ms"
+    )]
+    public float ScriptWakeRunLimitMs
+    {
+        get;
+        set => SetField(ref field, value);
+    } = 500f;
+
     [Dropdown(
         label: "Per-player limit mode",
         description: "Per-player programmable block time quota. Off does nothing. Report logs the PBs it would turn off. Enforce turns off a player's most expensive PBs of the frame when all their PBs together run longer than the limits below. NPCs are not limited. Needs the per-thread PB instruction counter.",

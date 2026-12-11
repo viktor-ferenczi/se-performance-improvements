@@ -762,7 +762,28 @@ on a server where no mod script was ever compiled.
 `ScriptRunLimitMs` (0.1 to 1000 ms in steps of 0.1, default 100) is the hard limit. It replaces the game's 3 s
 wall clock limit per run while `FixScriptCounter` is on. A script over it is stopped in the
 middle of the run like one over the instruction limit, with a message that names the limit,
-and stays stopped until it is recompiled, as in the game.
+and stays stopped until it is recompiled, as in the game. Every such stop is logged with the PB,
+its grid and owner, the run's time and the limit (`PB run limit stopped PB ...`). The prepatch
+makes the limit per thread too, and the plugin sets it before every run.
+
+`ScriptWakeRunLimitMs` (0.1 to 1000 ms in steps of 0.1, default 500) is the hard limit of the
+first 10 runs of a script instance the server made when it loaded the PB: at a world load, a
+cluster handover or wake, or a paste. Many scripts set themselves up again over their first
+runs, and a step of that setup can take longer than the hard limit. On a cluster, a player's
+inventory script was stopped in step 3 of its setup when their base was woken from offline,
+while it ran fine afterwards (SE-2665). The constructor and `Save()` runs count as two of the 10. Neither the
+soft limit nor the per-player quota counts these runs. A recompile, by the player or a mod,
+makes an instance without grace, so a script that is too slow cannot get more time by
+recompiling. Grace runs don't stack up in one frame: once one ran longer than `ScriptRunLimitMs`,
+the other grace runs that can wait are held to a later frame. Those are the creation of a loaded
+PB's instance and, with `FixScriptScheduler`, the runs from the update frequency; runs from
+timers, buttons, other scripts and mods keep their grace. So waking 20 PBs with heavy setup
+costs 20 frames of one heavy run each, not one frame of 20. Grace runs run on the main thread.
+Each grace run over `ScriptRunLimitMs` is logged (`PB grace run of ...`), which shows the admin
+which scripts need it and how much. Set it at or below `ScriptRunLimitMs` to turn it off.
+
+`Tools/PbProfile/grace_test.py` tests it on an isolated Magnetar server, and the cluster's
+`Test/pb_wake_grace_scenario.py` after a real handover and wake.
 
 `ScriptSoftLimitMs` (0.1 to 100 ms, default 10) is the soft limit. It is checked after each run,
 against the time of the script's own code, without the game's work before it such as the
@@ -792,7 +813,9 @@ big scripts on their own, and fleets of small ones whose first runs fell in cons
 The allowance is the soft limit, what a player may spend every frame anyway, so a new option is
 not needed and raising the soft limit raises it too. Exempting the whole first run would let
 every handover or paste cost a frame up to `ScriptRunLimitMs` per PB unchecked, so a player
-whose many PBs all start heavy in the same frame still gets them turned off.
+whose many PBs all start heavy in the same frame still gets them turned off. The grace runs of
+a loaded script (`ScriptWakeRunLimitMs`) are not counted at all; they are held to one heavy run
+per frame instead.
 
 The time the plugin spends making the proxy types of `FixScriptProxies` is not counted either.
 A proxy type is made the first time any script on the server meets a game class, in whatever
@@ -854,7 +877,8 @@ wait, and the PB time per frame.
 
 `ScriptThreadCountMode` (Auto or Manual) and `ScriptThreadCount` set how many threads run
 PB scripts, the main thread included; Auto takes the automatic physics thread count. Only
-scripts with proxies (`FixScriptProxies`, below) run on a worker thread. With the proxies on
+scripts with proxies (`FixScriptProxies`, below) run on a worker thread, and not while they
+are in their grace runs (`ScriptWakeRunLimitMs`), which may have to be held. With the proxies on
 and more than one thread, the queue first runs the other scripts on the main thread, then
 the scripts with proxies in a parallel phase on all the threads, each thread with a budget
 of its own. The main thread does nothing else meanwhile. Two PBs of one logical grid group

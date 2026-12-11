@@ -1,5 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Threading;
@@ -133,5 +135,99 @@ public class IlInjectorPrepatchTest
         );
         field.SetValue(null, 1234L);
         Assert.Equal(1234L, field.GetValue(null));
+    }
+
+    // The plugin's way to the per-thread limit: compiled field access, see ScriptRunner
+    private static (Func<long> Get, Action<long> Set) LimitOf(Type injector)
+    {
+        var field = injector.GetField(
+            "m_maxAllowedTicks",
+            BindingFlags.NonPublic | BindingFlags.Static
+        );
+        Assert.True(field.IsDefined(typeof(ThreadStaticAttribute), false));
+        var value = Expression.Parameter(typeof(long));
+        return (
+            Expression.Lambda<Func<long>>(Expression.Field(null, field)).Compile(),
+            Expression
+                .Lambda<Action<long>>(
+                    Expression.Assign(Expression.Field(null, field), value),
+                    value
+                )
+                .Compile()
+        );
+    }
+
+    // SE-2665: each thread has its own limit, so ScriptRunner sets it before every run
+    [Fact]
+    public void TimeLimitIsPerThread()
+    {
+        var injector = LoadPatched();
+        if (injector == null)
+            return;
+
+        var (get, set) = LimitOf(injector);
+        long seen = -1,
+            kept = -1;
+        var thread = new Thread(() =>
+        {
+            set(1234L);
+            var other = new Thread(() =>
+            {
+                seen = get();
+                set(5678L);
+            });
+            other.Start();
+            other.Join();
+            kept = get();
+        });
+        thread.Start();
+        thread.Join();
+
+        // A thread that did not load the type starts at 0
+        Assert.Equal(0L, seen);
+        Assert.Equal(1234L, kept);
+    }
+
+    // A run block with the time check on stops at the calling thread's limit
+    [Fact]
+    public void TimeLimitStopsAtTheThreadsLimit()
+    {
+        var injector = LoadPatched();
+        if (injector == null)
+            return;
+
+        var (_, set) = LimitOf(injector);
+        var begin = injector.GetMethod("BeginRunBlock");
+        var count = (Action)
+            Delegate.CreateDelegate(typeof(Action), injector.GetMethod("CountInstructions"));
+
+        // Milliseconds until the block was stopped, -1 if it ran out its 200 ms
+        double Run(double limitMs)
+        {
+            double stoppedAfter = -1;
+            var thread = new Thread(() =>
+            {
+                set((long)(limitMs * Stopwatch.Frequency / 1000));
+                var handle = (IDisposable)
+                    begin.Invoke(null, new object[] { int.MaxValue, 10000, true });
+                var watch = Stopwatch.StartNew();
+                try
+                {
+                    while (watch.ElapsedMilliseconds < 200)
+                        count();
+                }
+                catch (Exception e) when (e.GetType().Name == "ScriptOutOfTimeException")
+                {
+                    stoppedAfter = watch.Elapsed.TotalMilliseconds;
+                }
+                handle.Dispose();
+            });
+            thread.Start();
+            thread.Join();
+            return stoppedAfter;
+        }
+
+        Assert.InRange(Run(20), 19, 150);
+        Assert.Equal(-1, Run(1000));
     }
 }
