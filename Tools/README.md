@@ -231,35 +231,23 @@ MASS_SLOT=<slot> python3 Tools/InventoryMass/ab.py <world> --name ab --runs 5 --
 
 ## OreDetector
 
-Checks the ore detector query within the range (SE-1607) and the ore GPS lines (SE-2607) in
-game, with `probe-plugin` (source-only plugin, Id `ore-probe`) and a world with Earth and
-procedural asteroids, such as a Star System start.
+Checks the ore detector query within the range (SE-1607) in game, with `probe-plugin`
+(source-only plugin, Id `ore-probe`) and a world with Earth and procedural asteroids, such as a
+Star System start.
 
-- `client_test.py` loads the world offline on a headless Pulsar client. At six Earth spots and
-  an asteroid it runs fresh ore detector queries with `FixOreDetector` off and on, at 50, 150
-  and 250 m, and compares the deposit cells, the cells read and the job time (`compare.tsv`).
-  It also checks a rotated asteroid, then builds an ore detector: with `OreDetectorGps` off
-  (the default) setting its N must change nothing; then it turns the option on and checks the
-  GPS lines, their period, the copy button, the mod storage and the trimming. At the end it
-  prints the minimum and median job CPU per query of each spot and range. For timing,
-  `--reps N` repeats each query N times with vanilla and patched interleaved, `--timing-only`
-  skips the other checks, `--bench` takes the machine through `run-bench.sh`, and
-  `--taskset CPUS` pins the client.
-- `mp_test.py` runs a Magnetar server with DirectTransport and the server plugin
-  (`OreDetectorGps` on) and the same client joining it with the client plugin (option left
-  off). The server builds three detectors, the client checks the lines it gets, sets one
-  detector's slider, presses the copy button, and is refused on a detector it has no access
-  to. A PB on the server copies a detector's custom info into its custom data, which must hold
-  the same lines.
+`client_test.py` loads the world offline on a headless Pulsar client. At six Earth spots and an
+asteroid it runs fresh ore detector queries with `FixOreDetector` off and on, at 50, 150 and
+250 m, and compares the deposit cells, the cells read and the job time (`compare.tsv`). It also
+compares the two on a rotated asteroid. It prints PASS or FAIL lines and exits 1 on a failure, then the minimum and median job CPU per
+query of each spot and range. For timing, `--reps N` repeats each query N times with vanilla
+and patched interleaved, `--timing-only` skips the other checks, `--bench` takes the machine
+through `run-bench.sh`, and `--taskset CPUS` pins the client.
 
 ```bash
 ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world>
 ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world> \
     --reps 5 --timing-only --bench --taskset 0-11
-ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/mp_test.py <world> [earth1]
 ```
-
-Both print PASS or FAIL lines and exit 1 on a failure.
 
 ## LandingGear
 

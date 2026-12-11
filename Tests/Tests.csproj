@@ -31,7 +31,6 @@
     <!-- Its only game-dependent reference, Common.Logger, is stubbed in the test -->
     <Compile Include="..\Shared\Patches\OptionalPatch.cs" Link="Shared\Patches\OptionalPatch.cs" />
     <Compile Include="..\Shared\Patches\OreDetector\OreQueryCells.cs" Link="Shared\Patches\OreQueryCells.cs" />
-    <Compile Include="..\Shared\Patches\OreDetector\OreGpsList.cs" Link="Shared\Patches\OreGpsList.cs" />
     <Compile Include="..\Shared\Patches\Network\ParkedStateGroups.cs" Link="Shared\Patches\ParkedStateGroups.cs" />
     <Compile Include="..\Shared\Tools\CompilationQueue.cs" Link="Shared\Tools\CompilationQueue.cs" />
     <Compile Include="..\Shared\Tools\PerformanceStorage.cs" Link="Shared\Tools\PerformanceStorage.cs" />
