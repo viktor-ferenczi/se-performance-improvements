@@ -26,13 +26,13 @@ namespace Shared.Patches
     [SuppressMessage("ReSharper", "InconsistentNaming")]
     [SuppressMessage("ReSharper", "UnusedMember.Local")]
     [SuppressMessage("ReSharper", "UnusedType.Global")]
-    public static class MyLandingGearPatch
+    public static class MyLandingGearPatchForMemory
     {
         private static IPluginConfig Config => Common.Config;
 
         // Applied only while the option is on, see OptionalPatch
         private static readonly OptionalPatch Optional = new OptionalPatch(
-            typeof(MyLandingGearPatch),
+            typeof(MyLandingGearPatchForMemory),
             () => Config.Enabled && Config.FixMemory
         );
 
@@ -78,8 +78,14 @@ namespace Shared.Patches
         [HarmonyPrefix]
         [HarmonyPatch("FindBodyParallel")]
         [EnsureCode("6be58891")]
-        private static bool FindBodyParallelPrefix(MyLandingGear __instance)
+        private static bool FindBodyParallelPrefix(MyLandingGear __instance, bool __runOriginal)
         {
+            // FixLandingGear's prefix runs first and may have skipped this search already
+            if (!__runOriginal)
+            {
+                return false;
+            }
+
             if (!Config.Enabled || !Config.FixMemory)
             {
                 return true;

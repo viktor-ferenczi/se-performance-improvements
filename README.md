@@ -40,6 +40,7 @@ the code that implements them is organized.
 - Cache safe zone checks (`IsSafe`, `IsActionAllowed`, optimized `IsOutside`), and let safe zones check the entities inside them without looking each one up every tick
 - Skip the sound emitter updates of blocks on dedicated servers, which play no sound
 - Cache wind turbine atmosphere checks
+- Skip the landing gear and magnetic plate lock search while nothing they could lock to is near them (server, offline games and hosted multiplayer games)
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
 - Cache the toolbar actions of large block groups while seated

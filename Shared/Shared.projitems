@@ -44,7 +44,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyRefineryPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyInventoryVolumePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MySessionUpdateComponentsPatch.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyLandingGearPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyLandingGearPatchForMemory.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyPlayerCollectionPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MyReplicationServerPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Memory\MySessionComponentSmartUpdaterPatch.cs" />
@@ -67,6 +67,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\StuckInVoxelPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\InventoryMassPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Projection\MyEntityPatchForProjection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\LandingGear\MyLandingGearPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\SafeZone\MySafeZonePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\SafeZone\MySessionComponentSafeZonesPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\SafeZone\SafeZoneLoopPatch.cs" />

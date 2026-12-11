@@ -320,6 +320,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches the result of MyWindTurbine.IsInAtmosphere
     bool FixWindTurbine { get; set; }
 
+    // Skips the landing gear lock search while nothing the gear could lock to is near it
+    bool FixLandingGear { get; set; }
+
     // Drops changes of a solar panel's output smaller than SolarPanelThresholdPercent, so the
     // power network recomputes its distribution less often
     bool FixSolarPanel { get; set; }

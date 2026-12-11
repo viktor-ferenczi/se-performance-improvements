@@ -287,6 +287,62 @@ safely be cached for a few seconds.
 
 [Support ticket](https://support.keenswh.com/spaceengineers/pc/topic/24209-performance-cache-the-result-of-mywindturbine-isinatmosphere)
 
+## Skipping idle landing gear lock searches
+
+Every working landing gear and magnetic plate that is not locked looks for something to lock to
+every 10 ticks wherever the game runs the server side: on dedicated servers, offline games and
+hosted multiplayer games. `MyLandingGear.FindBodyParallel` queues one Havok box penetration query
+per lock dummy, and the game runs these queries at the start of the next physics step. Almost all
+of them find nothing, again and again, for gears on parked ships far from anything they could
+lock to. The SE-2588 profiles showed 0.78 ms per tick of main thread time in these queries in the
+"Safe Zone Space Test" world (706 grids, 1202 landing gears) and 0.85 ms in "Many Lifters
+Slowness".
+
+The plugin keeps an answer per gear: whether anything it could lock to reaches into its lock
+boxes. While the answer is "nothing", the query is skipped. Without a body in the boxes the query
+could not find one, so the gear sees an empty result as before, and `LockMode`, ReadyToLock and
+auto-lock change on the same update as without the plugin.
+
+An answer is made by looking at what the game's pruning structure lists near the lock boxes. The
+gear's own grid, characters and safe zones are never lock targets. Another grid counts only if one
+of its blocks reaches into a box (with 0.5 m to spare), because ships parked side by side overlap
+in their bounding boxes but not in their blocks. Grids with doors or target dummies count within
+2.5 m and grids with pistons within the longest piston extension, since their subparts have
+collision of their own outside the blocks' cells. Anything else, like voxels or floating objects,
+counts if its bounding box reaches into a box.
+
+An answer holds until something changes near the gear. Space is divided into 32 m cubes, and
+every entity move the game reports to its pruning structure, every entity added to the scene and
+every block added to a grid marks the cubes it covers. An answer is dropped once a cube around
+the gear (as far as the largest reach) was marked after it was made. Until nothing moved near the
+gear for a second, the gear runs the game's query without the plugin making a new answer. So
+gears on moving ships, or next to them, cost what they cost before. Characters are left out:
+they are never lock targets.
+
+Option `FixLandingGear`, on by default in both plugins. The patches are applied only while the
+option is on. Mods and plugins that read or lock gears through `IMyLandingGear` (AutoDock, for
+example) see the same lock modes.
+
+Measured on Linux (.NET 10) on a dedicated server, main thread time per frame, not on an
+exclusive host (provisional):
+
+| World | Searches skipped | `ExecuteParallelRayCasts` off → on | `MySession.Update` off → on |
+|---|---|---|---|
+| Safe Zone Space Test | 100% | 0.65–0.70 → 0.04 ms | 2.33–2.68 → 1.60 ms |
+| Many Lifters Slowness | 99.7% | 0.63–0.71 → 0.08 ms | 27.1–27.7 → 26.3 ms |
+| Safe Zone, every ship pushed every second | 0% | 0.60–0.64 → 0.61 ms | 29.4–31.9 → 30.5–30.7 ms |
+
+The plugin's own check costs 0.015 ms per frame in the first two worlds. The last row is the worst
+case: everything moves all the time, nothing can be skipped, and the check costs 0.11 ms per frame
+more than the game's queuing alone. The difference in the whole update is below the run-to-run
+noise there.
+
+The rig in `Tools/LandingGear` repeats every skipped search as a synchronous Havok query with the
+game's own lock target test, at the moment the game would have run it, and logs it if that query
+finds a lock target. It also pastes static cubes into the lock boxes of sleeping ships with
+auto-lock on and off, unlocks them and removes the cubes again, and compares the lock mode trace
+of every gear with the option off and on.
+
 ## Fewer solar panel output updates
 
 Every change of a solar panel's `MaxOutput` raises `OnProductionChanged`, which makes the

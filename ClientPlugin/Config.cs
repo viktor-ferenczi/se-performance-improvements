@@ -214,6 +214,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Skip idle landing gear lock searches",
+        description: "Skips the landing gear and magnetic plate lock search while nothing they could lock to is near them"
+    )]
+    public bool FixLandingGear
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Fewer solar panel output updates",
         description: "Drops changes of a solar panel's output smaller than the threshold below, so the power network recomputes its distribution less often. Turning on and going dark still count at once."
     )]
