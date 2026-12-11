@@ -322,6 +322,37 @@ works, but game code compiled before that may have inlined the small broadcaster
 the fix listens to, so a restart is the safe way. Applies to Legacy and Interim, all OSes, the
 dedicated server and offline or hosted games (multiplayer clients run the same antenna updates).
 
+## State sync of objects a client is still loading
+
+The server keeps a queue of dirty state groups for each client (inventories, terminal
+properties, positions), ordered by when each is due. Every tick
+`MyReplicationServer.FilterStateSync` takes the due entries off the queue and sends them, but
+skips the ones whose object the client has not finished creating yet
+(`MyReplicableClientData.IsPending`). It puts those back into the queue, due again after one to
+two send intervals, for as long as they are dirty.
+
+A client that comes into range of a large base gets thousands of new objects at once and takes
+10 to 20 seconds to confirm them all. In the meantime their state groups go round the queue
+again and again without being sent: about 16 thousand entries for the 20 thousand block base of
+"Conveyor Test Heavy". With 6 clients flying around that base, `FilterStateSync` took 4.7 ms
+per tick on average while some client was loading it and 1.6 ms otherwise. Five clients joining
+at once dropped the server to 46 updates per second.
+
+With **FixPendingStateSync** (on by default) the server sets those entries aside per client and
+object, and queues them again as soon as the client confirms the object, the same way the game
+requeues an entry it took. So the dirty state of every object a client has is in its queue,
+as without the option. Entries of objects the client has are sent as before, and the rest of
+`FilterStateSync` is the game's code. It also reuses one list per call instead of taking a new
+one from the pool every time and never returning it. In the same test `FilterStateSync` took
+2.5 ms per tick while clients were loading the base and 0.9 ms otherwise, the server sent about
+as many state syncs per tick (313 against 339 while loading, 211 against 213 otherwise), and no
+state group of a loaded object was left out of the queue with the option off or on. The rig's
+check that looks at every tick while 6 clients arrive at the base together found none either,
+in 15 arrivals with the option on and 3 with it off.
+
+It runs on dedicated servers and in hosted multiplayer games. Turning the option off puts the
+entries set aside back into the game's queue. The rig is `Tools/PendingStateSync`.
+
 ## Caching the result of wind turbine atmosphere checks
 
 Since the result of `MyWindTurbine.IsInAtmosphere` does not change often, it can

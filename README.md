@@ -51,6 +51,8 @@ the code that implements them is organized.
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups, landing gear searches, inventory transfers, replication, block name search, HUD markers)
 - Linear instead of quadratic refresh of turret target groups
 - Refresh radio antennas' broadcaster and receiver sets only when something in range changed
+
+- Players arriving at a large base: the server no longer keeps going over the state of the blocks they are still loading (dedicated servers and hosted multiplayer games)
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits
 - Optional PB time quota per player: turns off a player's most expensive PBs when all their PBs together run too long in a frame (needs the per-thread PB instruction counter)

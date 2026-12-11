@@ -269,6 +269,8 @@
     <Publicize Include="VRage.Platform.Windows"/>
     <Publicize Include="VRage.Render"/>
     <Publicize Include="VRage.Scripting"/>
+    <Publicize Include="VRage"/>
+    <Publicize Include="VRage.Library"/>
     <DoNotPublicize Include="Sandbox.Game:Sandbox.Game.Entities.MyEntities.OnEntityAdd"/>
     <DoNotPublicize Include="Sandbox.Game:Sandbox.Game.Entities.MyEntities.OnEntityRemove"/>
     <DoNotPublicize Include="Sandbox.Game:Sandbox.Game.Entities.MyCubeGrid.OnStaticChanged"/>

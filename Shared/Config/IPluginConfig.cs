@@ -317,6 +317,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes a radio antenna's broadcaster and receiver sets only when something in range changed
     bool FixAntennaRefresh { get; set; }
 
+    // Sets aside the state sync of objects a client is still loading, instead of requeuing it every tick
+    bool FixPendingStateSync { get; set; }
+
     // Reorder padding around each body's box, in meters
     int PhysicsClusterPadding { get; set; }
 

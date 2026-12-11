@@ -260,6 +260,7 @@ namespace Shared.Patches
             MyOreDepositGroupPatch.Update();
             MyGridTargetingPatch.Update();
             MyRadioAntennaPatch.Update();
+            PendingStateSyncPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();
             MyReplicationServerPatch.Update();
