@@ -161,3 +161,20 @@ ALLOC_SLOT=<slot> python3 Tools/Allocations/ab.py --before <other checkout> --wo
 
 Allocation counts can share the machine with other tests; GC pause times are only comparable
 between runs on an otherwise idle machine (`--bench` on the server rig).
+
+## SleepLocks
+
+Measures the forced sleep checks that `ForcedSleepPatch` makes from parallel updates (SE-2601).
+`probe-plugin` is a source-only plugin (`SleepProbe.xml`) that writes into `SLEEP_PROBE_DIR`:
+`ticks.log` (tick rate, tick time and the main thread's busy time per tick, every 10 s) and,
+with `SLEEP_PROBE_COUNT=1`, `calls.log`: the calls per tick of every game method whose
+Performance prefix asks `ForcedSleepService`, how many ran on the main thread and from how many
+threads. Counting adds prefixes, so leave it off in timing runs.
+
+- `rig.py <world> --tag NAME [--perf DIR] [--count] [--option NAME=VALUE] [--seconds 600]
+  [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot (`SLEEP_SLOT`)
+  with the probe and the Performance checkout `--perf` (default: this one). Results go to
+  `~/.se-test/<task>-ds0/runs/NAME`.
+- `ab.py <world> --name NAME --before DIR [--after DIR] [--runs 5] [--seconds 180] [--cpus LIST]
+  [--bench]`: interleaved timing runs of two checkouts, such as a worktree of `main` and this
+  branch; prints each run's main thread busy time per tick and the minimum and median per side.
