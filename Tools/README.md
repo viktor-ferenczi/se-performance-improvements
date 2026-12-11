@@ -46,9 +46,14 @@ Two probe settings test the script proxies (SE-1588), passed to `rig.py` in the 
 - `PB_PROBE_LATE_ROOTS=1`: once the world is ready, takes off Performance's ScriptRoots patches,
   recompiles every PB and patches again, so every script exists before the patches, as when the
   plugin can only patch from `Init` after the world loaded.
-- `PB_PROBE_STEPS="600:FixScriptProxies=false;900:recompile;1500:sighup"`: at those frames after
-  the world is ready, sets a Performance option in the running server (as Quasar does),
-  recompiles every PB, or sends SIGHUP (Magnetar saves the world and reloads its config).
+- `PB_PROBE_STEPS="600:FixScriptProxies=false;900:recompile;1200:reload;1500:sighup"`: at those
+  frames after the world is ready, sets a Performance option in the running server (as Quasar
+  does), recompiles every PB, closes every grid with a PB and adds it again with new entity ids
+  (as a paste does, SE-2665), or sends SIGHUP (Magnetar saves the world and reloads its config).
+
+`quota_test.py` (the per-player PB quota, SE-1370) and `grace_test.py` (the run limit of a loaded
+script's first runs, SE-2665) run `rig.py` case by case on the PB scheduler test world and print
+PASS and FAIL lines; their docstrings list the cases.
 
 The sampled split is approximate. .NET stops a thread for a sample at a GC poll, so time in leaf
 frames without one is charged to the frame they return into. The stopwatch numbers from the

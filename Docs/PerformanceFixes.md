@@ -813,7 +813,9 @@ big scripts on their own, and fleets of small ones whose first runs fell in cons
 The allowance is the soft limit, what a player may spend every frame anyway, so a new option is
 not needed and raising the soft limit raises it too. Exempting the whole first run would let
 every handover or paste cost a frame up to `ScriptRunLimitMs` per PB unchecked, so a player
-whose many PBs all start heavy in the same frame still gets them turned off.
+whose many PBs all start heavy in the same frame still gets them turned off. The grace runs of
+a loaded script (`ScriptWakeRunLimitMs`) are not counted at all; they are held to one heavy run
+per frame instead.
 
 The time the plugin spends making the proxy types of `FixScriptProxies` is not counted either.
 A proxy type is made the first time any script on the server meets a game class, in whatever
@@ -875,7 +877,8 @@ wait, and the PB time per frame.
 
 `ScriptThreadCountMode` (Auto or Manual) and `ScriptThreadCount` set how many threads run
 PB scripts, the main thread included; Auto takes the automatic physics thread count. Only
-scripts with proxies (`FixScriptProxies`, below) run on a worker thread. With the proxies on
+scripts with proxies (`FixScriptProxies`, below) run on a worker thread, and not while they
+are in their grace runs (`ScriptWakeRunLimitMs`), which may have to be held. With the proxies on
 and more than one thread, the queue first runs the other scripts on the main thread, then
 the scripts with proxies in a parallel phase on all the threads, each thread with a budget
 of its own. The main thread does nothing else meanwhile. Two PBs of one logical grid group
