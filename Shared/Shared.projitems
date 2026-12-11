@@ -65,6 +65,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Projection\MyEntityPatchForProjection.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\SafeZone\MySafeZonePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\SafeZone\MySessionComponentSafeZonesPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\SafeZone\SafeZoneLoopPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\SoundEmitter\MyEntity3DSoundEmitterPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptCompiler\EditorCompilation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptCompiler\MyScriptCompilerPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptCompiler\CompilationWorkers.cs" />
@@ -113,6 +115,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\EnsureCode.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\GameAssembliesToPublicize.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\Hashing.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\HashSetVersion.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\IgnoresAccessChecksToAttribute.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\LegacyModRewriters.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ModRewriterVersions.cs" />

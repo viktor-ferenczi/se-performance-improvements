@@ -178,3 +178,20 @@ threads. Counting adds prefixes, so leave it off in timing runs.
 - `ab.py <world> --name NAME --before DIR [--after DIR] [--runs 5] [--seconds 180] [--cpus LIST]
   [--bench]`: interleaved timing runs of two checkouts, such as a worktree of `main` and this
   branch; prints each run's main thread busy time per tick and the minimum and median per side.
+
+## DsSkips
+
+Rig for the safe zone loop fix (`FixSafeZoneLoop`) and the dedicated server sound emitter skip
+(`FixDsSoundEmitters`), SE-2600. `probe-plugin` (Id `dsskips-probe`) times
+`MySafeZone.UpdateBeforeSimulation` and `MyEntity3DSoundEmitter.Update` per tick, logs what each
+safe zone contains, counts what the zone loops did, and with `DSSKIPS_PROBE_CHECK` compares the
+entities each zone acts on, computed the vanilla way and from the fix's cache. With
+`DSSKIPS_PROBE_STIR` it converts contained grids between static and dynamic, toggles zones and
+blacklists a contained grid, so the cache has changes to follow.
+
+- `rig.py <world> --tag NAME [--check 30 --checks 300] [--stir 120] [--option ...]`: an isolated
+  Magnetar server in a claimed slot (`DSSKIPS_SLOT`) with Performance from this checkout and the
+  probe. Prints mismatches (there must be none) and the log sizes.
+- `client_test.py <world> --tag NAME [...]`: the same offline on a headless Pulsar client.
+- `ab.py <world> --name NAME [--runs 5] [--cpus ...] [--bench]`: interleaved off/on runs; per
+  run the zone loop, emitter and main thread time per tick, then min and median per side.

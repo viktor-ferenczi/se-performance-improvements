@@ -148,6 +148,57 @@ result is cached for 2 seconds, therefore the effect of changes in safe zone
 configuration or grid safe-zone containment is delayed by up to 2 seconds, which is
 acceptable considering the overall performance benefits.
 
+### Safe zone entity loop without lookups
+
+Option: `FixSafeZoneLoop`, on by default on the client and the server.
+
+Every tick, on the server (dedicated, offline or hosting), each enabled safe zone with entities
+inside walks the ids in its `m_containedEntities` set, looks each one up in the entity registry,
+and pushes out, destroys or closes those that are dynamic and not safe. The set is locked for
+the whole walk. In a zone with hundreds of parked ships nearly every entity is safe, yet each
+one costs a lookup every tick: 0.063 ms per tick for the 603 grids in the busy zone of the Safe
+Zone Space Test world on an otherwise idle server, 0.038 ms with the fix. What is left is the
+physics state checks and `IsSafe`, which vanilla does too.
+
+A transpiler jumps from the start of that `foreach` to a replacement. Each zone keeps its ids and
+the entities they resolved to in two arrays. The arrays are rebuilt only when the id set changes,
+which the set's `HashSet` version and count tell (on .NET a removal does not change the version,
+but it changes the count; every add changes the version). A cached entity is looked up again when
+it is closed or its id changed, the only ways an entity leaves the registry, and an id that did
+not resolve is looked up every tick as before. The physics, `IsSafe` and action code is vanilla's,
+in vanilla's order, so the same ammo, meteors and grids are destroyed, closed and pushed on the
+same tick.
+
+Tested with `Tools/DsSkips`: a probe compares the entities each zone would act on, computed the
+vanilla way and from the cache, every 5 ticks while it blacklists a contained grid (so it gets
+pushed out), converts it to static and back and turns the zone off and on. No difference in 1500
+checks on a dedicated server and 1500 in an offline game, with up to 379 targets at once.
+
+No PluginHub or MagnetarHub plugin patches `MySafeZone.UpdateBeforeSimulation` or
+`MyEntity3DSoundEmitter.Update` (checked 2026-12-10). The safe zone fixes of this plugin work
+together: the loop still calls `IsSafe`, so its cache applies.
+
+### No sound emitter updates on dedicated servers
+
+Option: `FixDsSoundEmitters`, server only, on by default.
+
+Blocks update their sound emitter every 10 ticks (`MyCubeBlock.UpdateBeforeSimulation10`, the
+weapon, tool and life support updates). The update applies the emitter's pending delegate lists,
+asks them whether the local player could hear it, and starts or stops its looping sound. A
+dedicated server has `MyNullAudio`: it never plays a sound, no sound is ever close enough to hear
+and no cue loops, so the update can only return early. The patch skips
+`MyEntity3DSoundEmitter.Update` where `Game.IsDedicated`; offline and hosted games keep it. In the
+Conveyor Test Heavy world (1305 refineries, 855 assemblers) that saves 0.075 ms per tick, 6% of
+the server's main thread time there. The
+delegates it would call only read state (`IsControlledEntity`, `IsOnSameGrid` and the like), so
+no game logic depends on the update running on a server.
+
+The profile ranking named `MyEntity3DSoundEmitter.UpdateEntityEmitters`, but the time was in
+the per-block `Update` calls. `UpdateEntityEmitters` stays: on a server it runs when a grid is
+deleted or a player's character steps onto another grid, and it removes the emitters of closed
+entities from the static emitter list, which would grow without it. The emitter updates it
+makes go through the skipped `Update`.
+
 ## Reducing frequent memory allocations
 
 Game update 1.202.066 (Automaton) attempted to fix
