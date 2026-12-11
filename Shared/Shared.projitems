@@ -111,6 +111,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\TerminalSystem\MyGridTerminalSystemPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Toolbar\MyToolbarItemTerminalGroupPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Serialization\XmlSerializationReaderPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Jit\MethodPrecompiler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MySandboxGamePatchForVoxelPreload.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MyStorageBasePatchForVoxelPreload.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MyStorageExtensionsPatch.cs" />
@@ -128,6 +129,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\GameAssembliesToPublicize.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\Hashing.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\HashSetVersion.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\JitRecorder.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\MethodList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\IgnoresAccessChecksToAttribute.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\LegacyModRewriters.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ModRewriterVersions.cs" />

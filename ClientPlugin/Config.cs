@@ -175,6 +175,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Precompile game methods",
+        description: "Compiles game methods on a worker thread once the world is ready, so the first spawn, save or fight does not stall the game while they compile. The list of methods is learned while playing and kept in the compilation cache"
+    )]
+    public bool PrecompileMethods
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Separator("Simulation")]
     [Checkbox(
         label: "Lower safe zone CPU load",
