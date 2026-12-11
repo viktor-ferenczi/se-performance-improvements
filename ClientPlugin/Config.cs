@@ -502,6 +502,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Conveyor searches without locks",
+        description: "Conveyor searches running on several threads at once no longer wait for each other on every conveyor endpoint they visit"
+    )]
+    public bool FixConveyorSearch
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Fix toolbar group updates",
         description: "Caches the terminal actions of block groups on the toolbar for a second (MyToolbarItemTerminalGroup.GetActionsWithGenericDuplicates)"
     )]

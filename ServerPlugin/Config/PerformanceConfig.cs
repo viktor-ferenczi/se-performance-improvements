@@ -513,6 +513,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = false;
 
+    [BoolOption(
+        "Conveyor searches on several threads at once do not wait for each other on every conveyor endpoint",
+        Parent = "simulation"
+    )]
+    public bool FixConveyorSearch
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     // Client only: the dedicated server has no toolbar updates
     public bool FixToolbar
     {

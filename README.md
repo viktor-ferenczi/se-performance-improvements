@@ -44,6 +44,7 @@ the code that implements them is organized.
 - Fewer solar panel output updates: changes of a panel's output below a threshold are not passed on to the power network
 - Skip the thruster flame damage check's physics query while nothing it could damage is in the flame (server, offline games and hosted multiplayer games)
 - Cache conveyor network reachability lookups and the cooperative assembler master lookup
+- Conveyor searches on several threads at once (the game's own, and mods scanning in parallel) no longer wait for each other on every conveyor port they pass
 - Cache the toolbar actions of large block groups while seated
 - Inventory changes recompute the grid mass of only the blocks whose inventory changed
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)

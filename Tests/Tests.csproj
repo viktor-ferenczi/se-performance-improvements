@@ -49,6 +49,9 @@
     <Compile Include="..\Shared\Patches\ScriptRunner\StandIn.cs" Link="Shared\Patches\StandIn.cs" />
     <!-- The prepatch needs only Mono.Cecil; the test loads the game's VRage.Library.dll itself -->
     <Compile Include="..\Shared\Patches\ScriptRunner\IlInjectorPrepatch.cs" Link="Shared\Patches\IlInjectorPrepatch.cs" />
+    <!-- Compared with the game's MyPathFindingSystem, so it needs the game's VRage.Library.dll -->
+    <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
+    <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
     <!-- The game's PB whitelist, made by Tools/PbProfile/whitelist.py -->
     <None Include="Shared\Patches\ScriptWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

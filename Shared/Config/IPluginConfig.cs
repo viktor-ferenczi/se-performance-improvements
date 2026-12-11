@@ -475,6 +475,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Caches conveyor network lookups
     bool FixConveyor { get; set; }
 
+    // Conveyor searches keep their own visited set instead of taking a lock on every conveyor
+    // endpoint they visit, so searches on several threads don't wait for each other (SE-2594)
+    bool FixConveyorSearch { get; set; }
+
     // Caches the terminal actions of block groups on the toolbar (client only)
     bool FixToolbar { get; set; }
 
