@@ -8,7 +8,7 @@
   <RepoId>local/ore-probe</RepoId>
   <FriendlyName>Ore detector probe (SE-1607 test)</FriendlyName>
   <Author>CometWorks</Author>
-  <Tooltip>Test only: compares the vanilla and the Performance ore detector query and checks the ore GPS lines</Tooltip>
+  <Tooltip>Test only: compares the vanilla and the Performance ore detector query</Tooltip>
   <Hidden>true</Hidden>
   <SourceDirectories>
     <Directory>Source</Directory>
