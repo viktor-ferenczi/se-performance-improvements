@@ -118,7 +118,7 @@ namespace Shared.Patches
             () => Enabled
         );
 
-        // The run limit in effect, in milliseconds
+        // The run limit as of the last update, in milliseconds, for log lines
         public static float RunLimitMs => appliedLimitMs;
 
         public static bool Enabled => CounterPerThread && Config.Enabled && Config.FixScriptCounter;
@@ -137,8 +137,9 @@ namespace Shared.Patches
             }
         }
 
-        // Called on every update: applies a changed ScriptRunLimitMs, and the matching text again
-        // after a language reload replaced it
+        // Called on every update: takes a changed ScriptRunLimitMs into the stop text and RunLimitMs
+        // (each run reads the limit itself), and sets the text again after a language reload
+        // replaced it
         public static void Update()
         {
             SoftLimit.Update();
