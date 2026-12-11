@@ -795,9 +795,9 @@ System.Text.StringBuilderExtensions_Format.ConcatFormat	pass	-	StringBuilderExte
 System.Text.StringBuilderExtensions_Format.FirstLetterUpperCase	pass	-	StringBuilderExtensions_Format.cs:226 char write in the script's StringBuilder
 System.Text.StringBuilderExtensions_Format.ToLower	pass	-	StringBuilderExtensions_Format.cs:217 char writes in the script's StringBuilder
 System.Text.StringBuilderExtensions_Format.ToUpper	pass	-	StringBuilderExtensions_Format.cs:208 char writes in the script's StringBuilder
-VRage.Game.Components.Interfaces.IMyComponentContainer.Get	pass	-	MyComponentContainer.Get<T>: Dictionary TryGetValue on m_components. Returned components (e.g. MyResourceSinkComponent) are classes, not ingame interfaces: their members are not intercepted by proxies.
+VRage.Game.Components.Interfaces.IMyComponentContainer.Get	pass	-	MyComponentContainer.Get<T>: Dictionary TryGetValue on m_components. The container and its components reach the script raw: ScriptEligibility keeps a script on main when T is abstract or has script interfaces (DIS-0170)
 VRage.Game.Components.Interfaces.IMyComponentContainer.Has	pass	-	MyComponentContainer.cs:209 m_components ContainsKey/Count read (only implementer, MyEntityComponentContainer inherits it)
-VRage.Game.Components.Interfaces.IMyComponentContainer.TryGet	pass	-	MyComponentContainer.TryGet<T>: m_components lookup plus MyComponentTypeFactory.TryGetComponentTypeFromModApiInterface (static dict read). Same caveat: returned component classes (MyResourceSinkComponent etc.) bypass the proxies.
+VRage.Game.Components.Interfaces.IMyComponentContainer.TryGet	pass	-	MyComponentContainer.TryGet<T>: m_components lookup plus MyComponentTypeFactory.TryGetComponentTypeFromModApiInterface (static dict read). Results are raw: ScriptEligibility keeps a script on main when T is an interface, a type parameter or MyComponentBase, as TryGet(out IMyDestroyBlockComponent) then Detach crashed a server (DIS-0170)
 VRage.Game.Components.MyComponentBase.ContainerBase	pass	-	MyComponentBase.cs:15 returns m_container field
 VRage.Game.Components.MyComponentBase.GetAs	pass	-	MyComponentBase.cs:45 'this as T'; override MyCompositeGameLogicComponent.cs:84 loops its list, read only
 VRage.Game.Components.MyResourceSinkComponentBase.AcceptedResources	pass	-	MyResourceSinkComponent.cs:168 (only subclass) new ListReader over m_resourceIds; read only
@@ -852,7 +852,7 @@ VRage.Game.ModAPI.Ingame.IMyCubeGrid.Min	pass	-	m_min field.
 VRage.Game.ModAPI.Ingame.IMyCubeGrid.Speed	pass	-	MyCubeGrid.cs:3075 m_speed field
 VRage.Game.ModAPI.Ingame.IMyCubeGrid.WorldToGridInteger	pass	-	lazy inverse matrix of the own grid. Agent: Uses PositionComp.WorldMatrixNormalizedInv (MyCubeGrid.cs:6036), which lazily writes m_normalizedWorldMatrixInv and its dirty flag (MyPositionComponentBase.cs:294). Low use; a fresh MatrixD.Invert(Normalize(WorldMatrix)) would make it pass.
 VRage.Game.ModAPI.Ingame.IMyEntity.Closed	pass	-	MyEntity.Closed auto-property.
-VRage.Game.ModAPI.Ingame.IMyEntity.Components	pass	-	MyEntity.Components auto-property; returned container should be proxied (see IMyComponentContainer).
+VRage.Game.ModAPI.Ingame.IMyEntity.Components	pass	-	MyEntity.Components auto-property. The container is no script interface, so the script holds it raw; see IMyComponentContainer for what ScriptEligibility allows on it
 VRage.Game.ModAPI.Ingame.IMyEntity.DisplayName	pass	-	m_displayName field.
 VRage.Game.ModAPI.Ingame.IMyEntity.EntityId	pass	-	m_entityId field.
 VRage.Game.ModAPI.Ingame.IMyEntity.GetInventory	pass	-	GetInventoryBase(index): Components.TryGet<MyInventoryBase> then IterateInventory (MyInventoryAggregate ChildList read), or MyProductionBlock override returning Input/OutputInventory; reads only.

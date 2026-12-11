@@ -14,9 +14,11 @@ namespace Shared.Patches;
 //
 // Every method the script calls is looked up: one of the game's (not of the .NET libraries or
 // of the script itself) must have the pass, queue or standin policy, unless its type is plain
-// data (a value type, VRageMath, the ini and command line parsers). A script calling anything
-// else keeps running on the main thread. The mechanisms (StandIn) the policies of its calls rely
-// on are collected in Needs: the script runs on a worker thread only while all of them are on.
+// data (a value type, VRageMath, the ini and command line parsers). A call on a game object the
+// script holds without a proxy must also not hand out one it could use through a script
+// interface (DIS-0170). A script calling anything else keeps running on the main thread. The
+// mechanisms (StandIn) the policies of its calls rely on are collected in Needs: the script runs
+// on a worker thread only while all of them are on.
 // Every PB loads its own copy of a script's assembly, so the results are kept by a hash of the
 // script's source when the caller knows it: the IL is read once per distinct script.
 public static class ScriptEligibility
@@ -180,10 +182,50 @@ public static class ScriptEligibility
         var policy = called is MethodInfo method
             ? ScriptProxies.PolicyOf(method)
             : ScriptPolicy.Of(called);
-        if (policy == MemberPolicy.Main)
+        if (policy == MemberPolicy.Main || HandsOutRawScriptObjects(called))
             return false;
         needs = ScriptPolicy.NeedsOf(called);
         return true;
+    }
+
+    // Whether a call on a game object the script holds without a proxy can give the script a game
+    // object it may use through a script interface, past the proxies (DIS-0170). The script gets
+    // such raw objects from members typed by a game class or by an interface that is no script
+    // interface, like the component container of IMyEntity.Components. Their instance methods
+    // return raw objects too: TryGet<IMyDestroyBlockComponent> hands out the separation charge's
+    // component itself, and Detach on it runs the game's detach on the worker thread.
+    // Static members are not covered: the table allows them only over proxied arguments.
+    private static bool HandsOutRawScriptObjects(MethodBase called)
+    {
+        if (
+            called.IsStatic
+            || called.IsConstructor
+            || called.DeclaringType.IsInterface
+                && ScriptProxies.IsScriptInterface(called.DeclaringType)
+        )
+            return false;
+        return called is MethodInfo method && MayHoldScriptObject(method.ReturnType)
+            || called
+                .GetParameters()
+                .Any(p => p.ParameterType.IsByRef && MayHoldScriptObject(p.ParameterType));
+    }
+
+    // A value of this type may be a game object with script interfaces: a type parameter, object,
+    // an interface, an abstract class (MyComponentBase) or a class with script interfaces. A
+    // concrete game class without any (MyResourceSinkComponent) is used through its own members,
+    // which the scan looks up one by one.
+    private static bool MayHoldScriptObject(Type type)
+    {
+        if (type.IsByRef)
+            type = type.GetElementType();
+        if (type.IsGenericParameter)
+            return true;
+        if (type.IsValueType || type == typeof(string))
+            return false;
+        return type == typeof(object)
+            || type.IsInterface
+            || type.IsAbstract
+            || type.GetInterfaces().Any(ScriptProxies.IsScriptInterface);
     }
 
     private static bool IsLibrary(Assembly assembly)

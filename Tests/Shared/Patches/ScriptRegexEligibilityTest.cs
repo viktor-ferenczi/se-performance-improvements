@@ -23,10 +23,13 @@ public class ScriptRegexEligibilityTest
     public static class ModPerfCounter { public static void Hit() { } }
 }";
 
-    private static Assembly Script(string body)
+    private static Assembly Script(string body) => Script(Game, body);
+
+    // A script whose Main has the body, compiled against a fake game assembly made from source
+    internal static Assembly Script(string gameSource, string body)
     {
         var context = new AssemblyLoadContext(null, isCollectible: true);
-        var game = Compile("FakeGame", Game);
+        var game = Compile("FakeGame", gameSource);
         var gameAssembly = context.LoadFromStream(new MemoryStream(game.bytes));
         context.Resolving += (_, name) => name.Name == "FakeGame" ? gameAssembly : null;
         var script = Compile(
@@ -37,7 +40,7 @@ public class ScriptRegexEligibilityTest
         return context.LoadFromStream(new MemoryStream(script.bytes));
     }
 
-    private static (byte[] bytes, MetadataReference reference) Compile(
+    internal static (byte[] bytes, MetadataReference reference) Compile(
         string name,
         string source,
         params MetadataReference[] extra
