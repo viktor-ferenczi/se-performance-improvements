@@ -49,7 +49,8 @@ namespace Shared.Patches
             bool
         > Api = Query;
 
-        // Whether a mod has asked for deposits since the start
+        // Whether a mod has asked for deposits since the start: from then on the DoWork
+        // transpiler stays applied
         public static bool Asked { get; private set; }
 
         // Counters for the tests: queries answered from the game's own scan, queries started,
@@ -81,7 +82,11 @@ namespace Shared.Patches
                     Func<long, Action<long, int, int, int, int, string, Vector3D>, Action, bool>
                 > setter
             )
+            {
+                // The mod is here: the transpiler goes on with the next update
+                Asked = true;
                 setter(Api);
+            }
         }
 
         private static bool Query(
@@ -120,7 +125,9 @@ namespace Shared.Patches
             }
 
             // The cells outside the range are skipped only with the DoWork transpiler, which
-            // Update applies after the first request
+            // goes on once a mod asked
+            if (!MyDepositQueryPatch.Active)
+                MyDepositQueryPatch.Update();
             if (!MyDepositQueryPatch.Active)
             {
                 Refused++;
