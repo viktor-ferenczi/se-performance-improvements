@@ -1531,6 +1531,30 @@ vanilla never reads. The farthest marker at 250 m went from up to 370 m to at mo
 At a point 117 m off the center of a procedural asteroid, at 150 m, vanilla found 34 of the
 44 deposit cells within the range (and 3 outside it), the patch all 44.
 
+## Ore detector data for mods
+
+`OreModData.cs` (SE-2666), active with `FixOreDetector`.
+
+The [Ore Detector GPS to Script](https://tasks.cometworks.se/tasks/SE-2666) mod lists the ores an
+ore detector found as GPS lines in its custom info, for scripts. It reads the voxels of each
+detector's range itself, on a worker thread, every 10 seconds. The game also scans for ore
+detectors (the HUD deposit query), but only for the grid a local player controls or reaches
+through antennas: in an offline or hosted game while the host sits in that grid, never on a
+dedicated server. While that scan runs for the detector, this plugin gives the mod its deposits,
+so the voxels are read once instead of twice. Otherwise the mod scans by itself, as without the
+plugin, so a dedicated server behaves the same with or without it.
+
+It needs `FixOreDetector`, because the vanilla scan reads a misplaced box on rotated asteroids,
+and only the range fix reads the same cells as the mod.
+
+The mod and the plugin meet through the mod API's message handlers, which are process-wide, with
+delegates of whitelisted types only. The mod sends a setter on id `266616070001`, the plugin
+answers with its query function, and also sends it on `266616070002` when it registers, in case
+the mod asked first. The function takes the detector's entity id, a callback per ore and a done
+callback, called on the main thread before it returns, and returns false when it can't serve the
+query (`FixOreDetector` is off, the detector isn't working, or the game doesn't scan for it). The
+mod scans by itself then.
+
 ## Precompiling game methods
 
 The runtime compiles a method the first time it is called. Most game methods are first

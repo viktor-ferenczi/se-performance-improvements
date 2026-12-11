@@ -262,6 +262,7 @@ namespace Shared.Patches
             MyGridTerminalSystemPatch.Update();
             MyStorageExtensionsPatch.Update();
             MyOreDepositGroupPatch.Update();
+            OreModData.Update();
             MyGridTargetingPatch.Update();
             MyRadioAntennaPatch.Update();
             PendingStateSyncPatch.Update();
