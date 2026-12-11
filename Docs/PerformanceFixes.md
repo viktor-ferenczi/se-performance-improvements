@@ -779,7 +779,11 @@ the other grace runs that can wait are held to a later frame. Those are the crea
 PB's instance and, with `FixScriptScheduler`, the runs from the update frequency; runs from
 timers, buttons, other scripts and mods keep their grace. So waking 20 PBs with heavy setup
 costs 20 frames of one heavy run each, not one frame of 20. Grace runs run on the main thread.
-Set it at or below `ScriptRunLimitMs` to turn it off.
+Each grace run over `ScriptRunLimitMs` is logged (`PB grace run of ...`), which shows the admin
+which scripts need it and how much. Set it at or below `ScriptRunLimitMs` to turn it off.
+
+`Tools/PbProfile/grace_test.py` tests it on an isolated Magnetar server, and the cluster's
+`Test/pb_wake_grace_scenario.py` after a real handover and wake.
 
 `ScriptSoftLimitMs` (0.1 to 100 ms, default 10) is the soft limit. It is checked after each run,
 against the time of the script's own code, without the game's work before it such as the
