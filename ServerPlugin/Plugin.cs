@@ -21,8 +21,8 @@ using SdkLogger = PluginSdk.Logging.Logger;
 #if !LOCAL_BUILD
 using System.Reflection;
 
-[assembly: AssemblyVersion("1.21.0")]
-[assembly: AssemblyFileVersion("1.21.0")]
+[assembly: AssemblyVersion("1.22.0")]
+[assembly: AssemblyFileVersion("1.22.0")]
 
 #endif
 
