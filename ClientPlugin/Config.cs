@@ -250,6 +250,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Ore detector reads only its range",
+        description: "Ore detectors read only the voxels within their range, instead of the whole box around it, about twice as much. Saves background CPU, mostly on planets."
+    )]
+    public bool FixOreDetector
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Fix frequent memory allocations",
         description: "Optimizes frequent memory allocations in various parts of the game"
     )]

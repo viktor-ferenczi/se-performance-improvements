@@ -59,6 +59,7 @@ the code that implements them is organized.
 - Stop ships joined by locked connectors from fighting each other: only the strongest ship not being flown keeps its dampeners and gyros slowing the group down (server, offline games and hosted multiplayer games)
 - Disable functional blocks in projected grids
 - Eliminate the blueprint-not-found log flooding from `GetBlueprintDefinition`
+- Ore detectors read only the voxels within their range, not the whole box around it: about half the background CPU of the ore markers, mostly felt on planets. Markers past the range are gone, and on asteroids, which the game rotates, the detector now reads the rock around it instead of a misplaced box.
 
 </details>
 

@@ -217,4 +217,23 @@ MASS_SLOT=<slot> python3 Tools/InventoryMass/rig.py <world> --tag off --option F
 MASS_SLOT=<slot> python3 Tools/InventoryMass/rig.py <world> --tag on --option FixInventoryMass=true --scenario
 python3 Tools/InventoryMass/compare_steps.py ~/.se-test/<task>-ds0/runs/off ~/.se-test/<task>-ds0/runs/on
 MASS_SLOT=<slot> python3 Tools/InventoryMass/ab.py <world> --name ab --runs 5 --cpus 0-3,12-15 [--convert] [--bench]
+
+## OreDetector
+
+Checks the ore detector query within the range (SE-1607) in game, with `probe-plugin`
+(source-only plugin, Id `ore-probe`) and a world with Earth and procedural asteroids, such as a
+Star System start.
+
+`client_test.py` loads the world offline on a headless Pulsar client. At six Earth spots and an
+asteroid it runs fresh ore detector queries with `FixOreDetector` off and on, at 50, 150 and
+250 m, and compares the deposit cells, the cells read and the job time (`compare.tsv`). It also
+compares the two on a rotated asteroid. It prints PASS or FAIL lines and exits 1 on a failure, then the minimum and median job CPU per
+query of each spot and range. For timing, `--reps N` repeats each query N times with vanilla
+and patched interleaved, `--timing-only` skips the other checks, `--bench` takes the machine
+through `run-bench.sh`, and `--taskset CPUS` pins the client.
+
+```bash
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world>
+ORE_SLOT=<slot> uv run --no-project --with httpx python3 Tools/OreDetector/client_test.py <world> \
+    --reps 5 --timing-only --bench --taskset 0-11
 ```

@@ -254,6 +254,7 @@ namespace Shared.Patches
             MyToolbarItemTerminalGroupPatch.Update();
             MyGridTerminalSystemPatch.Update();
             MyStorageExtensionsPatch.Update();
+            MyOreDepositGroupPatch.Update();
             MyGridTargetingPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();

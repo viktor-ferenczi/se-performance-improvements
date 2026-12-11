@@ -285,6 +285,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "Ore detectors read only the voxels within their range, instead of the whole box around it",
+        Parent = "simulation"
+    )]
+    public bool FixOreDetector
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Optimize frequent memory allocations in various parts of the game",
         Parent = "simulation"
     )]

@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>ore-probe</Id>
+  <RepoId>local/ore-probe</RepoId>
+  <FriendlyName>Ore detector probe (SE-1607 test)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: compares the vanilla and the Performance ore detector query</Tooltip>
+  <Hidden>true</Hidden>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>
