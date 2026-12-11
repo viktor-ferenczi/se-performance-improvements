@@ -1475,31 +1475,3 @@ vanilla never reads. The farthest marker at 250 m went from up to 370 m to at mo
 At a point 117 m off the center of a procedural asteroid, at 150 m, vanilla found 34 of the
 44 deposit cells within the range (and 3 outside it), the patch all 44.
 
-## Ore GPS lines
-
-Option `OreDetectorGps`, off by default. `OreGps.cs`, `OreGpsList.cs` (SE-2607, from DIS-0151).
-
-Each ore detector gets an **Ore GPS lines** slider and terminal property (`OreGpsLines`),
-0 to 100, 0 by default. With N above 0 the server queries the detector's range every 10
-seconds, give or take one so that detectors don't all query in the same frame, and keeps
-the N latest unique ore positions as GPS lines (`GPS:Iron:x:y:z:`) in the block's custom
-info, where scripts read them. The **Copy ore GPS** button puts the lines on the clipboard
-the way the GPS screen's own copy button does (`MyVRage.Platform.System.Clipboard`); the GPS
-screen's "From clipboard" then adds them. A position is unique per voxel map, 32 m cell and ore; a new one goes to the end and
-the oldest drops off. The query is the one above, so with `FixOreDetector` on it reads only
-the range. It needs the detector working, and it runs whether anyone sits in the grid or
-not.
-
-Vanilla never queries ores on a dedicated server, and the custom info is built separately
-by every game. So the server sends N and the lines on channel 57163 to the clients that run
-this plugin; they show the lines, the slider and the button, and send their slider changes back, which the server takes
-only from a player with access to the block. A client shows the slider only once the
-server said the feature is on. Players with a vanilla client see neither, but their
-scripts read the lines from `CustomInfo` on the server. With the option off the slider
-and the button are hidden and setting the property does nothing, so nothing is queried,
-shown, sent or saved. N is kept in the block's mod storage under its own key. `MyModStorageComponent.Serialize` saves only the keys that a mod
-storage definition registers, so the patch takes the key out before it and adds it to the
-saved builder after it.
-
-The cost is one query per detector with lines every 10 seconds: about 8 ms of worker CPU
-per second for a 250 m detector on a planet, a tenth of that on an asteroid.

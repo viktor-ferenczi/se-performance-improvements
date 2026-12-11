@@ -64,7 +64,6 @@ the code that implements them is organized.
 - Disable functional blocks in projected grids
 - Eliminate the blueprint-not-found log flooding from `GetBlueprintDefinition`
 - Ore detectors read only the voxels within their range, not the whole box around it: about half the background CPU of the ore markers, mostly felt on planets. Markers past the range are gone, and on asteroids, which the game rotates, the detector now reads the rock around it instead of a misplaced box.
-- Optional ore GPS lines (off by default): each ore detector can list up to 100 of the latest ore positions it found as GPS lines in its detailed info, for scripts (`CustomInfo`) and to copy into the GPS list with the **Copy ore GPS** button. Turn on **Ore detector GPS lines** where the game is the server, then set **Ore GPS lines** on each detector. On a dedicated server, players see the lines, the slider and the button if they run the client plugin; scripts can read them either way.
 
 </details>
 
