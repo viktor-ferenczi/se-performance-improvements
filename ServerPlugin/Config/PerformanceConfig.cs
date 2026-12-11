@@ -305,7 +305,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
-        "Ore detectors read only the voxels within their range, instead of the whole box around it. Applies to the ore GPS lines",
+        "Ore detectors read only the voxels within their range, instead of the whole box around it",
         Parent = "simulation"
     )]
     public bool FixOreDetector
@@ -313,16 +313,6 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
-
-    [BoolOption(
-        "Ore detectors list the positions of the ores they found as GPS lines in their detailed info, for scripts and players with the Performance client plugin. Each ore detector sets the number of lines, 0 by default. Each detector with lines costs a voxel query every 10 seconds",
-        Parent = "simulation"
-    )]
-    public bool OreDetectorGps
-    {
-        get;
-        set => SetField(ref field, value);
-    } = false;
 
     [BoolOption(
         "Optimize frequent memory allocations in various parts of the game",
