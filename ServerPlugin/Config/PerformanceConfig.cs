@@ -15,9 +15,7 @@ namespace ServerPlugin.Config;
 // two which change what players see or what mods find (LCD surface visibility,
 // functional blocks in projected grids). The PB access fix is ON:
 // after a faction or admin change it can serve the old access flags for up to two
-// seconds. Everything else defaults ON, including the fixes which only trade eager
-// work for lazy work or replace an algorithm with a faster one of the same result.
-// The client defaults everything ON.
+// seconds. Both plugins leave SkipVoxelPreload off by default.
 [Tab("general", caption: "General")]
 [Tab("worldload", caption: "World load & networking")]
 [Tab("simulation", caption: "Simulation")]
@@ -166,7 +164,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [BoolOption(
         "Load worlds, blueprints and definitions from XML faster by setting up the XML reader's name lookup once per file instead of once per block",

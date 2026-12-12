@@ -10,7 +10,7 @@ The game allocates memory in several hot paths that run every tick, creating sus
 
 `IMyStorageExtensions.GetMaterialAt` allocates a `MyStorageData` object per call during voxel surface queries. [`MyStorageExtensionsPatch.cs`](../files/Shared/Patches/Voxel/MyStorageExtensionsPatch.cs.md) replaces this with a pool of 8 reusable objects claimed via `Interlocked.CompareExchange`, making the lookup entirely allocation-free in the common case.
 
-`MySandboxGame.PerformPreloading` eagerly loads every vanilla asteroid voxel storage on game start, about a gigabyte of managed memory paid before any world is loaded. [`MySandboxGamePatchForVoxelPreload.cs`](../files/Shared/Patches/Voxel/MySandboxGamePatchForVoxelPreload.cs.md) marks the window in which that preload runs and [`MyStorageBasePatchForVoxelPreload.cs`](../files/Shared/Patches/Voxel/MyStorageBasePatchForVoxelPreload.cs.md) drops the loads issued inside it, leaving `MyStorageBase`'s own LRU cache to load each storage on first use instead.
+On clients, `MySandboxGame.PerformPreloading` loads about a gigabyte of stock asteroid shapes before the player opens a world. The stock dedicated server skips these files. [`MySandboxGamePatchForVoxelPreload.cs`](../files/Shared/Patches/Voxel/MySandboxGamePatchForVoxelPreload.cs.md) marks the window in which that preload runs and [`MyStorageBasePatchForVoxelPreload.cs`](../files/Shared/Patches/Voxel/MyStorageBasePatchForVoxelPreload.cs.md) drops the loads issued inside it, leaving `MyStorageBase`'s own LRU cache to load each storage on first use instead.
 
 ## Files
 

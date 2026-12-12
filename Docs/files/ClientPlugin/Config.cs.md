@@ -11,7 +11,7 @@
 
 ## Purpose
 
-`Config` is the client counterpart to the server's `PerformanceConfig`. Each performance fix is a public `bool` auto-property using the C# `field` contextual keyword for its backing store (`get; set => SetField(ref field, value);`) with an `= true` initializer — client users want maximum performance out of the box. Worker counts use numeric settings. Compilation has a shared limit for both script targets. Havok has a `HavokThreadCountMode` dropdown (default `Auto`) plus an `int` slider. Selecting `Auto` sets the count to `HavokThreads.Auto`, and the count's setter keeps it there while `Auto` is on, so a stale stored number is replaced on load. Writing a property raises `PropertyChanged`. The class implements `IPluginConfig` so the Harmony patches in the `Shared` project can gate on it uniformly via `Plugin.Common.Config`.
+`Config` is the client counterpart to the server's `PerformanceConfig`. Each toggle has its own initializer. `SkipVoxelPreload` defaults to `false` and takes effect after a restart. Worker counts use numeric settings. Compilation has a shared limit for both script targets. Havok has a `HavokThreadCountMode` dropdown (default `Auto`) plus an `int` slider. Selecting `Auto` sets the count to `HavokThreads.Auto`, and the count's setter keeps it there while `Auto` is on, so a stale stored number is replaced on load. Writing a property raises `PropertyChanged`. The class implements `IPluginConfig` so the Harmony patches in the `Shared` project can gate on it uniformly via `Plugin.Common.Config`.
 
 Two flags are exceptions: `FixWheelTrail` and `FixTextPanel` are **client-side stubs** (`get => false; set { }`) with no `[Checkbox]` attribute, so they do not appear in the client dialog and always read `false`. Their patches now run only on the server ([`MyWheelPatch.cs`](../ServerPlugin/Patches/Wheel/MyWheelPatch.cs.md), [`MyLcdSurfaceComponentPatch.cs`](../ServerPlugin/Patches/TextPanel/MyLcdSurfaceComponentPatch.cs.md)), where the real toggles live in [`PerformanceConfig.cs`](../ServerPlugin/Config/PerformanceConfig.cs.md).
 
@@ -30,7 +30,7 @@ The options are grouped into seven sections mirroring the server config: *Core*,
 | `Current` | `static Config` | Live singleton loaded by [`ConfigStorage.cs`](Settings/ConfigStorage.cs.md) at startup; shared with all Harmony patches via `IPluginConfig`. |
 | `Title` | `string` | Dialog caption (`"Performance"`), read by [`SettingsGenerator.cs`](Settings/SettingsGenerator.cs.md). |
 | `Enabled` | `bool` property | Master switch; gates all other fixes when `false`. |
-| `FixGridMerge` … `FixProjection` | `bool` properties | Individual per-fix toggles, default `true`; each decorated with `[Separator]` and/or `[Checkbox]` and backed by the C# `field` keyword. |
+| `FixGridMerge` … `FixProjection` | `bool` properties | Individual per-fix toggles; each decorated with `[Separator]` and/or `[Checkbox]` and backed by the C# `field` keyword. |
 | `HavokThreadCountMode` / `HavokThreadCount` | enum / `int` properties | Havok worker pool sizing (`Game`, `Auto` or `Manual`, default `Auto`) and the worker count; the count follows `HavokThreads.Auto` while in `Auto`. |
 | `HavokThreadCountEditable` | `bool` property | `true` only in the `Manual` mode; enables the thread count slider. |
 | `FixWheelTrail`, `FixTextPanel` | `bool` properties | Client-side stubs (`get => false; set { }`, no `[Checkbox]`) — the real toggles are server-only. |

@@ -14,9 +14,7 @@ namespace ClientPlugin;
 //
 // The options are grouped into the same sections as the server config
 // (ServerPlugin.Config.PerformanceConfig), declared via [Separator] since the
-// in-game dialog has no tabs. Unlike the server, the client defaults all fixes
-// ON: a single player / offline player wants maximum performance, so there is
-// no "off by default" qualifier on the Optional section here.
+// in-game dialog has no tabs. Both plugins leave SkipVoxelPreload off by default.
 public class Config : IPluginConfig
 {
     public readonly string Title = "Performance";
@@ -163,7 +161,7 @@ public class Config : IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     [Checkbox(
         label: "Faster XML loading",

@@ -30,7 +30,7 @@ the code that implements them is organized.
 **World loading**
 - Cache compiled mods and in-game (PB) scripts
 - Decode planet maps and PNG textures with a newer ImageSharp
-- Skip the preloading of the vanilla asteroid voxels on game start
+- Enable **Skip asteroid voxel preloading** to load stock asteroid shapes on first use. This saves about 1 GiB on clients and takes effect after a restart. The option is off by default. Stock dedicated servers already skip these files.
 - Parse worlds, blueprints and definitions from XML several times faster
 - Compile game methods on a worker thread while the world loads, instead of on the game thread at the first spawn, save or fight (the list of methods is learned while playing on .NET; on .NET Framework only the serializers are warmed up)
 - Compile the code of blocks new to the world on a worker thread while a grid streams in, is pasted, spawned or moved in from another server, before it goes live

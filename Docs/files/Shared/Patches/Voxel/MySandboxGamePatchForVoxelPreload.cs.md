@@ -11,7 +11,7 @@
 
 ## Purpose
 
-`MySandboxGame.PerformPreloading` runs while the game starts, before any world is loaded. It walks every `VoxelMapStorage` definition which can take part in procedural asteroid generation and calls `MyStorageBase.LoadFromFile` on each, purely to warm the LRU cache inside `MyStorageBase`. The loop costs roughly a gigabyte of managed memory whether or not the session will ever contain an asteroid, and the dedicated server pays it too.
+`MySandboxGame.PerformPreloading` runs while the game starts, before any world is loaded. It walks every `VoxelMapStorage` definition which can take part in procedural asteroid generation and calls `MyStorageBase.LoadFromFile` on each, purely to warm the LRU cache inside `MyStorageBase`. On a client the loop costs roughly a gigabyte of memory even in an empty world. The stock dedicated server excludes `VoxelMapStorages.sbc` from its preload set.
 
 Skipping it is a lazy-versus-eager change: `LoadFromFile` *is* the cache lookup, so a caller which needs one of these storages later loads it then and gets the same shared object. The game itself treats the preloaded data as optional — it calls `ResetDataCache()` on what it has just loaded when the platform reports `IsMemoryLimited`.
 

@@ -1395,14 +1395,22 @@ overhead and brings a maintained PNG decoder into the game.
 
 ## Asteroid voxel preloading on game start
 
-**Needs restart.** `MySandboxGame.PerformPreloading` runs while the game starts, before
+**Off by default.** Enable `SkipVoxelPreload` and restart to load stock asteroid
+shapes on first use. On the client, `MySandboxGame.PerformPreloading` runs before
 any world is loaded. Besides the vanilla sounds it walks every `VoxelMapStorage`
 definition which can take part in procedural asteroid generation and calls
 `MyStorageBase.LoadFromFile` on each, purely to warm the LRU cache inside
-`MyStorageBase`. That happens whether or not the session will ever contain an
-asteroid, and it is paid by the dedicated server as well as by the client.
+`MyStorageBase`. The client pays that cost even in an empty world.
 
-The fix skips those loads. It is a lazy versus eager change and nothing else:
+The stock dedicated server already skips these files in SE 1.211.019.
+`MyDefinitionManager.GetPreloadSet` only includes files marked `LoadOnDedicated`.
+The entry for `VoxelMapStorages.sbc` in `DefinitionsToPreload.sbc` omits that flag,
+so the server has no asteroid shapes to preload. On Linux with Magnetar 2.4.3.15,
+all three starts with the option enabled reported zero skipped loads. The median
+RSS ten seconds after Empty World was ready was 850 MiB with the option off and
+841 MiB with it on. The ranges overlapped for both RSS and time to readiness.
+
+With the option enabled, the client skips those loads.
 `LoadFromFile` *is* the cache lookup (a 512 entry LRU cache keyed by the file path
 plus the material modifiers), so a caller which needs one of these storages later
 loads it then and gets the same shared object the preload would have put there. The

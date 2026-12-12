@@ -17,7 +17,8 @@ namespace Shared.Patches
     // part in procedural asteroid generation and calls MyStorageBase.LoadFromFile on each,
     // purely to warm MyStorageBase's LRU cache. That loop costs roughly a gigabyte of managed
     // memory, before any world is loaded and whether or not the session will ever contain an
-    // asteroid. It is paid by the client at startup and by the dedicated server as well.
+    // asteroid. The stock dedicated server filters VoxelMapStorages.sbc out of the preload
+    // set because its entry in DefinitionsToPreload.sbc omits LoadOnDedicated.
     //
     // Skipping it is lazy versus eager and nothing else: LoadFromFile is itself the cache
     // lookup (a 512 entry LRU cache keyed by the file path plus the material modifiers), so a
