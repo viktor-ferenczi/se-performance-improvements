@@ -222,7 +222,7 @@ def _alive() -> int | None:
     return pid
 
 
-def start(timeout: float = 1800.0, bench: bool = False) -> None:
+def start(timeout: float = 1800.0, bench: bool = False, need_gib: int = 5) -> None:
     if _alive():
         raise RuntimeError(f"The test server is already running, pid {_alive()}")
     for old in DATA.glob("SpaceEngineersDedicated*.log"):
@@ -231,9 +231,9 @@ def start(timeout: float = 1800.0, bench: bool = False) -> None:
     for name in ("cmd", "out"):
         (PROBE_DIR / name).unlink(missing_ok=True)
     guard = (
-        [PARALLEL / "run-bench.sh", "se1", "5", "--"]
+        [PARALLEL / "run-bench.sh", "se1", str(need_gib), "--"]
         if bench
-        else [PARALLEL / "run-test.sh", "5", "--"]
+        else [PARALLEL / "run-test.sh", "se1", str(need_gib), "--"]
     )
     with open(LOG, "w") as out:
         process = subprocess.Popen(

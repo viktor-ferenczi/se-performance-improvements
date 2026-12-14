@@ -28,7 +28,7 @@ namespace DockProbe;
 // runs, so it talks to the probe through two files in DOCK_PROBE_DIR: it writes one
 // command line to `cmd`, and the probe answers in `out` when the command is done.
 // Commands run on the game thread as coroutines, see Run.
-public class Probe : IPlugin
+public partial class Probe : IPlugin
 {
     private static readonly string Dir = Environment.GetEnvironmentVariable("DOCK_PROBE_DIR") ?? "";
     private static readonly List<double> StepMs = new List<double>();
@@ -44,6 +44,20 @@ public class Probe : IPlugin
 
     public void Init(object gameInstance)
     {
+        if (Retention)
+        {
+            harmony.Patch(
+                AccessTools.Method(typeof(VRageMath.Spatial.MyClusterTree), "CreateCluster"),
+                postfix: new HarmonyMethod(typeof(Probe), nameof(Remember))
+            );
+        }
+        if (Retention || Detail)
+        {
+            harmony.Patch(
+                AccessTools.Method(typeof(MyVoxelBase), "OnRangeChanged"),
+                prefix: new HarmonyMethod(typeof(Probe), nameof(Edited))
+            );
+        }
         harmony.Patch(
             AccessTools.Method(typeof(MyPhysics), "StepWorlds"),
             new HarmonyMethod(typeof(Probe), nameof(StepStart)),
@@ -127,6 +141,12 @@ public class Probe : IPlugin
     {
         switch (a[0])
         {
+            case "world-terrain":
+                return TerrainCheck();
+            case "world-check":
+                return WorldCheck();
+            case "world-wakes":
+                return WorldWakes(I(a[1]), I(a[2]), a.Length > 3 ? V(a[3], a[4], a[5]) : null);
             case "spawn":
                 Spawn(
                     a[1],

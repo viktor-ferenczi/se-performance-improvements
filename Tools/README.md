@@ -76,6 +76,53 @@ through files: it spawns and docks ships, gives input and reports what each ship
 - `docked_bench.py`: physics cost of ships docked to a static grid, fixed against forced dynamic
   (SE-797), without Performance. Alone on the machine.
 
+### World reorders
+
+The Dock Probe can trace a reorder and try keeping worlds with identical bounds and object IDs.
+This experiment runs only in the probe. It skips plans with static entries and invalidates all
+existing worlds on a voxel edit. It never sets a body to sleep. In an early version without the
+voxel check, a cube kept sleeping in midair after its support was cut away.
+
+Run from `Tools/ConnectedShips` with a unique `CS_TASK` and the usual `rig.py` paths.
+
+```sh
+python3 world_wakes.py
+python3 world_wakes.py --terrain
+python3 world_wakes.py --world /path/to/save
+python3 world_wakes.py --world /path/to/save --approach 23254.5 125744.5 -114127.5
+python3 world_wakes.py --compare replay-baseline.txt replay-retained.txt
+```
+
+Each live check starts two fresh local servers in turn. The first uses stock reorders. The
+second runs the experiment during the trace. Both use 500 m padding. The default case checks
+the rotor and connector links, simulated cockpit input, thrust and a collision after reorders.
+The terrain case cuts the ground under a resting cube and requests a reorder 30 ticks later.
+It checks the response to that reorder. A pass does not imply the cut alone woke the cube.
+
+`--world` takes the exclusive benchmark lock. Supply a trusted standalone XML save with
+scripts disabled, no Workshop mods, both checkpoint files and the sector file. The rig copies
+it without binary caches into its disposable save directory. It requests five reorders of
+the busiest world, 300 ticks apart. With `--approach` it instead spawns a ship at the given
+world coordinates at tick 300 and sends it along negative X at 95 m/s. Pick a clear approach
+to your world. The example uses a Moon shipyard copy.
+
+The paths printed by the rig point to the traces. Each frame ends with the step duration,
+grid contact callback count and active grid counts by island, largest first. For temporary
+objects from `EnsureClusterSpace`, `candidates` lists grids whose swept bounds match the
+request. The offline comparison requires matching scripted requests or matching approach
+positions and sampled X coordinates. It fails unless fewer reorders wake ten or more extra
+dynamic grids and both p95 and p99 step time fall. A real merge can still wake the entire
+world. The probe leaves such merges to the game.
+
+Add `--detail` for a separate diagnostic run. Each `island` row lists dynamic grid IDs
+before the reorder, how many were awake and how many received a contact callback on the
+previous step. `nearest` is the minimum distance in meters from any member's bounds to a
+planet edit since the previous reorder. The probe pads the edited ranges like voxel physics
+and rounds out to whole 16 m cells. Infinity means there was no recorded planet edit.
+`woken` and `contactedAfter` identify previously sleeping grids that woke in the reorder or
+received a callback on the next step. Overlap alone cannot prove a contact. Absence of a
+callback cannot prove it is safe to sleep. Recording callback IDs adds time inside the step.
+
 ## SolarPanel
 
 Measurement probe for the solar panel output fix (`FixSolarPanel`). `probe-plugin` is a
