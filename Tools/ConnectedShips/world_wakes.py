@@ -10,7 +10,8 @@ import rig
 
 
 def summarize(path):
-    times, requests, wakes = [], [], []
+    times, requests, wakes, motion = [], [], [], []
+    approach = False
     kept = peak = contacts = 0
     before = None
     for line in path.read_text().splitlines():
@@ -19,9 +20,16 @@ def summarize(path):
             raise ValueError(f"{path}: unexpected frame {frame}")
         fields = dict(word.split("=", 1) for word in rest if "=" in word)
         if kind in ("request", "approach"):
+            if approach or (kind == "approach" and requests):
+                raise ValueError(f"{path}: mixed or repeated approach")
+            approach = kind == "approach"
             requests.append((frame, kind, *rest))
         elif kind == "motion":
-            requests.append((frame, kind, fields["x"]))
+            x = float(fields["x"])
+            if not approach or not math.isfinite(x):
+                raise ValueError(f"{path}: invalid approach sample")
+            requests.append((frame, kind))
+            motion.append(x)
         elif kind == "reorder":
             if before is not None:
                 raise ValueError(f"{path}: nested reorder")
@@ -35,6 +43,8 @@ def summarize(path):
             times.append(float(fields["ms"]))
             contacts += int(fields["callbacks"])
             peak = max(peak, int(fields["islands"].split(",")[0] or 0))
+    if approach and not motion:
+        raise ValueError(f"{path}: missing approach samples")
     times.sort()
     if not times or before is not None or not wakes:
         raise ValueError(f"{path}: incomplete trace or no reorders")
@@ -45,14 +55,21 @@ def summarize(path):
         f"mass_wakes={mass} max_awake_in_island={peak} callbacks={contacts} "
         f"p95_ms={p95:.4f} p99_ms={p99:.4f}"
     )
-    return (len(times), requests), mass, kept, p95, p99
+    return (len(times), requests), motion, mass, kept, p95, p99
 
 
 def compare(baseline, candidate):
-    replay, mass, before, p95, p99 = summarize(baseline)
-    after, after_mass, kept, after95, after99 = summarize(candidate)
+    replay, motion, mass, before, p95, p99 = summarize(baseline)
+    after, other, after_mass, kept, after95, after99 = summarize(candidate)
     if not replay[1] or replay != after or before:
         raise SystemExit("FAIL unmatched replays or baseline retained a world")
+    if motion:
+        # X alone cannot establish that the ships followed equivalent paths.
+        drift = max(abs(x - y) for x, y in zip(motion, other, strict=True))
+        print(
+            f"DIAGNOSTIC approach samples={len(motion)} max_x_delta_m={drift:.4f} (no performance verdict)"
+        )
+        return
     if not kept or mass <= after_mass:
         raise SystemExit("FAIL no reduction in reorders waking at least ten grids")
     if after95 >= p95 or after99 >= p99:
@@ -117,7 +134,7 @@ def run_arm(args, keep):
     os.environ["CS_KEEP_WORLDS"] = str(int(keep))
     os.environ["CS_WAKE_DETAIL"] = str(int(args.detail))
     try:
-        rig.start(180, bench=args.world is not None, need_gib=10)
+        rig.start(bench=args.world is not None, need_gib=10)
         if args.terrain:
             return rig.probe("world-terrain", 50)
         if args.approach:
@@ -195,7 +212,13 @@ if __name__ == "__main__":
     modes.add_argument("--world", type=Path)
     modes.add_argument("--terrain", action="store_true")
     modes.add_argument("--compare", nargs=2, type=Path)
-    parser.add_argument("--approach", nargs=3, type=float, metavar=("X", "Y", "Z"))
+    parser.add_argument(
+        "--approach",
+        nargs=3,
+        type=float,
+        metavar=("X", "Y", "Z"),
+        help="Trace an arriving ship and report X drift (diagnostic only)",
+    )
     parser.add_argument(
         "--detail",
         action="store_true",

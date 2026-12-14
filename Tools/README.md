@@ -91,6 +91,7 @@ python3 world_wakes.py --terrain
 python3 world_wakes.py --world /path/to/save
 python3 world_wakes.py --world /path/to/save --approach 23254.5 125744.5 -114127.5
 python3 world_wakes.py --compare replay-baseline.txt replay-retained.txt
+python3 -m unittest test_world_wakes
 ```
 
 Each live check starts two fresh local servers in turn. The first uses stock reorders. The
@@ -109,16 +110,22 @@ to your world. The example uses a Moon shipyard copy.
 The paths printed by the rig point to the traces. Each frame ends with the step duration,
 grid contact callback count and active grid counts by island, largest first. For temporary
 objects from `EnsureClusterSpace`, `candidates` lists grids whose swept bounds match the
-request. The offline comparison requires matching scripted requests or matching approach
-positions and sampled X coordinates. It fails unless fewer reorders wake ten or more extra
-dynamic grids and both p95 and p99 step time fall. A real merge can still wake the entire
-world. The probe leaves such merges to the game.
+request. Scripted replays require matching requests. They fail unless fewer reorders wake
+ten or more extra dynamic grids and both p95 and p99 step time fall. A real merge can
+still wake the entire world. The probe leaves such merges to the game.
+
+Approach traces are diagnostic only, including when read with `--compare`. The two runs
+must start at the same point and have the same frame count and sample ticks. The report
+shows the largest absolute difference in sampled X coordinates. Those samples cannot prove
+the paths were equivalent, so a successful diagnostic prints no performance verdict.
 
 Add `--detail` for a separate diagnostic run. Each `island` row lists dynamic grid IDs
 before the reorder, how many were awake and how many received a contact callback on the
 previous step. `nearest` is the minimum distance in meters from any member's bounds to a
-planet edit since the previous reorder. The probe pads the edited ranges like voxel physics
-and rounds out to whole 16 m cells. Infinity means there was no recorded planet edit.
+planet content edit recorded since the previous traced reorder. The first traced reorder
+includes edits from server startup and world loading. Untraced reorders leave that queue
+intact. The probe pads the edited ranges like voxel physics and rounds out to whole 16 m
+cells. Infinity means there was no recorded planet content edit in that interval.
 `woken` and `contactedAfter` identify previously sleeping grids that woke in the reorder or
 received a callback on the next step. Overlap alone cannot prove a contact. Absence of a
 callback cannot prove it is safe to sleep. Recording callback IDs adds time inside the step.
