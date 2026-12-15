@@ -156,6 +156,70 @@ public partial class Plugin : IPlugin
         tree.Dispose();
     }
 
+    static void NarrowGap()
+    {
+        var tree = Tree();
+        var row = new ulong[5];
+        for (int i = 0; i < row.Length; i++)
+            row[i] = Add(tree, Box(475 * i, i % 2 == 0 ? 0 : 1003));
+        int changes = 0;
+        for (int step = 0; step < 12; step++)
+        {
+            int before = tree.m_clusters.Count;
+            double y = step % 2 == 0 ? 1006 : 1003;
+            for (int i = 1; i < row.Length; i += 2)
+                tree.MoveObject(row[i], Box(475 * i, y), Vector3.Zero);
+            tree.ReorderClusters(All);
+            if (tree.m_clusters.Count != before)
+                changes++;
+        }
+        Log($"narrow gap world count changes={changes} over 12 forced reorders");
+        Check(changes == 0, "narrow gap churn");
+        Verify(tree);
+        tree.Dispose();
+    }
+
+    // The middle row alone exposes an unchecked X split. This keeps the first
+    // decision visible after the game has finished recursing on both halves.
+    static void Balanced(bool acrossAxes, bool bridge = false, bool shared = false)
+    {
+        var tree = Tree();
+        for (int i = 0; i < 5; i++)
+            Add(tree, Box(900 * i, 0));
+        var middle = Add(tree, Box(0, 1600));
+        Add(tree, Box(3600, 1600));
+        for (int i = 0; i < 7; i++)
+        {
+            var box = acrossAxes ? Box(600 * i, 1600, 1500) : Box(600 * i, 3200);
+            if (shared && i == 0)
+                tree.AddObject(
+                    box,
+                    tree.m_objectsData[middle].ActivationHandler,
+                    null,
+                    "grid",
+                    0,
+                    false
+                );
+            else
+                Add(tree, box);
+        }
+        if (bridge)
+            Add(tree, new BoundingBoxD(new Vector3D(0, 1600, 0), new Vector3D(1, 3200, 1)), true);
+
+        tree.ReorderClusters(All);
+        int expected = Enabled ? (bridge || shared ? 9 : 7) : 14;
+        int actual = tree.m_objectsData[middle]
+            .Cluster.Objects.Count(id =>
+                !tree.m_objectsData[id].ActivationHandler.IsStaticForCluster
+            );
+        Check(
+            actual == expected && tree.m_clusters.Count == (Enabled ? 2 : 1),
+            $"acrossAxes={acrossAxes} bridge={bridge} shared={shared} expected={expected} actual={actual}"
+        );
+        Verify(tree);
+        tree.Dispose();
+    }
+
     static void ExistingSplit()
     {
         var tree = Tree();
@@ -224,14 +288,21 @@ public partial class Plugin : IPlugin
         yield return null;
         Check(IdealClusterSize == new Vector3(1000), "padding");
         ExistingSplit();
+        NarrowGap();
+        Balanced(false);
+        Balanced(true);
+        Balanced(false, bridge: true);
+        Balanced(true, shared: true);
         Scenario(1002, false, false);
         Scenario(1004, false, false);
+        Scenario(1351, false, false);
+        Scenario(1352, false, Enabled);
         Scenario(1600, true, false);
         Scenario(1600, false, false, spacing: 750); // another unchecked X split would follow
         Scenario(1600, false, Enabled);
         Scenario(1600, false, Enabled, third: true);
         Log(
-            "original X split, padding, static bridge, recursion guard, second and third axes, forced deserialize passed"
+            "original X split, balance, fallback, clearance, static bridge, recursion guard, second and third axes, forced deserialize passed"
         );
         foreach (
             var file in Environment

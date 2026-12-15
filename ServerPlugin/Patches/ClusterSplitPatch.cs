@@ -108,56 +108,97 @@ internal static class ClusterSplitPatch
 
         if (bounds.Size.AbsMax() > MaximumClusterSize)
             return false;
-        return TryAxis(a, plan, ideal, ref bounds)
-            || (size.GetDim(b) > ideal.GetDim(b) * 2 && TryAxis(b, plan, ideal, ref bounds));
+        gaps ??= new List<Gap>();
+        gaps.Clear();
+        Scan(plan.DynamicObjects, bounds, a, gaps);
+        if (size.GetDim(b) > ideal.GetDim(b) * 2)
+            Scan(plan.DynamicObjects, bounds, b, gaps);
+        if (gaps.Count > 1)
+            gaps.Sort();
+        if (gaps.Count == 0)
+            return false;
+
+        links ??= new BodyLinks();
+        try
+        {
+            foreach (var gap in gaps)
+            {
+                var left = BoundingBoxD.CreateInvalid();
+                var right = BoundingBoxD.CreateInvalid();
+                foreach (var body in plan.DynamicObjects)
+                {
+                    var padded = body.AABB.GetInflated(ideal / 2f);
+                    if (body.AABB.Min.GetDim(gap.Axis) < gap.Cut)
+                        left.Include(padded);
+                    else
+                        right.Include(padded);
+                }
+                // GetClusterForPosition queries a 1 m sphere and expects at most one hit.
+                if (right.Min.GetDim(gap.Axis) - left.Max.GetDim(gap.Axis) <= 2)
+                    continue;
+                if (!SafeGeometry(plan, bounds, left, right))
+                    continue;
+                // Group membership is independent of the plane. Build it only after
+                // the first viable gap and reuse it for the rest of this plan.
+                if (!links.Ready && !links.Collect(plan, bounds))
+                    return false;
+                if (links.Crosses(left))
+                    continue;
+                bounds = left;
+                return true;
+            }
+            return false;
+        }
+        finally
+        {
+            links.Clear();
+        }
     }
 
-    private static bool TryAxis(
-        int axis,
-        MyClusterDescription plan,
-        Vector3 ideal,
-        ref BoundingBoxD bounds
-    )
+    [ThreadStatic]
+    private static BodyLinks links;
+
+    [ThreadStatic]
+    private static List<Gap> gaps;
+
+    private readonly struct Gap(int axis, double cut, int balance, double clearance)
+        : IComparable<Gap>
     {
-        if (!FindGap(plan.DynamicObjects, bounds, axis, false, out double cut))
-            return false;
-        var left = BoundingBoxD.CreateInvalid();
-        var right = BoundingBoxD.CreateInvalid();
-        foreach (var body in plan.DynamicObjects)
+        public readonly int Axis = axis;
+        public readonly double Cut = cut;
+        private readonly int smallerSide = balance;
+        private readonly double width = clearance;
+
+        public int CompareTo(Gap other)
         {
-            var padded = body.AABB.GetInflated(ideal / 2f);
-            if (body.AABB.Min.GetDim(axis) < cut)
-                left.Include(padded);
-            else
-                right.Include(padded);
+            int order = other.smallerSide.CompareTo(smallerSide);
+            if (order == 0)
+                order = other.width.CompareTo(width);
+            if (order == 0)
+                order = Axis.CompareTo(other.Axis);
+            return order != 0 ? order : Cut.CompareTo(other.Cut);
         }
-        // GetClusterForPosition queries a 1 m sphere and expects at most one hit.
-        if (right.Min.GetDim(axis) - left.Max.GetDim(axis) <= 2 || !Safe(plan, bounds, left, right))
-            return false;
-        bounds = left;
-        return true;
     }
 
     // Starts in the same padding-wide interval always overlap after inflation.
-    // Keep only their extrema. Scanning these intervals finds the running maximum
-    // without re-sorting the game's activation list. At 500 m padding the game's
-    // 100 km limit needs at most 201 entries (3.2 KB of stack).
-    private static bool FindGap(
+    // Keep only their extrema and count, preserving the game's activation order.
+    // At 500 m padding the game's 100 km limit needs at most 201 bins.
+    // For a child, stop at the first possible stock split, even a touching pair.
+    private static bool Scan(
         List<MyObjectData> bodies,
         BoundingBoxD bounds,
         int axis,
-        bool child,
-        out double cut
+        List<Gap> candidates = null
     )
     {
-        cut = 0;
+        bool child = candidates == null;
         double pad = IdealClusterSize.GetDim(axis) / 2;
         double origin = bounds.Min.GetDim(axis);
         int count = 1 + (int)(bounds.Size.GetDim(axis) / pad);
         if (count is <= 0 or > 201)
             return child;
-        Span<Vector2D> bins = stackalloc Vector2D[count];
-        bins.Fill(new Vector2D(double.MaxValue, double.MinValue));
+        Span<(double Min, double Max, int Count)> bins = stackalloc (double, double, int)[count];
+        bins.Fill((double.MaxValue, double.MinValue, 0));
         foreach (var body in bodies)
         {
             var box = body.AABB;
@@ -168,20 +209,32 @@ internal static class ClusterSplitPatch
             if ((uint)i >= (uint)count)
                 return child;
             ref var bin = ref bins[i];
-            bin.X = Math.Min(bin.X, start);
-            bin.Y = Math.Max(bin.Y, box.Max.GetDim(axis));
+            bin.Min = Math.Min(bin.Min, start);
+            bin.Max = Math.Max(bin.Max, box.Max.GetDim(axis));
+            bin.Count++;
         }
+
+        // Keep half a pad plus half a second of closing distance for two
+        // 100 m/s ships. This affects new cuts only. Merges are never delayed.
+        double margin = pad / 2 + 100;
         double max = double.MinValue;
+        int left = 0;
         foreach (var bin in bins)
         {
-            if (bin.X == double.MaxValue)
+            if (bin.Count == 0)
                 continue;
-            if (max != double.MinValue && (child ? bin.X - pad >= max : bin.X - pad - max > 2))
+            if (left != 0)
             {
-                cut = bin.X;
-                return true;
+                double clearance = bin.Min - pad - max;
+                if (child && clearance >= 0)
+                    return true;
+                if (!child && clearance >= margin)
+                    candidates.Add(
+                        new Gap(axis, bin.Min, Math.Min(left, bodies.Count - left), clearance)
+                    );
             }
-            max = Math.Max(max, bin.Y + pad);
+            max = Math.Max(max, bin.Max + pad);
+            left += bin.Count;
         }
         return false;
     }
@@ -191,13 +244,9 @@ internal static class ClusterSplitPatch
     // how the game handles successful longest-axis splits.
     private static bool CanSplitAgain(List<MyObjectData> bodies, BoundingBoxD box) =>
         box.Size.AbsMax() > 2 * IdealClusterSize.AbsMax()
-        && FindGap(bodies, box, box.Size.AbsMaxComponent(), true, out _);
+        && Scan(bodies, box, box.Size.AbsMaxComponent());
 
-    [ThreadStatic]
-    private static HashSet<IMyEntity> first,
-        second;
-
-    private static bool Safe(
+    private static bool SafeGeometry(
         MyClusterDescription plan,
         BoundingBoxD original,
         BoundingBoxD left,
@@ -212,73 +261,97 @@ internal static class ClusterSplitPatch
                 && left.Intersects(body.AABB) == right.Intersects(body.AABB)
             )
                 return false;
-        if (CanSplitAgain(plan.DynamicObjects, left) || CanSplitAgain(plan.DynamicObjects, right))
-            return false;
-        first ??= new HashSet<IMyEntity>();
-        second ??= new HashSet<IMyEntity>();
-        try
+        return !CanSplitAgain(plan.DynamicObjects, left)
+            && !CanSplitAgain(plan.DynamicObjects, right);
+    }
+
+    private sealed class BodyLinks
+    {
+        private readonly Dictionary<IMyEntity, MyObjectData> owners = new();
+        private readonly List<(MyObjectData A, MyObjectData B)> pairs = new();
+
+        public bool Ready => owners.Count != 0;
+
+        public void Clear()
+        {
+            owners.Clear();
+            pairs.Clear();
+        }
+
+        public bool Collect(MyClusterDescription plan, BoundingBoxD original)
         {
             foreach (var body in plan.DynamicObjects)
-                if (
-                    !Include(
-                        body,
-                        left.Contains(body.AABB) == ContainmentType.Contains ? first : second
-                    )
-                )
+                if (!Include(body))
                     return false;
             foreach (var body in plan.StaticObjects)
-                if (
-                    original.Intersects(body.AABB)
-                    && !Include(body, left.Intersects(body.AABB) ? first : second)
-                )
+                if (original.Intersects(body.AABB) && !Include(body))
                     return false;
-            return !first.Overlaps(second) && ClosedGroup(first) && ClosedGroup(second);
-        }
-        finally
-        {
-            first.Clear();
-            second.Clear();
-        }
-    }
 
-    private static bool ClosedGroup(HashSet<IMyEntity> members)
-    {
-        foreach (var entity in members)
-        {
-            if (entity is MyCubeGrid grid)
+            foreach (var entry in owners)
             {
-                var node = MyCubeGridGroups.Static?.Physical.GetNode(grid);
-                if (node == null)
-                    return false;
-                foreach (var child in node.Children)
-                    if (!members.Contains(child.NodeData))
+                var entity = entry.Key;
+                var body = entry.Value;
+                if (entity is MyCubeGrid grid)
+                {
+                    var node = MyCubeGridGroups.Static?.Physical.GetNode(grid);
+                    if (node == null)
                         return false;
-                foreach (var parent in node.ParentLinks)
-                    if (!members.Contains(parent.Value.NodeData))
+                    foreach (var child in node.Children)
+                        if (!Link(body, child.NodeData))
+                            return false;
+                    foreach (var parent in node.ParentLinks)
+                        if (!Link(body, parent.Value.NodeData))
+                            return false;
+                }
+                if (entity.Physics is not MyPhysicsBody physics)
+                    continue;
+                foreach (var constraint in physics.Constraints)
+                    if (
+                        constraint == null
+                        || constraint.IsDisposed
+                        || !Link(body, constraint.RigidBodyA?.GetBody()?.Entity)
+                        || !Link(body, constraint.RigidBodyB?.GetBody()?.Entity)
+                    )
                         return false;
             }
-            if (entity.Physics is not MyPhysicsBody physics)
-                continue;
-            foreach (var constraint in physics.Constraints)
-            {
-                if (
-                    constraint == null
-                    || constraint.IsDisposed
-                    || !members.Contains(constraint.RigidBodyA?.GetBody()?.Entity)
-                    || !members.Contains(constraint.RigidBodyB?.GetBody()?.Entity)
-                )
-                    return false;
-            }
+            return true;
         }
-        return true;
-    }
 
-    private static bool Include(MyObjectData body, HashSet<IMyEntity> members)
-    {
-        if (body.ActivationHandler is not MyPhysicsBody { Entity: { } entity })
+        private bool Include(MyObjectData body) =>
+            body.ActivationHandler is MyPhysicsBody physics && Include(body, physics.Entity);
+
+        private bool Include(MyObjectData body, IMyEntity entity)
+        {
+            if (entity == null)
+                return false;
+            // An entity seen through two hierarchies must stay on the same side.
+            if (owners.ContainsKey(entity))
+                return Link(body, entity);
+            owners.Add(entity, body);
+            if (entity.Hierarchy is { } hierarchy)
+                foreach (var child in hierarchy.Children)
+                    if (!Include(body, child.Container?.Entity))
+                        return false;
+            return true;
+        }
+
+        private bool Link(MyObjectData body, IMyEntity entity)
+        {
+            if (entity == null || !owners.TryGetValue(entity, out var other))
+                return false;
+            if (body != other)
+                pairs.Add((body, other));
+            return true;
+        }
+
+        public bool Crosses(BoundingBoxD left)
+        {
+            // Dynamic bodies lie entirely on one side. Static ownership has
+            // already passed the exactly-one-intersection check.
+            foreach (var pair in pairs)
+                if (left.Intersects(pair.A.AABB) != left.Intersects(pair.B.AABB))
+                    return true;
             return false;
-        members.Add(entity);
-        entity.Hierarchy?.GetChildrenRecursive(members);
-        return true;
+        }
     }
 }
