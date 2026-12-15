@@ -364,6 +364,37 @@ and `targets.tsv` (the targets' health every 10 seconds).
 - `ab.py <world> [--compare fix|disable] [--client] [--replicate] [--reps 5] [--cpus LIST]`:
   interleaved timing runs, min and median per side.
 
+## IGC relay checks
+
+`Igc/bench.py` starts a dedicated server on Linux x64 with 16 powered antenna grids in four
+factions, each with a programmable block sending and listening for broadcasts. It needs this
+checkout, Direct Transport under `$SE_WORKSPACE/se1/direct-transport` and the same server
+paths as PatchCheck. Set `PATCH_SLOT` to a claimed slot.
+
+```bash
+python3 Tools/Igc/bench.py count
+python3 Tools/Igc/bench.py off
+python3 Tools/Igc/bench.py on
+IGC_EARLY=1 python3 Tools/Igc/bench.py off
+IGC_EARLY=1 python3 Tools/Igc/bench.py on
+IGC_WORKERS=1 python3 Tools/Igc/bench.py on
+```
+
+With `IGC_EARLY=1`, the probe creates the main definition manager before Performance
+applies its patches. It verifies that the same manager survives startup and checks both
+dictionary comparers against the selected setting.
+
+The counter run counts calls to each dictionary's hash function during IGC updates. For CPU
+measurements use the off and on runs. The frame 500 line covers 300 updates, after warmup.
+Divide `cpuNs` by `deliveries` for game-thread CPU nanoseconds per delivered message.
+All 16 senders broadcast every frame. This synthetic load measures only the IGC update
+on the game thread. The cost of culture-aware hashing can differ between Linux and
+Windows, and the result does not predict total frame time on a live server.
+
+The probe checks each sender and receiver pair before and after a faction rename, an ownership
+transfer and a change to hostile relations. With `IGC_WORKERS=1` it then runs 16 PB scripts
+on a four-thread scheduler and checks their reachability results and worker activity.
+
 ## Antenna
 
 Regression and timing rig for the antenna refresh fix (`FixAntennaRefresh`, SE-2597).

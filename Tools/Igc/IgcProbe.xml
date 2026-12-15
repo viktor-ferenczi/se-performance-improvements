@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+  <Id>igc-probe</Id>
+  <RepoId>local/igc-probe</RepoId>
+  <FriendlyName>IGC test probe</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only. Spawns relay grids and measures broadcast delivery in an empty world.</Tooltip>
+  <SourceDirectories><Directory>Source</Directory></SourceDirectories>
+</PluginData>

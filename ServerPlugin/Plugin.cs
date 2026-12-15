@@ -234,6 +234,7 @@ public class Plugin : IPlugin, ICommonPlugin
             return;
         }
 
+        Patches.FactionTagPatch.InstallExistingDefinitions();
         SdkLog.Info("Early patches applied, before world load");
     }
 

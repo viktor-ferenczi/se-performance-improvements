@@ -514,6 +514,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Reuse faction tag hashes during radio relay and ownership checks (needs restart)",
+        Parent = "restart"
+    )]
+    public bool CacheFactionTagHashes
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
     // ---- Optional (off by default) -------------------------------------
 
     [BoolOption(
