@@ -13,82 +13,79 @@ namespace ServerPlugin.Patches;
 // When we avoid that rebuild, give the affected bodies a chance to fall.
 internal static class PlanetTerrainWake
 {
-    internal static void Watch(MyClusterTree tree, MyClusterTree.MyObjectData tile, MyPlanet planet)
+    internal static void Watch(MyClusterTree tree, ulong tileId, MyPlanet planet)
     {
-        // The replacement world does not exist until the plan is committed.
-        tree.OnClustersReordered += Created;
-        void Created()
-        {
-            tree.OnClustersReordered -= Created;
-            if (tile.Cluster is { UserData: not null } cluster)
-                WatchWorld(tree, cluster, planet);
-        }
-    }
+        if (
+            planet == null
+            || !tree.m_objectsData.TryGetValue(tileId, out var tile)
+            || tile.Cluster is not { UserData: not null } cluster
+        )
+            return;
 
-    private static void WatchWorld(
-        MyClusterTree tree,
-        MyClusterTree.MyCluster cluster,
-        MyPlanet planet
-    )
-    {
-        bool removed = false;
-        var changed = new MyVoxelBase.StorageChanged(Changed);
-        var range = typeof(MyVoxelBase).GetEvent("RangeChanged");
-        range.AddEventHandler(planet, changed);
+        var edits = new PlanetTerrainEdits();
+        var nearby = new List<MyEntity>();
+        var corner = planet.PositionLeftBottomCorner;
+        Action drain = Drain;
+        planet.RangeChanged += Changed;
         tree.OnClusterRemoved += Removed;
 
         void Removed(object world, int id)
         {
             if (!ReferenceEquals(world, cluster.UserData))
                 return;
-            removed = true;
-            range.RemoveEventHandler(planet, changed);
+            edits.Remove();
+            planet.RangeChanged -= Changed;
             tree.OnClusterRemoved -= Removed;
         }
 
         void Changed(MyVoxelBase source, Vector3I min, Vector3I max, MyStorageDataTypeFlags data)
         {
-            if ((data & MyStorageDataTypeFlags.Content) == 0)
-                return;
-            var box = PlanetClusterBounds.EditedCells(planet.PositionLeftBottomCorner, min, max);
-            if (!cluster.AABB.Intersects(box))
-                return;
-            // Storage callbacks can run on workers. Query the pruning tree and touch
-            // Havok on the update thread after the collision cells were invalidated.
-            MySandboxGame.Static.Invoke(
-                () =>
-                {
-                    if (!removed && !planet.MarkedForClose)
-                        Wake(cluster, box);
-                },
-                "Performance.TerrainWake"
-            );
-        }
-    }
-
-    private static void Wake(MyClusterTree.MyCluster cluster, BoundingBoxD box)
-    {
-        var nearby = new List<MyEntity>();
-        MyGamePruningStructure.GetTopMostEntitiesInBox(ref box, nearby, MyEntityQueryType.Dynamic);
-        var frozen =
-            AppDomain.CurrentDomain.GetData("CometWorks.Cluster.IsFrozen") as Func<long, bool>;
-        foreach (var entity in nearby)
-        {
             if (
-                entity is not MyCubeGrid grid
-                || grid.MarkedForClose
-                || grid.IsStatic
-                || grid.Physics
-                    is not { IsInWorld: true, IsActive: false, RigidBody: not null } physics
-                || !ReferenceEquals(physics.HavokWorld, cluster.UserData)
-                || !box.Intersects(grid.PositionComp.WorldAABB)
-                || frozen?.Invoke(grid.EntityId) == true
+                (data & MyStorageDataTypeFlags.Content) != 0
+                && edits.Add(cluster.AABB, corner, min, max)
             )
-                continue;
-            if (ForcedSleepService.IsSlept(grid))
-                ForcedSleepService.Wake(grid, "terrain");
-            else
-                grid.ActivatePhysics();
+                MySandboxGame.Static.Invoke(drain, "Performance.TerrainWake");
+        }
+
+        void Drain()
+        {
+            if (!edits.Take(out var box) || planet.MarkedForClose)
+                return;
+            try
+            {
+                MyGamePruningStructure.GetTopMostEntitiesInBox(
+                    ref box,
+                    nearby,
+                    MyEntityQueryType.Dynamic
+                );
+                var frozen =
+                    AppDomain.CurrentDomain.GetData("CometWorks.Cluster.IsFrozen")
+                    as Func<long, bool>;
+                foreach (var entity in nearby)
+                {
+                    if (
+                        entity is not MyCubeGrid grid
+                        || grid.MarkedForClose
+                        || grid.IsStatic
+                        || grid.Physics
+                            is not { IsInWorld: true, IsActive: false, RigidBody: not null } physics
+                        || !ReferenceEquals(physics.HavokWorld, cluster.UserData)
+                        || frozen?.Invoke(grid.EntityId) == true
+                    )
+                        continue;
+                    bool held = ForcedSleepService.IsSlept(grid);
+                    if (!edits.Affects(grid.PositionComp.WorldAABB, held))
+                        continue;
+                    if (held)
+                        ForcedSleepService.Wake(grid, "terrain");
+                    else
+                        grid.ActivatePhysics();
+                }
+            }
+            finally
+            {
+                nearby.Clear();
+            }
         }
     }
 }

@@ -27,7 +27,8 @@ internal static class PlanetClusterReservePatch
     [EnsureCode("a129d62a")]
     private static IEnumerable<CodeInstruction> Transpiler(
         IEnumerable<CodeInstruction> instructions,
-        MethodBase __originalMethod
+        MethodBase __originalMethod,
+        ILGenerator generator
     )
     {
         var plans = __originalMethod
@@ -42,11 +43,29 @@ internal static class PlanetClusterReservePatch
             && op.operand is ConstructorInfo ctor
             && ctor.DeclaringType == typeof(HashSet<MyClusterTree.MyCluster>)
         );
-        if (i < 0 || plans == null)
+        var reordered = AccessTools.Field(
+            typeof(MyClusterTree),
+            nameof(MyClusterTree.OnClustersReordered)
+        );
+        int finish = il.FindIndex(op => op.LoadsField(reordered));
+        if (i < 0 || plans == null || finish <= i)
         {
             Common.Logger.Warning("Skipping terrain reserve. ReorderClusters batch setup changed.");
             return il;
         }
+        // Keep the reservation local to this invocation. If the game throws
+        // during the rebuild, there is no callback left to run on a later one.
+        var planet = generator.DeclareLocal(typeof(MyPlanet));
+        il.InsertRange(
+            finish,
+            new[]
+            {
+                CodeInstruction.LoadArgument(0).MoveLabelsFrom(il[finish]),
+                CodeInstruction.LoadArgument(2),
+                CodeInstruction.LoadLocal(planet.LocalIndex),
+                CodeInstruction.Call(typeof(PlanetTerrainWake), nameof(PlanetTerrainWake.Watch)),
+            }
+        );
         il.Insert(i, new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(il[i]));
         il.Insert(i + 1, CodeInstruction.LoadLocal(plans.LocalIndex));
         il.Insert(i + 2, new CodeInstruction(OpCodes.Ldarg_2));
@@ -57,10 +76,11 @@ internal static class PlanetClusterReservePatch
                 AccessTools.Method(typeof(PlanetClusterReservePatch), nameof(Reserve))
             )
         );
+        il.Insert(i + 4, CodeInstruction.StoreLocal(planet.LocalIndex));
         return il;
     }
 
-    private static void Reserve(
+    private static MyPlanet Reserve(
         MyClusterTree tree,
         List<MyClusterTree.MyClusterDescription> plans,
         ulong objectId
@@ -78,28 +98,19 @@ internal static class PlanetClusterReservePatch
             || tile.ActivationHandler
                 is not MyPhysicsBody { Entity: MyVoxelPhysics { ParentPlanet: { } planet } }
         )
-            return;
+            return null;
 
         // An ordinary admission into one existing world. Never override a split
         // or a merge, even if one of its participants has only a single body.
         var plan = plans[0];
-        const int minGrids = 32;
-        if (plan.DynamicObjects.Count <= minGrids || !plan.DynamicObjects.Contains(tile))
-            return;
-        MyClusterTree.MyCluster donor = null;
-        int grids = 0;
-        foreach (var obj in plan.DynamicObjects)
-        {
-            if (obj == tile)
-                continue;
-            donor ??= obj.Cluster;
-            if (obj.Cluster == null || obj.Cluster != donor)
-                return;
-            if (obj.ActivationHandler is MyGridPhysics)
-                grids++;
-        }
-        if (grids < minGrids || donor == null)
-            return;
+        var donor = PlanetClusterBounds.SingleDonor(
+            plan.DynamicObjects,
+            tile,
+            static obj => obj.Cluster,
+            static obj => obj.ActivationHandler is MyGridPhysics
+        );
+        if (donor == null)
+            return null;
 
         if (
             !PlanetClusterBounds.TryExtend(
@@ -110,23 +121,19 @@ internal static class PlanetClusterReservePatch
                 out var bounds
             )
         )
-            return;
-        // GetClusterForPosition expects a 1 m query sphere to hit at most one world.
-        var clearance = bounds.GetInflated(2);
-        foreach (var world in tree.GetClusters())
-            if (world != donor && world.AABB.Intersects(clearance))
-                return;
+            return null;
+        if (!PlanetClusterBounds.HasClearance(bounds, donor, tree.GetClusters()))
+            return null;
 
         // Assignment of static objects has already finished. Leave the stock
         // plan intact if the extra strip would pick up any other static body.
         var statics = new List<ulong>();
         tree.m_staticTree.OverlapAllBoundingBox(ref bounds, statics);
-        foreach (var id in statics)
-            if (!plan.StaticObjects.Contains(tree.m_objectsData[id]))
-                return;
+        if (!PlanetClusterBounds.OwnsStatics(statics, tree.m_objectsData, plan.StaticObjects))
+            return null;
 
         plan.AABB = bounds;
         plans[0] = plan;
-        PlanetTerrainWake.Watch(tree, tile, planet);
+        return planet;
     }
 }

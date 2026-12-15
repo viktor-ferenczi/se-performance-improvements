@@ -36,7 +36,7 @@ def run(world):
                 f"<ReservePlanetClusterSpace>{str(reserve).lower()}</ReservePlanetClusterSpace></PerformanceConfig>"
             )
             try:
-                rig.start(180, need_gib=10)
+                rig.start(need_gib=10)
                 reply = rig.probe("terrain-flight", 160)
                 print(f"reserve={reserve} {reply}", flush=True)
                 result = rig.fields(reply)

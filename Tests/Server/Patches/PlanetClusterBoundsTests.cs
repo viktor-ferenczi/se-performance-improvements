@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using ServerPlugin.Patches;
 using VRageMath;
 using Xunit;
+using static VRageMath.Spatial.MyClusterTree;
 
 namespace Tests.Server.Patches;
 
@@ -115,5 +117,51 @@ public class PlanetClusterBoundsTests
         var outside = new BoundingBoxD(new(2100), new(3124));
         Assert.False(PlanetClusterBounds.TryExtend(old, planned, inside, 100000, out _));
         Assert.False(PlanetClusterBounds.TryExtend(old, planned, outside, 100000, out _));
+    }
+
+    private sealed record Body(MyCluster Cluster, bool Grid);
+
+    [Fact]
+    public void OnlyTheIncomingTileCanBeUnassignedAndAllGridsMustShareOneWorld()
+    {
+        var world = new MyCluster();
+        var tile = new Body(null, false);
+        var bodies = new List<Body> { tile, new(world, false) };
+        MyCluster Donor() =>
+            PlanetClusterBounds.SingleDonor(bodies, tile, b => b.Cluster, b => b.Grid);
+        for (int i = 0; i < 31; i++)
+            bodies.Add(new(world, true));
+        Assert.Null(Donor());
+        bodies.Add(new(world, true));
+        Assert.Same(world, Donor());
+        bodies.Add(new(new MyCluster(), false));
+        Assert.Null(Donor());
+        bodies[^1] = new(null, false);
+        Assert.Null(Donor());
+        bodies.RemoveAt(bodies.Count - 1);
+        bodies.RemoveAt(0);
+        Assert.Null(Donor());
+    }
+
+    [Fact]
+    public void ClearanceExcludesDonorAndRejectsTouchingQuerySpheres()
+    {
+        var bounds = new BoundingBoxD(new(0), new(32));
+        var world = new MyCluster { AABB = bounds };
+        var other = new MyCluster { AABB = new(new(34, 0, 0), new(50)) };
+        var worlds = new List<MyCluster> { world, other };
+        Assert.False(PlanetClusterBounds.HasClearance(bounds, world, worlds));
+        other.AABB.Min.X += 0.01;
+        Assert.True(PlanetClusterBounds.HasClearance(bounds, world, worlds));
+    }
+
+    [Fact]
+    public void ExpansionCannotTakeForeignOrUnknownStaticBodies()
+    {
+        var objects = new Dictionary<ulong, object> { { 1, new() }, { 2, new() } };
+        var owned = new List<object> { objects[1] };
+        Assert.True(PlanetClusterBounds.OwnsStatics([1], objects, owned));
+        Assert.False(PlanetClusterBounds.OwnsStatics([1, 2], objects, owned));
+        Assert.False(PlanetClusterBounds.OwnsStatics([1, 3], objects, owned));
     }
 }

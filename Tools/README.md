@@ -71,6 +71,13 @@ through files: it spawns and docks ships, gives input and reports what each ship
 - `mp_check.py`: a real headless client over DirectTransport flying the ships, run under the
   se-remote project (`uv run --project <remote>/skills/se-remote python mp_check.py`). The client
   also needs Bugfixes (`CS_BUGFIXES`).
+- `test_terrain_flight.py <save folder>` runs the control and the terrain reserve
+  on separate servers. It needs Python 3.11+, DirectTransport and the private
+  filtered 97-grid Moon save from [SE-2778](https://tasks.cometworks.se/tasks/SE-2778).
+  It verifies the sector hash before copying. The probe removes support under a
+  sleeping cube during a flight and checks both collision tiles, the fall and
+  distant sleepers. Without the save, run `dotnet test Tests --filter FullyQualifiedName~Planet`
+  from the repository root for the eligibility, geometry and edit batching tests.
 - `fight.py <option 0|1> [--no-bench-lock]`: how fast a group gets and how much force is lost.
 - `settle_trace.py <option 0|1> <seconds> [--no-bench-lock]`: speed of a stopping group every 5 s.
 - `docked_bench.py`: physics cost of ships docked to a static grid, fixed against forced dynamic

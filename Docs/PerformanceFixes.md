@@ -1134,6 +1134,24 @@ plugin is otherwise disabled, so its clients follow the server. A client that
 joins builds its first clusters with its own setting while the world loads, and
 those keep their layout until their next reorder.
 
+### Reserve space for the next planet collision tile
+
+`ReservePlanetClusterSpace` is an experimental server setting. It defaults
+to off and requires a restart. At 500 m padding, a new planet collision
+tile can force a physics world to rebuild and wake every resting grid.
+If a single world with at least 32 grids already needs that rebuild,
+the option leaves room for one more 1,024 m tile in the direction of
+travel. A ship approaching from that side can join the world sooner.
+The first rebuild and actual merges can still wake the entire world.
+
+The server skips the extension if another world is within 2 m of the
+proposed bounds, a static body would change ownership or the result
+exceeds the game’s size limit. After a successful extension it batches
+terrain edits for the next game update. Sleeping grids in edited collision
+cells can wake. A group held by `SleepSupportedGrids` wakes only if a
+member’s bounds meet the edited voxels or their collision margin.
+Removing the physics world discards any pending edits.
+
 ## Cached MyGridConveyorSystem.Reachable
 
 Caches the result of `Reachable` calls, because they are very numerous for grids

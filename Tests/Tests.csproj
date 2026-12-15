@@ -59,6 +59,7 @@
     <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
     <Reference Include="VRage.Math" HintPath="$(Bin64Dir)VRage.Math.dll" />
     <Compile Include="..\ServerPlugin\Patches\PlanetClusterBounds.cs" Link="Server\Patches\PlanetClusterBounds.cs" />
+    <Compile Include="..\ServerPlugin\Patches\PlanetTerrainEdits.cs" Link="Server\Patches\PlanetTerrainEdits.cs" />
     <!-- The game's PB whitelist, made by Tools/PbProfile/whitelist.py -->
     <None Include="Shared\Patches\ScriptWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
