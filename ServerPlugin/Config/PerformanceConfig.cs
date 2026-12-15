@@ -482,6 +482,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [BoolOption(
+        "Reserve the next terrain tile after a planet physics world expands (experimental, 500 m padding and 32+ grids only, needs restart). Incoming grids may join sooner.",
+        Parent = "restart"
+    )]
+    public bool ReservePlanetClusterSpace
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
     [EnumOption(
         "Physics thread count: Game leaves the sizing of the Havok worker thread pool to the game; Auto is one worker per physical CPU core, minus one to leave the main thread a core of its own, at most 6 so several servers can share a host, not counting hyper-threading siblings which only add contention; a physics heavy world may want more in Manual; Manual is exactly the number below (needs restart)",
         Parent = "restart"
