@@ -1131,10 +1131,12 @@ time of servers with many grids and potentially reduces lag as ships move around
 
 Performance Settings on the client and the server's `PhysicsClusterPadding`
 option accept 500–10,000 m. Both default to 500 m, the padding the planet
-cluster reserve below needs; the game's own value is 10,000 m. A config saved
-by an earlier version keeps the value it stored. The padding applies around
-each body during the game's normal cluster placement and reorder. Smaller values can create more, smaller worlds. Existing
-worlds use the new size rules the next time their placement changes.
+cluster reserve below needs; the game's own value is 10,000 m. A client config
+saved by an earlier version with 10,000 m loads as 500 m, other saved values
+stay, and 10,000 m set again in the settings after that stays too. A server config stores only changed values, so one
+that never set the padding gets 500 m too. The padding applies around
+each body during the game's normal cluster placement and reorder. Smaller
+values can create more, smaller worlds. Existing worlds use the new size rules the next time their placement changes.
 
 In multiplayer a Performance client asks the server for its setting. A reply
 from a Performance server overrides the slider's saved value for that

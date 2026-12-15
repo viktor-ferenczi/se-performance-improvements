@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Xml.Serialization;
+using Shared.Config;
 using VRage.FileSystem;
 using VRage.Utils;
 
@@ -32,7 +33,7 @@ public static class ConfigStorage
         try
         {
             using (var streamReader = File.OpenText(path))
-                return (Config)xmlSerializer.Deserialize(streamReader) ?? Config.Default;
+                return Migrate((Config)xmlSerializer.Deserialize(streamReader) ?? Config.Default);
         }
         catch (Exception)
         {
@@ -42,5 +43,15 @@ public static class ConfigStorage
         }
 
         return Config.Default;
+    }
+
+    private static Config Migrate(Config config)
+    {
+        config.PhysicsClusterPadding = ClusterPadding.Migrate(
+            config.PhysicsClusterPadding,
+            config.PhysicsClusterPaddingMigrated
+        );
+        config.PhysicsClusterPaddingMigrated = true;
+        return config;
     }
 }

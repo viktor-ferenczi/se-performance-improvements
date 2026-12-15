@@ -46,6 +46,20 @@ public class ClusterPaddingTest
         Assert.Equal(500, ClusterPadding.LocalValue(true, ClusterPadding.Default));
     }
 
+    [Theory]
+    [InlineData(10000, false, 500)]
+    [InlineData(10000, true, 10000)]
+    [InlineData(2000, false, 2000)]
+    [InlineData(500, false, 500)]
+    public void MovesOnlyAnUnmigratedVanillaPaddingToTheDefault(
+        int saved,
+        bool migrated,
+        int expected
+    )
+    {
+        Assert.Equal(expected, ClusterPadding.Migrate(saved, migrated));
+    }
+
     [Fact]
     public void ADisabledPluginUsesVanillaPadding()
     {

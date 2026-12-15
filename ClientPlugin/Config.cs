@@ -446,6 +446,9 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = ClusterPadding.Default;
 
+    // No UI. Missing from configs saved before 1.23.1, see ClusterPadding.Migrate.
+    public bool PhysicsClusterPaddingMigrated { get; set; }
+
     [Separator("Requires restart")]
     [Checkbox(
         label: "Reserve space for planet terrain",

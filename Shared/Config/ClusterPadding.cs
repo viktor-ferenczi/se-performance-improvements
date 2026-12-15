@@ -14,6 +14,11 @@ internal static class ClusterPadding
     internal const ushort Channel = 57161;
     internal static readonly byte[] Request = { (byte)'P', (byte)'C', (byte)'P', 1 };
 
+    // Before 1.23.1 the default was the game's 10,000 m, and the client saves every value.
+    // A saved 10,000 m is most likely that old default, so move it to the new one once.
+    internal static int Migrate(int saved, bool migrated) =>
+        !migrated && saved == Vanilla ? Default : saved;
+
     internal static int LocalValue(bool enabled, int configured) =>
         enabled && IsValid(configured) ? configured : Vanilla;
 
