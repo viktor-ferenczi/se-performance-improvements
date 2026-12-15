@@ -75,7 +75,8 @@ internal static class PlanetClusterReservePatch
             || MyClusterTree.IdealClusterSize.X != 2 * ClusterPadding.Minimum
             || !tree.m_objectsData.TryGetValue(objectId, out var tile)
             || tile.Cluster != null
-            || tile.ActivationHandler is not MyPhysicsBody { Entity: MyVoxelPhysics }
+            || tile.ActivationHandler
+                is not MyPhysicsBody { Entity: MyVoxelPhysics { ParentPlanet: { } planet } }
         )
             return;
 
@@ -126,5 +127,6 @@ internal static class PlanetClusterReservePatch
 
         plan.AABB = bounds;
         plans[0] = plan;
+        PlanetTerrainWake.Watch(tree, tile, planet);
     }
 }

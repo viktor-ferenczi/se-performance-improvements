@@ -10,6 +10,7 @@ using HarmonyLib;
 using Havok;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Engine.Physics;
+using Sandbox.Engine.Voxels;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
@@ -154,6 +155,8 @@ public class Probe : IPlugin
             case "state":
                 State();
                 return Yield(1);
+            case "terrain-flight":
+                return TerrainFlight();
             case "force-sleep-check":
                 return ForceSleepCheck(a[1], a[2]);
             case "kick":
@@ -201,6 +204,94 @@ public class Probe : IPlugin
             default:
                 throw new ArgumentException(a[0]);
         }
+    }
+
+    // The flight requests two adjacent Moon collision tiles at roughly ticks
+    // 485 and 1315. Remove support between them without requesting a reorder.
+    private IEnumerator TerrainFlight()
+    {
+        yield return 300;
+        Spawn("Arrival", false, 5, 0, 0, false, new Vector3D(15600, 127560, -117420));
+        Kick("Arrival", new Vector3D(0, 35, -85), Vector3D.Zero);
+        var ship = Named("Arrival");
+        var initial = ship.Physics.HavokWorld;
+        yield return 350;
+
+        var moon = MyEntities.GetEntities().OfType<MyPlanet>().Single();
+        var point = new Vector3D(15806.6, 128541.4, -118551.7);
+        var up = Vector3D.Normalize(point - moon.PositionComp.WorldAABB.Center);
+        var cube = Grid("Resting", false, point + up * 2.35);
+        cube.PositionAndOrientation = new MyPositionAndOrientation(
+            point + up * 2.35,
+            (Vector3)Vector3D.CalculatePerpendicularVector(up),
+            (Vector3)up
+        );
+        cube.CubeBlocks.Add(Block<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock", 0, 0, 0));
+        MyEntities.CreateFromObjectBuilderAndAdd(cube, false);
+        var grid = Named("Resting");
+        yield return 480;
+        // A rotor assembly can pause for one tick. Count only grids that
+        // slept continuously for the two seconds before the edit.
+        var active = new HashSet<long>();
+        for (int tick = 0; tick < 120; tick++)
+        {
+            foreach (var other in MyEntities.GetEntities().OfType<MyCubeGrid>())
+                if (other.Physics?.IsActive == true)
+                    active.Add(other.EntityId);
+            yield return 1;
+        }
+
+        var from = grid.PositionComp.GetPosition();
+        var world = grid.Physics.HavokWorld;
+        if (
+            grid.Physics.IsActive
+            || world == null
+            || world == initial
+            || world != ship.Physics.HavokWorld
+        )
+            throw new Exception("Test cube must sleep in the ship's newly expanded world");
+        var distant = MyEntities
+            .GetEntities()
+            .OfType<MyCubeGrid>()
+            .Where(g =>
+                !g.MarkedForClose
+                && !g.IsStatic
+                && g.Physics?.RigidBody != null
+                && !g.Physics.IsActive
+                && g.Physics.HavokWorld == world
+                && !active.Contains(g.EntityId)
+                && Vector3D.Distance(g.PositionComp.GetPosition(), from) > 300
+            )
+            .ToList();
+        var sphere = Sandbox.ModAPI.MyAPIGateway.Session.VoxelMaps.GetSphereVoxelHand();
+        sphere.Center = from;
+        sphere.Radius = 6;
+        MyVoxelGenerator.CutOutShape(moon, (MyShape)sphere);
+        int wake = -1;
+        var woke = new HashSet<long>();
+        for (int tick = 1; tick <= 249; tick++)
+        {
+            yield return 1;
+            if (wake < 0 && grid.Physics.IsActive)
+                wake = tick;
+            foreach (var other in distant)
+                if (!other.MarkedForClose && other.Physics?.IsActive == true)
+                    woke.Add(other.EntityId);
+        }
+
+        // A missing second tile would also look like a successful optimization.
+        foreach (long id in new[] { 596380486114308971L, 596380448486767467L })
+            if (
+                !MyEntities.TryGetEntityById(id, out var tile)
+                || tile is not MyVoxelBase
+                || tile.Physics is not MyPhysicsBody body
+                || body.HavokWorld != ship.Physics.HavokWorld
+            )
+                throw new Exception($"Missing collision tile {id} in ship world");
+        var drop = Vector3D.Dot(from - grid.PositionComp.GetPosition(), up);
+        Say(
+            $"wake={wake} drop={F(drop)} same={world == ship.Physics.HavokWorld} distant={distant.Count} woke={woke.Count}"
+        );
     }
 
     // Keep sending the managed activation that normally prevents a resting ship from sleeping.
