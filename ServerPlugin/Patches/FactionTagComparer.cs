@@ -14,6 +14,15 @@ internal sealed class FactionTagComparer : IEqualityComparer<string>
     [ThreadStatic]
     private static (string Tag, int Hash)[] entries;
 
+    internal static void Install<T>(ref Dictionary<string, T> index)
+    {
+        if (
+            index.Count == 0
+            && ReferenceEquals(index.Comparer, StringComparer.InvariantCultureIgnoreCase)
+        )
+            index = new Dictionary<string, T>(FactionTagComparer.Instance);
+    }
+
     public bool Equals(string x, string y) =>
         StringComparer.InvariantCultureIgnoreCase.Equals(x, y);
 

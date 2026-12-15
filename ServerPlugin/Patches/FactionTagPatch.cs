@@ -1,12 +1,10 @@
-using System;
-using System.Collections.Generic;
 using HarmonyLib;
 using Sandbox.Definitions;
 using Sandbox.Game.Multiplayer;
-using Sandbox.Game.World;
 using ServerPlugin.Config;
 using Shared.Plugin;
 using Shared.Tools;
+using VRage.Game;
 
 namespace ServerPlugin.Patches;
 
@@ -20,20 +18,30 @@ internal static class FactionTagPatch
     [HarmonyPatch(typeof(MyDefinitionManager.DefinitionSet), MethodType.Constructor)]
     [EnsureCode("9aceb886")]
     private static void Definitions(MyDefinitionManager.DefinitionSet __instance) =>
-        Install(ref __instance.m_factionDefinitionsByTag);
+        FactionTagComparer.Install(ref __instance.m_factionDefinitionsByTag);
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(MyFactionCollection), MethodType.Constructor)]
     [EnsureCode("97b9c311")]
     private static void Factions(MyFactionCollection __instance) =>
-        Install(ref __instance.m_factionsByTag);
+        FactionTagComparer.Install(ref __instance.m_factionsByTag);
 
-    private static void Install<T>(ref Dictionary<string, T> index)
+    // Read the base field so we don't trigger MyDefinitionManager's static
+    // constructor. Later definition sets still go through the postfix above.
+    internal static void InstallExistingDefinitions()
     {
         if (
-            index.Count == 0
-            && ReferenceEquals(index.Comparer, StringComparer.InvariantCultureIgnoreCase)
+            !Prepare()
+            || MyDefinitionManagerBase.Static?.Definitions
+                is not MyDefinitionManager.DefinitionSet set
         )
-            index = new Dictionary<string, T>(FactionTagComparer.Instance);
+            return;
+
+        FactionTagComparer.Install(ref set.m_factionDefinitionsByTag);
+        var index = set.m_factionDefinitionsByTag;
+        if (!ReferenceEquals(index.Comparer, FactionTagComparer.Instance))
+            Common.Logger.Warning(
+                $"Kept the existing faction definition index ({index.Count} entries, {index.Comparer.GetType().FullName}). Faction tag hashes are not cached for this index."
+            );
     }
 }

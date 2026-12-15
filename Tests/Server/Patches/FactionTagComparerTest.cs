@@ -9,6 +9,43 @@ namespace Tests.Server.Patches;
 public class FactionTagComparerTest
 {
     [Fact]
+    public void InstallsOnceOnAnEmptyGameIndex()
+    {
+        var index = new Dictionary<string, int>(StringComparer.InvariantCultureIgnoreCase);
+        FactionTagComparer.Install(ref index);
+        Assert.Same(FactionTagComparer.Instance, index.Comparer);
+        var installed = index;
+        FactionTagComparer.Install(ref index);
+        Assert.Same(installed, index);
+        index.Add("SPRT", 1);
+        Assert.Equal(1, index["sprt"]);
+    }
+
+    [Fact]
+    public void PreservesPopulatedGameIndex()
+    {
+        var index = new Dictionary<string, int>(StringComparer.InvariantCultureIgnoreCase)
+        {
+            ["SPRT"] = 1,
+        };
+        var original = index;
+        FactionTagComparer.Install(ref index);
+        Assert.Same(original, index);
+        Assert.Equal(1, index["sprt"]);
+    }
+
+    [Fact]
+    public void PreservesEmptyIndexWithCustomComparer()
+    {
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        var original = index;
+        FactionTagComparer.Install(ref index);
+        Assert.Same(original, index);
+        index.Add("SPRT", 1);
+        Assert.False(index.ContainsKey("sprt"));
+    }
+
+    [Fact]
     public void ParallelReadersMatchTheGameThroughEviction()
     {
         var game = StringComparer.InvariantCultureIgnoreCase;

@@ -155,6 +155,11 @@ public class Plugin : IPlugin
     void Setup()
     {
         var f = MySession.Static.Factions;
+        if (
+            Preloader.TouchEarly
+            && !ReferenceEquals(Preloader.EarlyManager, MyDefinitionManager.Static)
+        )
+            throw new Exception("Did not exercise the early definition manager");
         var d = MyDefinitionManager.Static.m_definitions;
         Log(
             $"comparers={d.m_factionDefinitionsByTag.Comparer.GetType().Name},{f.m_factionsByTag.Comparer.GetType().Name}"

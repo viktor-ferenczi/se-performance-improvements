@@ -336,6 +336,12 @@ still apply the game's comparison rules and read the current definitions and fac
 on every lookup. This also applies to ownership checks outside radio relays. The option
 defaults to off.
 
+Performance installs the cache only on empty dictionaries that still use the game's
+comparer. If another plugin created the main faction definition dictionary before
+Performance started, the same checks apply at startup. When the dictionary already
+contains entries or uses a custom comparer, Performance leaves it intact and logs a
+warning. The session dictionary can still use the cache.
+
 ## State sync of objects a client is still loading
 
 The server keeps a queue of dirty state groups for each client (inventories, terminal

@@ -321,12 +321,22 @@ paths as PatchCheck. Set `PATCH_SLOT` to a claimed slot.
 python3 Tools/Igc/bench.py count
 python3 Tools/Igc/bench.py off
 python3 Tools/Igc/bench.py on
+IGC_EARLY=1 python3 Tools/Igc/bench.py off
+IGC_EARLY=1 python3 Tools/Igc/bench.py on
 IGC_WORKERS=1 python3 Tools/Igc/bench.py on
 ```
+
+With `IGC_EARLY=1`, the probe creates the main definition manager before Performance
+applies its patches. It verifies that the same manager survives startup and checks both
+dictionary comparers against the selected setting.
 
 The counter run counts calls to each dictionary's hash function during IGC updates. For CPU
 measurements use the off and on runs. The frame 500 line covers 300 updates, after warmup.
 Divide `cpuNs` by `deliveries` for game-thread CPU nanoseconds per delivered message.
+All 16 senders broadcast every frame. This synthetic load measures only the IGC update
+on the game thread. The cost of culture-aware hashing can differ between Linux and
+Windows, and the result does not predict total frame time on a live server.
+
 The probe checks each sender and receiver pair before and after a faction rename, an ownership
 transfer and a change to hostile relations. With `IGC_WORKERS=1` it then runs 16 PB scripts
 on a four-thread scheduler and checks their reachability results and worker activity.
