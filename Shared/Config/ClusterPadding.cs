@@ -16,6 +16,7 @@ internal static class ClusterPadding
 
     // Before 1.23.1 the default was the game's 10,000 m, and the client saves every value.
     // A saved 10,000 m is most likely that old default, so move it to the new one once.
+    // Remove in 1.25.0 with ConfigStorage.Migrate and the marker (SE-2804).
     internal static int Migrate(int saved, bool migrated) =>
         !migrated && saved == Vanilla ? Default : saved;
 
