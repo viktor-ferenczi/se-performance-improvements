@@ -323,6 +323,19 @@ works, but game code compiled before that may have inlined the small broadcaster
 the fix listens to, so a restart is the safe way. Applies to Legacy and Interim, all OSes, the
 dedicated server and offline or hosted games (multiplayer clients run the same antenna updates).
 
+## Faction tag hashes on dedicated servers
+
+A radio relay can look up the same faction tag hundreds of times during one broadcast.
+The game checks two dictionaries to identify NPC factions, one for faction definitions
+and one for the factions in the current session. Each lookup normally hashes the tag
+using the invariant culture's case-insensitive rules.
+
+Enable `CacheFactionTagHashes` and restart the server to reuse those hashes. Each thread
+holds at most 128 strings. Only the same string object can reuse a hash. The two dictionaries
+still apply the game's comparison rules and read the current definitions and faction data
+on every lookup. This also applies to ownership checks outside radio relays. The option
+defaults to off.
+
 ## State sync of objects a client is still loading
 
 The server keeps a queue of dirty state groups for each client (inventories, terminal
