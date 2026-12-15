@@ -110,8 +110,10 @@ internal static class PlanetClusterReservePatch
             )
         )
             return;
+        // GetClusterForPosition expects a 1 m query sphere to hit at most one world.
+        var clearance = bounds.GetInflated(2);
         foreach (var world in tree.GetClusters())
-            if (world != donor && world.AABB.Intersects(bounds))
+            if (world != donor && world.AABB.Intersects(clearance))
                 return;
 
         // Assignment of static objects has already finished. Leave the stock
