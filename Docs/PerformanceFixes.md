@@ -1019,15 +1019,24 @@ point for this answer and `MyPhysics.LoadData` is the only place it is read, so 
 postfix on it is the whole fix; the job queue follows, since its size is derived from
 the pool's.
 
-Two options control it:
+Choose the pool size with `HavokThreadCountMode`.
 
-- **Auto** (the default) uses one worker per physical CPU core, minus one, at most 6
-  (see below), and keeps the thread count option updated with the number this machine
-  gets, so the configuration always shows the count the game will actually be given.
-- **Game** leaves the sizing to the game: the property keeps answering what it
-  answers without the plugin. This is the way back to the stock behaviour for an
-  admin who would rather tune the pool by measuring than take the default.
-- **Manual** uses exactly the configured number, between 2 and 64.
+- **Auto** uses two workers on cluster nodes. Clients and standalone servers use one
+  per physical core minus one, up to six.
+- **Game** leaves both sizing and placement to the engine.
+- **Manual** requests `HavokThreadCount` workers, between 2 and 64.
+
+On regular cluster nodes, `PinHavokThreads` defaults to on. The game thread also processes
+Havok jobs, so it gets its own physical core alongside the workers. Other threads keep
+their existing placement. The numeric suffix of `CLUSTER_NODE_ID` selects an L3 cache
+group modulo the number of groups. Nodes sharing a cache rotate through its cores.
+On hybrid CPUs the plugin prefers the highest performance class reported by Windows
+or the Linux `cpu_core` list. A single uniform cache group needs no affinity changes.
+
+Placement requires enough distinct cores in one group, a numeric node suffix and a
+complete set of named `HkThread_` workers. Windows hosts with multiple processor groups
+skip placement. Check the server log for the selected CPU IDs. Disable `PinHavokThreads`
+and restart if an external scheduler already assigns individual threads.
 
 The minimum is 2 rather than 1, because a pool of one is *not* single threaded
 physics. The Havok worlds are still created and initialized for multithreading
@@ -1060,7 +1069,7 @@ thread — and a number above that is neither an error nor an improvement, it si
 making a difference. The resolved count is logged at the DEBUG log level when the world
 loads, which is the way to see what a setting actually asked for.
 
-### One worker per physical core
+### Clients and standalone servers
 
 Auto asks for one worker per *physical* core, minus one so the main thread keeps a
 core of its own, capped at 6 — on an 8 core / 16 thread host, 6 workers. Physical rather than

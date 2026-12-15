@@ -50,6 +50,7 @@ the code that implements them is organized.
 - Cache the toolbar actions of large block groups while seated
 - Inventory changes recompute the grid mass of only the blocks whose inventory changed
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
+- Cluster nodes default to two physics workers. On multi-cache hosts, `PinHavokThreads` keeps the game thread and workers on separate cores sharing a cache. Disable it if you manage affinity yourself. Restart the server after changing it.
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups, landing gear searches, inventory transfers, replication, block name search, HUD markers)
 - Linear instead of quadratic refresh of turret target groups
 - Refresh radio antennas' broadcaster and receiver sets only when something in range changed

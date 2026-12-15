@@ -492,8 +492,18 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = false;
 
+    [BoolOption(
+        "On cluster nodes, place the game thread and Havok workers on separate cores sharing an L3 cache. Prefer performance cores on hybrid CPUs. Requires restart.",
+        Parent = "restart"
+    )]
+    public bool PinHavokThreads
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [EnumOption(
-        "Physics thread count: Game leaves the sizing of the Havok worker thread pool to the game; Auto is one worker per physical CPU core, minus one to leave the main thread a core of its own, at most 6 so several servers can share a host, not counting hyper-threading siblings which only add contention; a physics heavy world may want more in Manual; Manual is exactly the number below (needs restart)",
+        "Auto uses two physics workers on cluster nodes. Standalone servers use one per physical core minus one, up to six. Manual uses the count below. Game leaves sizing and placement to the engine. Requires restart.",
         Parent = "restart"
     )]
     public HavokThreadCountMode HavokThreadCountMode

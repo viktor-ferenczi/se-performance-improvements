@@ -10,7 +10,7 @@ namespace Shared.Config;
 // Shared.Patches.MyWindowsSystemPatch.
 public enum HavokThreadCountMode
 {
-    // One worker per physical CPU core, minus one, at most 6 (HavokThreads.Auto)
+    // Two workers on cluster nodes. Else one per physical core minus one, capped at six.
     Auto,
 
     // Exactly the configured number of workers
@@ -62,6 +62,9 @@ public static class HavokThreads
             return AutoForCoreCount(cores);
         }
     }
+
+    // The automatic script budget still uses the host count, even on a cluster node.
+    internal static int AutoForServer(string node) => string.IsNullOrWhiteSpace(node) ? Auto : Min;
 
     internal static int AutoForCoreCount(int cores) => Math.Max(Min, Math.Min(AutoMax, cores - 1));
 

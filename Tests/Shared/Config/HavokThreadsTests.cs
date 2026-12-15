@@ -5,6 +5,14 @@ namespace Tests.Shared.Config;
 
 public class HavokThreadsTests
 {
+    [Fact]
+    public void ClusterSizingDoesNotChangeTheStandaloneOrScriptBudget()
+    {
+        Assert.Equal(2, HavokThreads.AutoForServer("local-node-7"));
+        Assert.Equal(HavokThreads.Auto, HavokThreads.AutoForServer(null));
+        Assert.Equal(HavokThreads.Auto, ScriptThreads.Auto);
+    }
+
     [Theory]
     [InlineData(1, 2)]
     [InlineData(3, 2)]

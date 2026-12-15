@@ -84,7 +84,13 @@ namespace Shared.Patches
 
             threadCount =
                 config.HavokThreadCountMode == HavokThreadCountMode.Auto
+#if MAGNETAR
+                    ? HavokThreads.AutoForServer(
+                        Environment.GetEnvironmentVariable("CLUSTER_NODE_ID")
+                    )
+#else
                     ? HavokThreads.Auto
+#endif
                     : Math.Max(
                         HavokThreads.Min,
                         Math.Min(HavokThreads.Max, config.HavokThreadCount)
