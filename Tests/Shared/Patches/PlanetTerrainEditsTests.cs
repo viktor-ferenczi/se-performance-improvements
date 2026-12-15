@@ -1,10 +1,10 @@
 using System.Threading;
 using System.Threading.Tasks;
-using ServerPlugin.Patches;
+using Shared.Patches;
 using VRageMath;
 using Xunit;
 
-namespace Tests.Server.Patches;
+namespace Tests.Shared.Patches;
 
 public class PlanetTerrainEditsTests
 {

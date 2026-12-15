@@ -446,7 +446,27 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = ClusterPadding.Default;
 
-    [Separator("Requires server restart")]
+    [Separator("Requires restart")]
+    [Checkbox(
+        label: "Reserve space for planet terrain",
+        description: "Reduce physics rebuilds in single player and games you host. Requires 500 m padding and at least 32 grids in one physics cluster. Incoming grids may join sooner. Experimental."
+    )]
+    public bool ReservePlanetClusterSpace
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Cache faction tag hashes",
+        description: "Reuse faction tag hashes during radio relay and ownership checks."
+    )]
+    public bool CacheFactionTagHashes
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Checkbox(
         label: "Fix physics performance (needs restart)",
         description: "Faster MyClusterTree.ReorderClusters (needs restart)"

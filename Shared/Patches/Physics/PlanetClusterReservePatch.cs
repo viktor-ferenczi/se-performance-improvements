@@ -6,14 +6,14 @@ using HarmonyLib;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Multiplayer;
 using Sandbox.Game.World;
-using ServerPlugin.Config;
 using Shared.Config;
 using Shared.Plugin;
 using Shared.Tools;
 using VRageMath.Spatial;
 
-namespace ServerPlugin.Patches;
+namespace Shared.Patches;
 
 // Let the game split first. Only the creation bounds of a crowded planet world
 // can grow. Its native broadphase, local origin and tree proxy must agree.
@@ -21,7 +21,7 @@ namespace ServerPlugin.Patches;
 internal static class PlanetClusterReservePatch
 {
     private static bool Prepare() =>
-        Common.Config is PerformanceConfig { Enabled: true, ReservePlanetClusterSpace: true };
+        Common.Config is { Enabled: true, ReservePlanetClusterSpace: true };
 
     [HarmonyTranspiler]
     [EnsureCode("a129d62a")]
@@ -91,6 +91,7 @@ internal static class PlanetClusterReservePatch
             || tree.ForcedClusters
             || tree.SuppressClusterReorder
             || MySession.Static?.Ready != true
+            || !Sync.IsServer
             || plans.Count != 1
             || MyClusterTree.IdealClusterSize.X != 2 * ClusterPadding.Minimum
             || !tree.m_objectsData.TryGetValue(objectId, out var tile)

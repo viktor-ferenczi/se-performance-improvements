@@ -1,18 +1,17 @@
 using HarmonyLib;
 using Sandbox.Definitions;
 using Sandbox.Game.Multiplayer;
-using ServerPlugin.Config;
 using Shared.Plugin;
 using Shared.Tools;
 using VRage.Game;
 
-namespace ServerPlugin.Patches;
+namespace Shared.Patches;
 
 [HarmonyPatch]
 internal static class FactionTagPatch
 {
     private static bool Prepare() =>
-        Common.Config is PerformanceConfig { Enabled: true, CacheFactionTagHashes: true };
+        Common.Config is { Enabled: true, CacheFactionTagHashes: true };
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(MyDefinitionManager.DefinitionSet), MethodType.Constructor)]

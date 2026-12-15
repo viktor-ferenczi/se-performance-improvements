@@ -31,6 +31,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\MyShipConnectorPatchForConveyor.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\PathSearch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\PullItemStats.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\DefinitionManager\FactionTagComparer.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\DefinitionManager\FactionTagPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\DefinitionManager\MyDefinitionManagerPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Image\ImageLoader.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Image\ImageSharpRuntime.cs" />
@@ -62,6 +64,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreQuery.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\OreDetector\OreQueryCells.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\PatchHelpers.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PlanetClusterBounds.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PlanetClusterReservePatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PlanetTerrainEdits.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PlanetTerrainWake.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyClusterTreePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyWindowsSystemPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Config\ClusterPadding.cs" />

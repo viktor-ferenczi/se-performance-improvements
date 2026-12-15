@@ -6,8 +6,11 @@ using VRage.Game.Entity;
 using VRage.Voxels;
 using VRageMath;
 using VRageMath.Spatial;
+#if MAGNETAR
+using ServerPlugin.Patches;
+#endif
 
-namespace ServerPlugin.Patches;
+namespace Shared.Patches;
 
 // A sleeping grid can lose its support and stay suspended until a world rebuild.
 // When we avoid that rebuild, give the affected bodies a chance to fall.
@@ -73,12 +76,15 @@ internal static class PlanetTerrainWake
                         || frozen?.Invoke(grid.EntityId) == true
                     )
                         continue;
-                    bool held = ForcedSleepService.IsSlept(grid);
-                    if (!edits.Affects(grid.PositionComp.WorldAABB, held))
+#if MAGNETAR
+                    if (ForcedSleepService.IsSlept(grid))
+                    {
+                        if (edits.Affects(grid.PositionComp.WorldAABB, held: true))
+                            ForcedSleepService.Wake(grid, "terrain");
                         continue;
-                    if (held)
-                        ForcedSleepService.Wake(grid, "terrain");
-                    else
+                    }
+#endif
+                    if (edits.Affects(grid.PositionComp.WorldAABB, held: false))
                         grid.ActivatePhysics();
                 }
             }

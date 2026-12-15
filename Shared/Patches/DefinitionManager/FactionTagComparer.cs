@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
-namespace ServerPlugin.Patches;
+namespace Shared.Patches;
 
 // IsNpcFaction looks up the same immutable tag in both dictionaries on every
 // relay hop. Share only its hash, never the lookup result or access decision.

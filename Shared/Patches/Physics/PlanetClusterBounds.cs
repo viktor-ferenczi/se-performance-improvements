@@ -4,7 +4,7 @@ using VRage.Collections;
 using VRageMath;
 using static VRageMath.Spatial.MyClusterTree;
 
-namespace ServerPlugin.Patches;
+namespace Shared.Patches;
 
 internal static class PlanetClusterBounds
 {
