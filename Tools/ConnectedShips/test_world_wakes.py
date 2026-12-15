@@ -81,6 +81,33 @@ class WorldWakesTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "unmatched"):
             self.compare(baseline, trace("request 2", retained=True))
 
+    def test_server_guard_arguments(self):
+        rig = world_wakes.rig
+        with (
+            patch.multiple(
+                rig,
+                DATA=self.root,
+                LOG=self.root / "server.log",
+                PID=self.root / "server.pid",
+                PROBE_DIR=self.root / "probe",
+            ),
+            patch.object(
+                rig.subprocess, "Popen", side_effect=RuntimeError("captured")
+            ) as launch,
+        ):
+            for options, guard, gib in (
+                ({}, "run-test.sh", "5"),
+                ({"need_gib": 10}, "run-test.sh", "10"),
+                ({"bench": True, "need_gib": 10}, "run-bench.sh", "10"),
+            ):
+                with self.subTest(options=options):
+                    with self.assertRaisesRegex(RuntimeError, "captured"):
+                        rig.start(**options)
+                    self.assertEqual(
+                        launch.call_args.args[0][:4],
+                        [str(rig.PARALLEL / guard), "se1", gib, "--"],
+                    )
+
     def test_launch_uses_shared_timeout(self):
         source = self.root / "fixture"
         source.mkdir()

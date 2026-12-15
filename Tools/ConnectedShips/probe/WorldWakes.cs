@@ -249,16 +249,20 @@ public partial class Probe
         }
     }
 
+    private static int TraceWorldId(object world)
+    {
+        var cluster = MyPhysics
+            .Clusters.GetClusters()
+            .FirstOrDefault(c => ReferenceEquals(c.UserData, world));
+        return cluster?.ClusterId ?? -1;
+    }
+
     private static void Finished(object world)
     {
         if (batch.Remove(world, out var grids))
-        {
-            var id = MyPhysics
-                .Clusters.GetClusters()
-                .First(c => ReferenceEquals(c.UserData, world))
-                .ClusterId;
-            trace.AppendLine($"{frame} finish world={id} grids={grids} awake={Awake()}");
-        }
+            trace.AppendLine(
+                $"{frame} finish world={TraceWorldId(world)} grids={grids} awake={Awake()}"
+            );
     }
 
     private static void Contact(MyGridPhysics __instance)
@@ -373,6 +377,8 @@ public partial class Probe
 
     private IEnumerator WorldCheck()
     {
+        if (TraceWorldId(new object()) != -1)
+            throw new Exception("Expected world=-1 for a batch outside the cluster tree");
         var target = Named("Target");
         var before = target.PositionComp.GetPosition();
         var ship = Named("Ship");
