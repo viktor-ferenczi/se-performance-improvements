@@ -58,6 +58,9 @@
     <!-- Compared with the game's MyPathFindingSystem, so it needs the game's VRage.Library.dll -->
     <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
     <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
+    <Reference Include="VRage.Math" HintPath="$(Bin64Dir)VRage.Math.dll" />
+    <Compile Include="..\ServerPlugin\Patches\PlanetClusterBounds.cs" Link="Server\Patches\PlanetClusterBounds.cs" />
+    <Compile Include="..\ServerPlugin\Patches\PlanetTerrainEdits.cs" Link="Server\Patches\PlanetTerrainEdits.cs" />
     <!-- The game's PB whitelist, made by Tools/PbProfile/whitelist.py -->
     <None Include="Shared\Patches\ScriptWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
