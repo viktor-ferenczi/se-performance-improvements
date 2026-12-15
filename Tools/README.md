@@ -66,6 +66,9 @@ server and client setup, in a claimed test slot (`testing/parallel-test-work` in
 with paths overridable by the `CS_*` variables it lists. `probe` is a source-only plugin driven
 through files: it spawns and docks ships, gives input and reports what each ship is doing.
 
+`rig.start()` runs the server through `run-test.sh se1 <GiB>` or, for benchmarks,
+`run-bench.sh se1 <GiB>`. The default is 5 GiB. World reorder checks request 10 GiB.
+
 - `test_connected.py`: the rule, settings kept, undocking, a static grid, gravity on a moon, crash,
   clean restart, the option. Prints PASS or FAIL per check.
 - `mp_check.py`: a real headless client over DirectTransport flying the ships, run under the
@@ -114,8 +117,10 @@ the busiest world, 300 ticks apart. With `--approach` it instead spawns a ship a
 world coordinates at tick 300 and sends it along negative X at 95 m/s. Pick a clear approach
 to your world. The example uses a Moon shipyard copy.
 
-The paths printed by the rig point to the traces. Each frame ends with the step duration,
-grid contact callback count and active grid counts by island, largest first. For temporary
+The paths printed by the rig point to the traces. A `finish world=-1` line means the
+probe could no longer find that world in the cluster tree when the batch finished.
+Each frame ends with the step duration, grid contact callback count and active grid
+counts by island, largest first. For temporary
 objects from `EnsureClusterSpace`, `candidates` lists grids whose swept bounds match the
 request. Scripted replays require matching requests. They fail unless fewer reorders wake
 ten or more extra dynamic grids and both p95 and p99 step time fall. A real merge can

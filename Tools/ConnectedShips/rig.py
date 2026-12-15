@@ -4,7 +4,7 @@ through the dock probe (probe/Probe.cs).
 Every port and folder comes from a test slot (testing/parallel-test-work in the se
 workspace). CS_TASK names the slot. Paths are overridable:
 
-    CS_PARALLEL   folder of slot.sh, run-test.sh and ram-guard.sh
+    CS_PARALLEL   folder of slot.sh, run-test.sh, run-bench.sh and ram-guard.sh
     CS_REPO       Performance working copy (default: this repo)
     CS_MAGNETAR   Magnetar install (~/.config/Magnetar)
     CS_DS64       DedicatedServer64 of the Steam install
