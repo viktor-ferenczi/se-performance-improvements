@@ -3,14 +3,19 @@ namespace Shared.Config;
 internal static class ClusterPadding
 {
     internal const int Minimum = 500;
-    internal const int Default = 10_000;
+
+    // The game's own padding, also the largest one accepted.
+    internal const int Vanilla = 10_000;
+
+    // The planet cluster reserve works only at the minimum padding.
+    internal const int Default = Minimum;
 
     // Performance physics padding v1. The ModAPI channel is shared with mods.
     internal const ushort Channel = 57161;
     internal static readonly byte[] Request = { (byte)'P', (byte)'C', (byte)'P', 1 };
 
     internal static int LocalValue(bool enabled, int configured) =>
-        enabled && IsValid(configured) ? configured : Default;
+        enabled && IsValid(configured) ? configured : Vanilla;
 
     internal static bool IsRequest(byte[] data) =>
         data?.Length == Request.Length && HasHeader(data);
@@ -35,7 +40,7 @@ internal static class ClusterPadding
         return IsValid(padding);
     }
 
-    private static bool IsValid(int padding) => padding >= Minimum && padding <= Default;
+    private static bool IsValid(int padding) => padding >= Minimum && padding <= Vanilla;
 
     private static bool HasHeader(byte[] data) =>
         data[0] == Request[0]

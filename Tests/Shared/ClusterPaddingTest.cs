@@ -40,6 +40,13 @@ public class ClusterPaddingTest
     }
 
     [Fact]
+    public void DefaultsToThePaddingThePlanetReserveNeeds()
+    {
+        Assert.Equal(500, ClusterPadding.Default);
+        Assert.Equal(500, ClusterPadding.LocalValue(true, ClusterPadding.Default));
+    }
+
+    [Fact]
     public void ADisabledPluginUsesVanillaPadding()
     {
         Assert.Equal(10000, ClusterPadding.LocalValue(false, 500));

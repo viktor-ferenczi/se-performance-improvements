@@ -433,7 +433,7 @@ public class Config : IPluginConfig
 
     [Slider(
         ClusterPadding.Minimum,
-        ClusterPadding.Default,
+        ClusterPadding.Vanilla,
         100f,
         SliderAttribute.SliderType.Integer,
         label: "Physics cluster padding",
