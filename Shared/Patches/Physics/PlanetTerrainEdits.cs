@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using VRageMath;
 
-namespace ServerPlugin.Patches;
+namespace Shared.Patches;
 
 // Storage callbacks may run on workers. Swap buffers before the pruning query
 // so later edits can queue the next update without blocking on Havok.

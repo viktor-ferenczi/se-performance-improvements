@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <!-- Link the shared implementation files used by the tests without building a client or server plugin. -->
-    <Compile Include="..\ServerPlugin\Patches\FactionTagComparer.cs" Link="Server\Patches\FactionTagComparer.cs" />
+    <Compile Include="..\Shared\Patches\DefinitionManager\FactionTagComparer.cs" Link="Shared\Patches\DefinitionManager\FactionTagComparer.cs" />
     <Compile Include="..\Shared\Tools\ProcStatus.cs" Link="Shared\Tools\ProcStatus.cs" />
     <Compile Include="..\Shared\Tools\RateLimiter.cs" Link="Shared\Tools\RateLimiter.cs" />
     <Compile Include="..\Shared\Tools\ReusedSnapshot.cs" Link="Shared\Tools\ReusedSnapshot.cs" />
@@ -59,8 +59,8 @@
     <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
     <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
     <Reference Include="VRage.Math" HintPath="$(Bin64Dir)VRage.Math.dll" />
-    <Compile Include="..\ServerPlugin\Patches\PlanetClusterBounds.cs" Link="Server\Patches\PlanetClusterBounds.cs" />
-    <Compile Include="..\ServerPlugin\Patches\PlanetTerrainEdits.cs" Link="Server\Patches\PlanetTerrainEdits.cs" />
+    <Compile Include="..\Shared\Patches\Physics\PlanetClusterBounds.cs" Link="Shared\Patches\Physics\PlanetClusterBounds.cs" />
+    <Compile Include="..\Shared\Patches\Physics\PlanetTerrainEdits.cs" Link="Shared\Patches\Physics\PlanetTerrainEdits.cs" />
     <!-- The game's PB whitelist, made by Tools/PbProfile/whitelist.py -->
     <None Include="Shared\Patches\ScriptWhitelist.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

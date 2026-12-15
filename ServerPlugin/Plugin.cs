@@ -21,8 +21,8 @@ using SdkLogger = PluginSdk.Logging.Logger;
 #if !LOCAL_BUILD
 using System.Reflection;
 
-[assembly: AssemblyVersion("1.23.0")]
-[assembly: AssemblyFileVersion("1.23.0")]
+[assembly: AssemblyVersion("1.23.1")]
+[assembly: AssemblyFileVersion("1.23.1")]
 
 #endif
 
@@ -234,7 +234,7 @@ public class Plugin : IPlugin, ICommonPlugin
             return;
         }
 
-        Patches.FactionTagPatch.InstallExistingDefinitions();
+        FactionTagPatch.InstallExistingDefinitions();
         SdkLog.Info("Early patches applied, before world load");
     }
 

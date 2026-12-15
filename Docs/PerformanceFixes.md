@@ -323,18 +323,18 @@ works, but game code compiled before that may have inlined the small broadcaster
 the fix listens to, so a restart is the safe way. Applies to Legacy and Interim, all OSes, the
 dedicated server and offline or hosted games (multiplayer clients run the same antenna updates).
 
-## Faction tag hashes on dedicated servers
+## Faction tag hashes
 
 A radio relay can look up the same faction tag hundreds of times during one broadcast.
 The game checks two dictionaries to identify NPC factions, one for faction definitions
 and one for the factions in the current session. Each lookup normally hashes the tag
 using the invariant culture's case-insensitive rules.
 
-Enable `CacheFactionTagHashes` and restart the server to reuse those hashes. Each thread
+`CacheFactionTagHashes` defaults to on for clients and off for dedicated servers.
+Restart after changing it. Each thread
 holds at most 128 strings. Only the same string object can reuse a hash. The two dictionaries
 still apply the game's comparison rules and read the current definitions and faction data
-on every lookup. This also applies to ownership checks outside radio relays. The option
-defaults to off.
+on every lookup. This also applies to ownership checks outside radio relays.
 
 Performance installs the cache only on empty dictionaries that still use the game's
 comparer. If another plugin created the main faction definition dictionary before
@@ -1130,10 +1130,13 @@ time of servers with many grids and potentially reduces lag as ships move around
 ## Physics cluster padding
 
 Performance Settings on the client and the server's `PhysicsClusterPadding`
-option accept 500–10,000 m. Both default to the game's 10,000 m. The
-padding applies around each body during the game's normal cluster placement
-and reorder. Smaller values can create more, smaller worlds. Existing
-worlds use the new size rules the next time their placement changes.
+option accept 500–10,000 m. Both default to 500 m, the padding the planet
+cluster reserve below needs; the game's own value is 10,000 m. A client config
+saved by an earlier version with 10,000 m loads as 500 m, other saved values
+stay, and 10,000 m set again in the settings after that stays too. A server config stores only changed values, so one
+that never set the padding gets 500 m too. The padding applies around
+each body during the game's normal cluster placement and reorder. Smaller
+values can create more, smaller worlds. Existing worlds use the new size rules the next time their placement changes.
 
 In multiplayer a Performance client asks the server for its setting. A reply
 from a Performance server overrides the slider's saved value for that
@@ -1143,10 +1146,11 @@ after 15 seconds without a valid reply, the client uses its own setting again.
 
 Smaller is not always faster. A cluster reaches only about the padding past its
 bodies, so a fast body leaves its cluster and starts a reorder more often: every
-0.5 s at 1 km/s with 500 m, against every 10 s with the default. Each reorder
-touches fewer neighbors, but the net effect has only been measured on a Trade
+0.5 s at 1 km/s with 500 m, against every 10 s with the game's 10,000 m. Each
+reorder touches fewer neighbors, but the net effect has only been measured on a Trade
 Lanes departure, where 500 m still reordered the 120-grid crowd on both legs.
-Keep the default unless a test of your own world shows a gain.
+Raise it if a test of your own world shows a gain and you don't need the
+planet cluster reserve.
 
 A server running Performance answers with its configured padding even when its
 plugin is otherwise disabled, so its clients follow the server. A client that
@@ -1155,15 +1159,16 @@ those keep their layout until their next reorder.
 
 ### Reserve space for the next planet collision tile
 
-`ReservePlanetClusterSpace` is an experimental server setting. It defaults
-to off and requires a restart. At 500 m padding, a new planet collision
+`ReservePlanetClusterSpace` is experimental. It defaults to on in single player
+and games you host, and off on dedicated servers. Only the host controls
+the reserve. Restart after changing it. At 500 m padding, a new planet collision
 tile can force a physics world to rebuild and wake every resting grid.
 If a single world with at least 32 grids already needs that rebuild,
 the option leaves room for one more 1,024 m tile in the direction of
 travel. A ship approaching from that side can join the world sooner.
 The first rebuild and actual merges can still wake the entire world.
 
-The server skips the extension if another world is within 2 m of the
+The host skips the extension if another world is within 2 m of the
 proposed bounds, a static body would change ownership or the result
 exceeds the game’s size limit. After a successful extension it batches
 terrain edits for the next game update. Sleeping grids in edited collision

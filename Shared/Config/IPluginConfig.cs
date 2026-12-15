@@ -356,6 +356,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // overlapping quarters (SE-1607)
     bool FixOreDetector { get; set; }
 
+    bool ReservePlanetClusterSpace { get; set; }
+    bool CacheFactionTagHashes { get; set; }
+
     // Optimizes the MyPhysicsBody.RigidBody getter (needs restart)
     bool FixPhysics { get; set; }
 

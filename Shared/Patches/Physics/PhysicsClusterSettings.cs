@@ -21,7 +21,7 @@ internal static class PhysicsClusterSettings
     private static int? serverPadding;
     private static long nextRequest;
     private static long expires;
-    private static int appliedPadding = ClusterPadding.Default;
+    private static int appliedPadding = ClusterPadding.Vanilla;
     private static bool appliedFromServer;
 
     internal static void ApplyLocal() => Apply(LocalPadding, fromServer: false);
@@ -141,7 +141,7 @@ internal static class PhysicsClusterSettings
 
     internal static void Dispose()
     {
-        Apply(ClusterPadding.Default, fromServer: false);
+        Apply(ClusterPadding.Vanilla, fromServer: false);
         Detach();
         session = null;
         connection = null;

@@ -463,7 +463,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
 
     [IntOption(
         ClusterPadding.Minimum,
-        ClusterPadding.Default,
+        ClusterPadding.Vanilla,
         "Padding in meters around bodies when the game rebuilds physics clusters. Clients running Performance use this value for the multiplayer session.",
         Parent = "simulation"
     )]

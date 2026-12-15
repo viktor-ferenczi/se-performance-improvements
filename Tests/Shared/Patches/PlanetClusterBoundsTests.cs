@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using ServerPlugin.Patches;
+using Shared.Patches;
 using VRageMath;
 using Xunit;
 using static VRageMath.Spatial.MyClusterTree;
 
-namespace Tests.Server.Patches;
+namespace Tests.Shared.Patches;
 
 public class PlanetClusterBoundsTests
 {

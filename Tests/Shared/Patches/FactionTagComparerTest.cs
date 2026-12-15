@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using ServerPlugin.Patches;
+using Shared.Patches;
 using Xunit;
 
-namespace Tests.Server.Patches;
+namespace Tests.Shared.Patches;
 
 public class FactionTagComparerTest
 {
