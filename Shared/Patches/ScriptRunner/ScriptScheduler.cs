@@ -80,6 +80,8 @@ namespace Shared.Patches
                 AccessTools.Method(typeof(MyProgrammableBlock), "SetDetailedInfo")
             );
 
+        internal static WorkerPool Workers => ParallelRuns.Pool;
+
         private static readonly RunQueue<MyProgrammableBlock>.Parallel ParallelRuns =
             new RunQueue<MyProgrammableBlock>.Parallel
             {

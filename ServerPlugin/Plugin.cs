@@ -45,6 +45,7 @@ public class Plugin : IPlugin, ICommonPlugin
     // PluginSdk logger: writes to the Magnetar game log when standalone, or
     // structured JSON when managed by Quasar. Used for config lifecycle logging.
     private static readonly SdkLogger SdkLog = SdkLogger.Create(Name);
+    private readonly Physics.HavokAffinity affinity = new(SdkLog);
 
     // The PluginSdk-managed configuration is the single source of truth on the
     // server. It also implements the shared IPluginConfig so the patches gate on it.
@@ -272,6 +273,7 @@ public class Plugin : IPlugin, ICommonPlugin
 
     public void Dispose()
     {
+        affinity.Restore();
         try
         {
             Patches.ForcedSleepService.Stop();
@@ -311,6 +313,9 @@ public class Plugin : IPlugin, ICommonPlugin
 
     private void CustomUpdate()
     {
+        // Let the game create the Havok pool and other long-lived threads before pinning the caller.
+        if (Tick == 120)
+            affinity.Apply(config);
         PatchHelpers.PatchUpdates();
         MyLcdSurfaceComponentPatch.Update();
         MyWheelPatch.Update();

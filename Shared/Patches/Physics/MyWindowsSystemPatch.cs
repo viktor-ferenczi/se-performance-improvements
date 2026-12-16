@@ -84,7 +84,11 @@ namespace Shared.Patches
 
             threadCount =
                 config.HavokThreadCountMode == HavokThreadCountMode.Auto
+#if MAGNETAR
+                    ? HavokThreads.ServerAuto
+#else
                     ? HavokThreads.Auto
+#endif
                     : Math.Max(
                         HavokThreads.Min,
                         Math.Min(HavokThreads.Max, config.HavokThreadCount)
