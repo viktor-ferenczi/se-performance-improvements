@@ -13,6 +13,8 @@ public sealed class WorkerPool
     private readonly List<Thread> threads = new List<Thread>();
     private readonly object sync = new object();
 
+    internal Action<int> ConfigureWorker { get; set; }
+
     private Action<int> body;
     private int generation;
     private int active;
@@ -83,6 +85,7 @@ public sealed class WorkerPool
 
     private void Loop(int index)
     {
+        Action<int> configured = null;
         var seen = 0;
         while (true)
         {
@@ -99,6 +102,13 @@ public sealed class WorkerPool
 
             try
             {
+                // The pool can already be running when the server chooses its CPU layout.
+                var configure = ConfigureWorker;
+                if (!ReferenceEquals(configured, configure))
+                {
+                    configured = configure;
+                    configured?.Invoke(index);
+                }
                 work(index);
             }
             catch (Exception e)

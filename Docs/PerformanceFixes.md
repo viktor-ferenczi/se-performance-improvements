@@ -1027,16 +1027,21 @@ Choose the pool size with `HavokThreadCountMode`.
 - **Game** leaves both sizing and placement to the engine.
 - **Manual** requests `HavokThreadCount` workers, between 2 and 64.
 
-On regular cluster nodes, `PinHavokThreads` defaults to on. The Havok workers and
-game thread use separate physical cores sharing L3 during physics. Linux pins the
-game thread only inside `MyPhysics.StepWorlds` and restores its previous mask on exit,
-including when physics throws. Threads created later outside the step inherit the
-restored mask. Windows keeps the game thread pinned. Both systems keep the workers
-pinned until the plugin unloads.
+On regular cluster nodes, `PinHavokThreads` defaults to on. After startup, the game
+thread and Havok workers stay on separate physical cores sharing L3 until the plugin
+unloads. The game waits for Havok to finish before scheduled programmable blocks run
+in the after-simulation phase. The main thread participates in both phases.
+
+When parallel PB execution is enabled, PB workers reuse the Havok cores first, then
+the other available physical cores in the same L3 group. Workers beyond that group
+keep the OS CPU set. This leaves the script thread count and frame budget unchanged.
+Linux threads created by the pinned game thread inherit its CPU mask. Performance
+assigns each PB worker its own mask before its first job, including workers that
+start later. Unrelated threads created by the game thread can still inherit its mask.
 
 The launcher numbers regular slots on each host from zero in `CLUSTER_NODE_LOCAL_INDEX`.
 The plugin first excludes cache groups without a separate physical core for each
-worker and the game thread. The index modulo the remaining group count selects a
+Havok worker and the game thread. The index modulo the remaining group count selects a
 cache. With two eligible CCDs, slots 0 and 1 therefore use different CCDs even if
 both node names end in odd numbers. Nodes sharing a cache rotate through its cores.
 Older launchers omit the index, so Performance falls back to the numeric suffix of

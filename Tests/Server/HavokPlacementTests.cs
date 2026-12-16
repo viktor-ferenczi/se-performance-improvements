@@ -45,16 +45,19 @@ public class HavokPlacementTests
     public void AlternatesCachesAndRotatesCoresWithoutSmtSiblings()
     {
         var host = Host(2, 8);
-        Assert.Equal(new[] { 9, 10, 11 }, HavokPlacement.Select(host, 1, 2));
-        Assert.Equal(new[] { 4, 5, 6 }, HavokPlacement.Select(host, 2, 2));
-        Assert.Equal(new[] { 12, 13, 14 }, HavokPlacement.Select(host, 3, 2));
-        Assert.Equal(new[] { 7, 0, 1 }, HavokPlacement.Select(host, 4, 2));
+        Assert.Equal(new[] { 9, 10, 11, 12, 13, 14, 15, 8 }, HavokPlacement.Select(host, 1, 2));
+        Assert.Equal(new[] { 4, 5, 6, 7, 0, 1, 2, 3 }, HavokPlacement.Select(host, 2, 2));
+        Assert.Equal(new[] { 12, 13, 14, 15, 8, 9, 10, 11 }, HavokPlacement.Select(host, 3, 2));
+        Assert.Equal(new[] { 7, 0, 1, 2, 3, 4, 5, 6 }, HavokPlacement.Select(host, 4, 2));
     }
 
     [Fact]
     public void UsesAllCachesAndRespectsManualCount()
     {
-        Assert.Equal(new[] { 22, 23, 16, 17, 18 }, HavokPlacement.Select(Host(4, 8), 6, 4));
+        Assert.Equal(
+            new[] { 22, 23, 16, 17, 18, 19, 20, 21 },
+            HavokPlacement.Select(Host(4, 8), 6, 4)
+        );
     }
 
     [Fact]
@@ -62,8 +65,8 @@ public class HavokPlacementTests
     {
         // Two cores plus SMT in the first cache, eight cores in the second.
         var host = Host(2, 8).Where(c => c.Id % 16 < 2 || c.Id % 16 >= 8).ToArray();
-        Assert.Equal(new[] { 9, 10, 11 }, HavokPlacement.Select(host, 0, 2));
-        Assert.Equal(new[] { 12, 13, 14 }, HavokPlacement.Select(host, 1, 2));
+        Assert.Equal(new[] { 9, 10, 11, 12, 13, 14, 15, 8 }, HavokPlacement.Select(host, 0, 2));
+        Assert.Equal(new[] { 12, 13, 14, 15, 8, 9, 10, 11 }, HavokPlacement.Select(host, 1, 2));
         Assert.Empty(HavokPlacement.Select(host, 0, 8));
     }
 

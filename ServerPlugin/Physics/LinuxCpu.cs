@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -22,14 +23,35 @@ internal static class LinuxCpu
     internal static byte[] Allowed(int thread)
     {
         var mask = new byte[128];
-        ReadAllowed(thread, mask);
+        if (sched_getaffinity(thread, (UIntPtr)mask.Length, mask) != 0)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
         return mask;
     }
 
-    internal static void ReadAllowed(int thread, byte[] mask)
+    internal static byte[] Single(int length, int cpu)
     {
-        if (sched_getaffinity(thread, (UIntPtr)mask.Length, mask) != 0)
-            throw new Win32Exception(Marshal.GetLastWin32Error());
+        var mask = new byte[length];
+        mask[cpu / 8] = (byte)(1 << (cpu % 8));
+        return mask;
+    }
+
+    internal static void PlaceScriptWorker(
+        int index,
+        int[] cpus,
+        byte[] allowed,
+        ConcurrentStack<Action> restore
+    )
+    {
+        int thread = gettid();
+        var original = Allowed(thread);
+        // Late workers inherit the game thread's single CPU. Discard that constraint,
+        // but respect an unrelated mask already assigned to an existing worker.
+        if (original.SequenceEqual(Single(allowed.Length, cpus[0])))
+            original = allowed;
+        else if (!original.SequenceEqual(allowed))
+            return;
+        Set(thread, index < cpus.Length ? Single(allowed.Length, cpus[index]) : allowed);
+        restore.Push(() => Set(thread, original));
     }
 
     internal static void Set(int thread, byte[] mask)

@@ -25,7 +25,7 @@ internal static class HavokPlacement
             : null;
     }
 
-    // One logical CPU per physical core. The first entry runs the game thread.
+    // Game thread first. Havok and the later PB phase take as many following cores as they need.
     internal static int[] Select(IReadOnlyList<Cpu> topology, int index, int workers)
     {
         if (topology.Count == 0 || workers < 1)
@@ -46,6 +46,9 @@ internal static class HavokPlacement
         var cores = groups[index % groups.Length];
         // Rotate the starting core for nodes that share this cache.
         int offset = (int)((1L + (long)(index / groups.Length) * count) % cores.Length);
-        return Enumerable.Range(0, count).Select(i => cores[(offset + i) % cores.Length]).ToArray();
+        return Enumerable
+            .Range(0, cores.Length)
+            .Select(i => cores[(offset + i) % cores.Length])
+            .ToArray();
     }
 }

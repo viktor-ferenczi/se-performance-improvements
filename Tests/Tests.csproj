@@ -22,7 +22,6 @@
   <ItemGroup>
     <Compile Include="..\ServerPlugin\Physics\HavokPlacement.cs" Link="Server\Physics\HavokPlacement.cs" />
     <Compile Include="..\ServerPlugin\Physics\LinuxCpu.cs" Link="Server\Physics\LinuxCpu.cs" />
-    <Compile Include="..\ServerPlugin\Physics\LinuxStepAffinity.cs" Link="Server\Physics\LinuxStepAffinity.cs" />
     <!-- Link the shared implementation files used by the tests without building a client or server plugin. -->
     <Compile Include="..\Shared\Patches\DefinitionManager\FactionTagComparer.cs" Link="Shared\Patches\DefinitionManager\FactionTagComparer.cs" />
     <Compile Include="..\Shared\Tools\ProcStatus.cs" Link="Shared\Tools\ProcStatus.cs" />

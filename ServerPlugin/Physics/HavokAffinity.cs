@@ -1,16 +1,17 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Runtime.InteropServices;
 using PluginSdk.Logging;
 using ServerPlugin.Config;
 using Shared.Config;
+using Shared.Patches;
 
 namespace ServerPlugin.Physics;
 
 internal sealed class HavokAffinity(Logger log)
 {
-    private readonly Stack<Action> restore = new();
+    private readonly ConcurrentStack<Action> restore = new();
 
     internal void Apply(PerformanceConfig config)
     {
@@ -58,15 +59,7 @@ internal sealed class HavokAffinity(Logger log)
                         throw new InvalidOperationException(
                             "Existing thread affinity differs from the game thread"
                         );
-                    var mask = new byte[allowed.Length];
-                    mask[pair.cpu / 8] = (byte)(1 << (pair.cpu % 8));
-                    if (pair.thread == main)
-                    {
-                        LinuxStepAffinity.Current = new LinuxStepAffinity(main, mask, OnFailure);
-                        restore.Push(() => LinuxStepAffinity.Current = null);
-                        continue;
-                    }
-                    LinuxCpu.Set(pair.thread, mask);
+                    LinuxCpu.Set(pair.thread, LinuxCpu.Single(allowed.Length, pair.cpu));
                     restore.Push(() => LinuxCpu.Set(pair.thread, original));
                 }
                 else
@@ -77,29 +70,47 @@ internal sealed class HavokAffinity(Logger log)
                         throw new InvalidOperationException("CPU outside existing affinity");
                 }
             }
+            var pool = ScriptScheduler.Workers;
+            pool.ConfigureWorker = i =>
+            {
+                try
+                {
+                    if (linux)
+                        LinuxCpu.PlaceScriptWorker(i, cpus, allowed, restore);
+                    else if (i < cpus.Length)
+                    {
+                        var thread = WindowsCpu.GetCurrentThreadId();
+                        var old = WindowsCpu.Set(thread, 1UL << cpus[i]);
+                        if ((old & (1UL << cpus[i])) == 0)
+                            WindowsCpu.Set(thread, old);
+                        else
+                            restore.Push(() => WindowsCpu.Set(thread, old));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    log.Error($"Could not place PB worker {i}", ex);
+                }
+            };
+            restore.Push(() => pool.ConfigureWorker = null);
             log.Info(
-                $"CPU placement for {id} (index {index}): game thread {main} and Havok workers {string.Join(",", workers)} on CPUs {string.Join(",", cpus)}"
+                $"CPU placement for {id} (index {index}): game thread {main} and Havok workers {string.Join(",", workers)} on CPUs {string.Join(",", cpus.Take(threads.Length))}"
             );
         }
         catch (Exception ex)
         {
-            OnFailure(ex);
+            Restore();
+            log.Error("Could not place Havok threads", ex);
         }
-    }
-
-    private void OnFailure(Exception ex)
-    {
-        Restore();
-        log.Error("Could not place Havok threads", ex);
     }
 
     internal void Restore()
     {
-        while (restore.Count > 0)
+        while (restore.TryPop(out var reset))
         {
             try
             {
-                restore.Pop()();
+                reset();
             }
             catch (Exception ex)
             {
