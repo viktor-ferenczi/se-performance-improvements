@@ -10,6 +10,13 @@ public class HavokThreadsTests
     {
         Assert.Equal(2, HavokThreads.AutoForServer("local-node-7"));
         Assert.Equal(HavokThreads.Auto, HavokThreads.AutoForServer(null));
+        Assert.Equal(HavokThreads.Auto, HavokThreads.AutoForServer("  "));
+        Assert.Equal(
+            HavokThreads.AutoForServer(
+                System.Environment.GetEnvironmentVariable("CLUSTER_NODE_ID")
+            ),
+            HavokThreads.ServerAuto
+        );
         Assert.Equal(HavokThreads.Auto, ScriptThreads.Auto);
     }
 

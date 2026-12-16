@@ -503,7 +503,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [EnumOption(
-        "Auto uses two physics workers on cluster nodes. Standalone servers use one per physical core minus one, up to six. Manual uses the count below. Game leaves sizing and placement to the engine. Requires restart.",
+        "Auto uses two physics workers on cluster nodes. Standalone servers use the physical core count minus one, between two and six. Manual uses the count below. Game leaves sizing and placement to the engine. Requires restart.",
         Parent = "restart"
     )]
     public HavokThreadCountMode HavokThreadCountMode
@@ -522,7 +522,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = HavokThreads.Auto;
+    } = HavokThreads.ServerAuto;
 
     [BoolOption(
         "Disable character footprint logic on the server side (needs restart)",
@@ -739,7 +739,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = 10f;
 
     [EnumOption(
-        "Programmable block thread count: Auto is the same number as the automatic physics thread count; Manual is exactly the number below. Used by the PB frame budget for the scripts with proxies, which then run on that many threads, the main thread included",
+        "Auto uses the physical core count minus one, between two and six threads, including the main thread. Cluster physics settings do not affect this budget. Manual uses the count below. Only scripts with proxies can run on workers.",
         Parent = "scripts"
     )]
     public ScriptThreadCountMode ScriptThreadCountMode

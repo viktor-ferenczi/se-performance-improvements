@@ -895,7 +895,8 @@ minute, how many frames were over, how many runs were due and ran per frame, the
 wait, and the PB time per frame.
 
 `ScriptThreadCountMode` (Auto or Manual) and `ScriptThreadCount` set how many threads run
-PB scripts, the main thread included; Auto takes the automatic physics thread count. Only
+PB scripts, including the main thread. Auto uses the physical core count minus one,
+with a minimum of two and a maximum of six, even on cluster nodes. Only
 scripts with proxies (`FixScriptProxies`, below) run on a worker thread, and not while they
 are in their grace runs (`ScriptWakeRunLimitMs`), which may have to be held. With the proxies on
 and more than one thread, the queue first runs the other scripts on the main thread, then
@@ -1022,7 +1023,7 @@ the pool's.
 Choose the pool size with `HavokThreadCountMode`.
 
 - **Auto** uses two workers on cluster nodes. Clients and standalone servers use one
-  per physical core minus one, up to six.
+  per physical core minus one, bounded to 2–6.
 - **Game** leaves both sizing and placement to the engine.
 - **Manual** requests `HavokThreadCount` workers, between 2 and 64.
 
@@ -1060,7 +1061,7 @@ processor host, with a Star System world loaded and the worker threads counted b
 | Setting | Havok worker threads |
 | --- | --- |
 | Physics fix off (the game's own sizing) | 7 |
-| Auto (asked for 16) | 11 |
+| Earlier Auto implementation requesting 16 | 11 |
 | Manual 24 | 11 |
 | Manual 3 | 3 |
 
@@ -1118,13 +1119,9 @@ and falling onto a planet, where a big pool could in principle solve the islands
 parallel, ran at the same simulation speed with 2 workers as with 11 (median frame 2.6
 against 4.6 ms, 90th percentile 14 against 16 ms).
 
-So on this particular world a smaller pool than Auto's is better still, and a server
-whose load looks like that lattice should set **Manual** and measure. Auto does not
-count sibling threads as cores and reserves a core for the main thread, but it is not
-necessarily optimal for every scene. Manual asks for exactly what it says, and Game
-leaves the sizing to Havok.
-Whether the Windows build of the game shows the same trend was not measured, so the
-Windows default is unchanged.
+Two workers gave the best result on the lattice. Cluster nodes already request two
+in Auto mode on both Linux and Windows. On clients and standalone servers, compare
+Manual with Auto on a representative world. The lattice measurements cover Linux only.
 
 Until this was reworked the same thing was done by a transpiler on `MyPhysics.LoadData`
 which wrote an `int` into a `Nullable<int>` local — invalid IL, which is why it had to be

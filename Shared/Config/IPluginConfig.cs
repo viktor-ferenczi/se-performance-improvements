@@ -33,8 +33,7 @@ public static class HavokThreads
     public const int Min = 2;
     public const int Max = 64;
 
-    // The cap on the automatic count. Several servers often share a host (cluster nodes,
-    // or any other automation running more than one Magnetar instance), and every pool's
+    // The cap for clients and standalone servers. Multiple instances can share a host, and each pool's
     // workers spin between jobs, so a pool per server sized to the whole machine makes them
     // fight over the same cores. Six keeps that bearable by default; a physics heavy world
     // can still ask for more with Manual.
@@ -63,7 +62,9 @@ public static class HavokThreads
         }
     }
 
-    // The automatic script budget still uses the host count, even on a cluster node.
+    internal static int ServerAuto =>
+        AutoForServer(Environment.GetEnvironmentVariable("CLUSTER_NODE_ID"));
+
     internal static int AutoForServer(string node) => string.IsNullOrWhiteSpace(node) ? Auto : Min;
 
     internal static int AutoForCoreCount(int cores) => Math.Max(Min, Math.Min(AutoMax, cores - 1));
@@ -213,7 +214,7 @@ public static class HavokThreads
 // How the number of programmable block worker threads is decided (ScriptScheduler)
 public enum ScriptThreadCountMode
 {
-    // The same number as the automatic Havok physics thread count (HavokThreads.Auto)
+    // Use the host core count even when the cluster limits Havok to two workers.
     Auto,
 
     // Exactly the configured number of threads
