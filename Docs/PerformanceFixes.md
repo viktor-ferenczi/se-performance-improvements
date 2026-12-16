@@ -1029,12 +1029,16 @@ Choose the pool size with `HavokThreadCountMode`.
 
 On regular cluster nodes, `PinHavokThreads` defaults to on. The game thread also processes
 Havok jobs, so it gets its own physical core alongside the workers. Other threads keep
-their existing placement. The numeric suffix of `CLUSTER_NODE_ID` selects an L3 cache
-group modulo the number of groups. Nodes sharing a cache rotate through its cores.
+their existing placement. The launcher numbers regular slots on each host from zero
+in `CLUSTER_NODE_LOCAL_INDEX`. The index modulo the number of eligible L3 groups
+selects a cache. On a two-CCD host, slots 0 and 1 therefore use different CCDs even
+if both node names end in odd numbers. Nodes sharing a cache rotate through its cores.
+Older launchers omit the index, so Performance falls back to the numeric suffix of
+`CLUSTER_NODE_ID`. A malformed explicit index disables placement.
 On hybrid CPUs the plugin prefers the highest performance class reported by Windows
 or the Linux `cpu_core` list. A single uniform cache group needs no affinity changes.
 
-Placement requires enough distinct cores in one group, a numeric node suffix and a
+Placement requires enough distinct cores in one group, a valid index and a
 complete set of named `HkThread_` workers. Windows hosts with multiple processor groups
 skip placement. Check the server log for the selected CPU IDs. Disable `PinHavokThreads`
 and restart if an external scheduler already assigns individual threads.

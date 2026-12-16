@@ -21,8 +21,9 @@ internal sealed class HavokAffinity(Logger log)
         )
             return;
         var id = Environment.GetEnvironmentVariable("CLUSTER_NODE_ID");
+        var localIndex = Environment.GetEnvironmentVariable("CLUSTER_NODE_LOCAL_INDEX");
         if (
-            HavokPlacement.NodeIndex(id) is not int index
+            HavokPlacement.NodeIndex(id, localIndex) is not int index
             || Environment.GetEnvironmentVariable("CLUSTER_NODE_ROLE") == "WA"
         )
             return;
@@ -71,7 +72,7 @@ internal sealed class HavokAffinity(Logger log)
                 }
             }
             log.Info(
-                $"CPU placement for {id}: game thread {main} and Havok workers {string.Join(",", workers)} on CPUs {string.Join(",", cpus)}"
+                $"CPU placement for {id} (index {index}): game thread {main} and Havok workers {string.Join(",", workers)} on CPUs {string.Join(",", cpus)}"
             );
         }
         catch (Exception ex)

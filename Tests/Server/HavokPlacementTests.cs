@@ -24,7 +24,22 @@ public class HavokPlacementTests
     [InlineData(null, null)]
     [InlineData("node-2147483648", null)]
     public void ReadsNodeSuffix(string id, int? expected) =>
-        Assert.Equal(expected, HavokPlacement.NodeIndex(id));
+        Assert.Equal(expected, HavokPlacement.NodeIndex(id, null));
+
+    [Theory]
+    [InlineData("node-7", "0", 0)]
+    [InlineData("node-13", "1", 1)]
+    [InlineData("replacement", "2", 2)]
+    [InlineData(null, "0", null)]
+    [InlineData("node-7", "-1", null)]
+    [InlineData("node-7", "2147483648", null)]
+    [InlineData("node-7", "bad", null)]
+    [InlineData("node-7", "", null)]
+    public void UsesExplicitLocalIndexOnlyOnClusterNodes(
+        string id,
+        string localIndex,
+        int? expected
+    ) => Assert.Equal(expected, HavokPlacement.NodeIndex(id, localIndex));
 
     [Fact]
     public void AlternatesCachesAndRotatesCoresWithoutSmtSiblings()

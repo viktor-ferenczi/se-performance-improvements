@@ -15,12 +15,12 @@ internal static class HavokPlacement
         internal readonly int Performance = performance;
     }
 
-    internal static int? NodeIndex(string name)
+    internal static int? NodeIndex(string name, string localIndex)
     {
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrWhiteSpace(name))
             return null;
-        var suffix = name.Substring(name.LastIndexOf('-') + 1);
-        return int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var index)
+        var value = localIndex ?? name.Substring(name.LastIndexOf('-') + 1);
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var index)
             ? index
             : null;
     }
