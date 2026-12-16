@@ -31,19 +31,19 @@ internal static class HavokPlacement
         if (topology.Count == 0 || workers < 1)
             return Array.Empty<int>();
         var best = topology.Max(c => c.Performance);
-        var hybrid = topology.Any(c => c.Performance != best);
+        if (topology.All(c => c.Performance == best && c.Cache == topology[0].Cache))
+            return Array.Empty<int>();
+        int count = workers + 1;
         var groups = topology
             .Where(c => c.Performance == best)
             .OrderBy(c => c.Id)
             .GroupBy(c => c.Cache)
             .Select(g => g.GroupBy(c => c.Core).Select(c => c.First().Id).ToArray())
+            .Where(cores => cores.Length >= count)
             .ToArray();
-        if (!hybrid && groups.Length == 1)
+        if (groups.Length == 0)
             return Array.Empty<int>();
         var cores = groups[index % groups.Length];
-        int count = workers + 1;
-        if (cores.Length < count)
-            return Array.Empty<int>();
         // Rotate the starting core for nodes that share this cache.
         int offset = (int)((1L + (long)(index / groups.Length) * count) % cores.Length);
         return Enumerable.Range(0, count).Select(i => cores[(offset + i) % cores.Length]).ToArray();

@@ -60,6 +60,12 @@ internal sealed class HavokAffinity(Logger log)
                         );
                     var mask = new byte[allowed.Length];
                     mask[pair.cpu / 8] = (byte)(1 << (pair.cpu % 8));
+                    if (pair.thread == main)
+                    {
+                        LinuxStepAffinity.Current = new LinuxStepAffinity(main, mask, OnFailure);
+                        restore.Push(() => LinuxStepAffinity.Current = null);
+                        continue;
+                    }
                     LinuxCpu.Set(pair.thread, mask);
                     restore.Push(() => LinuxCpu.Set(pair.thread, original));
                 }
@@ -77,9 +83,14 @@ internal sealed class HavokAffinity(Logger log)
         }
         catch (Exception ex)
         {
-            Restore();
-            log.Error("Could not place Havok threads", ex);
+            OnFailure(ex);
         }
+    }
+
+    private void OnFailure(Exception ex)
+    {
+        Restore();
+        log.Error("Could not place Havok threads", ex);
     }
 
     internal void Restore()

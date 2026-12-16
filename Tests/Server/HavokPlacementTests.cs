@@ -58,6 +58,16 @@ public class HavokPlacementTests
     }
 
     [Fact]
+    public void SkipsUndersizedCachesBeforeRotatingNodes()
+    {
+        // Two cores plus SMT in the first cache, eight cores in the second.
+        var host = Host(2, 8).Where(c => c.Id % 16 < 2 || c.Id % 16 >= 8).ToArray();
+        Assert.Equal(new[] { 9, 10, 11 }, HavokPlacement.Select(host, 0, 2));
+        Assert.Equal(new[] { 12, 13, 14 }, HavokPlacement.Select(host, 1, 2));
+        Assert.Empty(HavokPlacement.Select(host, 0, 8));
+    }
+
+    [Fact]
     public void LeavesOneCacheAndInsufficientCoresAlone()
     {
         Assert.Empty(HavokPlacement.Select(Host(1, 8), 1, 2));

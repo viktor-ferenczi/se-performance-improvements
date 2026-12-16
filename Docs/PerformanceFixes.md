@@ -1027,12 +1027,18 @@ Choose the pool size with `HavokThreadCountMode`.
 - **Game** leaves both sizing and placement to the engine.
 - **Manual** requests `HavokThreadCount` workers, between 2 and 64.
 
-On regular cluster nodes, `PinHavokThreads` defaults to on. The game thread also processes
-Havok jobs, so it gets its own physical core alongside the workers. Other threads keep
-their existing placement. The launcher numbers regular slots on each host from zero
-in `CLUSTER_NODE_LOCAL_INDEX`. The index modulo the number of eligible L3 groups
-selects a cache. On a two-CCD host, slots 0 and 1 therefore use different CCDs even
-if both node names end in odd numbers. Nodes sharing a cache rotate through its cores.
+On regular cluster nodes, `PinHavokThreads` defaults to on. The Havok workers and
+game thread use separate physical cores sharing L3 during physics. Linux pins the
+game thread only inside `MyPhysics.StepWorlds` and restores its previous mask on exit,
+including when physics throws. Threads created later outside the step inherit the
+restored mask. Windows keeps the game thread pinned. Both systems keep the workers
+pinned until the plugin unloads.
+
+The launcher numbers regular slots on each host from zero in `CLUSTER_NODE_LOCAL_INDEX`.
+The plugin first excludes cache groups without a separate physical core for each
+worker and the game thread. The index modulo the remaining group count selects a
+cache. With two eligible CCDs, slots 0 and 1 therefore use different CCDs even if
+both node names end in odd numbers. Nodes sharing a cache rotate through its cores.
 Older launchers omit the index, so Performance falls back to the numeric suffix of
 `CLUSTER_NODE_ID`. A malformed explicit index disables placement.
 On hybrid CPUs the plugin prefers the highest performance class reported by Windows

@@ -22,9 +22,14 @@ internal static class LinuxCpu
     internal static byte[] Allowed(int thread)
     {
         var mask = new byte[128];
+        ReadAllowed(thread, mask);
+        return mask;
+    }
+
+    internal static void ReadAllowed(int thread, byte[] mask)
+    {
         if (sched_getaffinity(thread, (UIntPtr)mask.Length, mask) != 0)
             throw new Win32Exception(Marshal.GetLastWin32Error());
-        return mask;
     }
 
     internal static void Set(int thread, byte[] mask)
