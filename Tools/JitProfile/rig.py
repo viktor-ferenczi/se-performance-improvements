@@ -26,6 +26,14 @@ analyze.cs.
             default it is deleted first, so every run starts from the same state
 --env NAME=VALUE  sets an environment variable for the game only (repeatable), for example
             DOTNET_TC_QuickJitForLoops=0 or DOTNET_TieredPGO=0 to try the runtime's JIT knobs
+Grid adds (SE-2835):
+--clone N   the probe adds copies of the N largest mechanical groups of the world again, each
+            --clone-repeat times (3), with new entity ids, one every --spawn-every seconds from
+            --spawn-start seconds after the world is ready, and closes each copy half way to the
+            next add; --clone-path parallel (default, MyEntities.CreateFromObjectBuilderParallel
+            as a paste does) or sync (CreateFromObjectBuilderAndAdd on the game thread)
+--phases    the probe times the steps of a grid add per tick into phases.tsv (gridadd.py)
+--sample    adds the CPU sampler to the trace (hitches.cs)
 Stream (SE-2586): `rig.py stream <world> --spawn N --performance ...` runs a vanilla DS with
 Direct Transport (DIRECT_TRANSPORT_REPO, default se1/direct-transport) and a headless client
 that joins it. The server's probe spawns the prefabs above the client's player, so they stream
@@ -97,6 +105,8 @@ PROVIDERS = (
     "Microsoft-Windows-DotNETRuntimePrivate:0x20000:5,"
     "JitProbe:0xFFFFFFFF:4"
 )
+# --sample (SE-2835) adds the CPU sampler, about one stack per thread and millisecond
+SAMPLER = ",Microsoft-DotNETCore-SampleProfiler:0:5"
 
 SLOT = int(os.environ["JIT_SLOT"])
 TASK = (HOME / f".se-test/slots/{SLOT}/owner").read_text().strip()
@@ -659,6 +669,7 @@ def stream(args) -> int:
             "JIT_PROBE_SPAWN_NEAR_PLAYER": "1",
             "JIT_PROBE_SPAWN_START": str(args.spawn_start),
             "JIT_PROBE_SPAWN_EVERY": str(args.spawn_every),
+            **grid_add_env(args),
         },
     )
     try:
@@ -676,6 +687,7 @@ def stream(args) -> int:
                 "JIT_PROBE_DIR": str(client.probe),
                 "JIT_PROBE_SECONDS": str(args.seconds),
                 "JIT_PROBE_GRIDS": "1",
+                "JIT_PROBE_PHASES": "1" if args.phases else "0",
             },
         )
         pid = None
@@ -688,7 +700,7 @@ def stream(args) -> int:
         if not args.no_trace:
             tracer = subprocess.Popen(
                 [
-                    *pin, DOTNET_TRACE, "collect", "-p", str(pid), "--providers", PROVIDERS,
+                    *pin, DOTNET_TRACE, "collect", "-p", str(pid), "--providers", providers(args),
                     "-o", str(client.probe / "trace.nettrace"),
                     "--stopping-event-provider-name", "JitProbe",
                     "--stopping-event-event-name", "Done",
@@ -749,6 +761,20 @@ def stream(args) -> int:
     return 0 if result == "finished" else 1
 
 
+def providers(args) -> str:
+    return PROVIDERS + (SAMPLER if args.sample else "")
+
+
+def grid_add_env(args) -> dict[str, str]:
+    """The probe's grid add settings (SE-2835) for the side that adds the grids"""
+    return {
+        "JIT_PROBE_PHASES": "1" if args.phases else "0",
+        "JIT_PROBE_CLONE": str(args.clone),
+        "JIT_PROBE_CLONE_REPEAT": str(args.clone_repeat),
+        "JIT_PROBE_CLONE_PATH": args.clone_path,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["server", "client", "stream"])
@@ -769,6 +795,11 @@ def main():
     ap.add_argument("--spawn-start", type=float, default=60)
     ap.add_argument("--spawn-every", type=float, default=20)
     ap.add_argument("--keep-method-list", action="store_true")
+    ap.add_argument("--phases", action="store_true")
+    ap.add_argument("--sample", action="store_true")
+    ap.add_argument("--clone", type=int, default=0)
+    ap.add_argument("--clone-repeat", type=int, default=3)
+    ap.add_argument("--clone-path", choices=["parallel", "sync"], default="parallel")
     args = ap.parse_args()
 
     # The cleanup in the finally block below runs on SIGTERM too
@@ -805,6 +836,7 @@ def main():
             "JIT_PROBE_SPAWN": str(args.spawn),
             "JIT_PROBE_SPAWN_START": str(args.spawn_start),
             "JIT_PROBE_SPAWN_EVERY": str(args.spawn_every),
+            **grid_add_env(args),
         },
         stdout=open(target.log, "w"),
         stderr=subprocess.STDOUT,
@@ -833,7 +865,7 @@ def main():
                     "-p",
                     str(pid),
                     "--providers",
-                    PROVIDERS,
+                    providers(args),
                     "-o",
                     str(target.probe / "trace.nettrace"),
                     # The probe's Done event, --seconds after the world is ready, ends the

@@ -198,6 +198,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         set => SetField(ref field, value);
     } = false;
 
+    [BoolOption(
+        "Build pasted and spawned grids on a thread of their own while the server goes on, instead of stopping the server until a large grid is built. Needs a restart.",
+        Parent = "worldload"
+    )]
+    public bool BackgroundGridInit
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
     // ---- Simulation -----------------------------------------------------
 
     // Every default here must be the same in every process. Quasar records the defaults in

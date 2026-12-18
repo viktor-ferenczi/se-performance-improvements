@@ -195,6 +195,16 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    [Checkbox(
+        label: "Build pasted grids in the background (needs restart)",
+        description: "Builds pasted and spawned grids on a thread of their own while the game goes on, instead of stopping the game until a large grid is built. Needs a restart."
+    )]
+    public bool BackgroundGridInit
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Separator("Simulation")]
     [Checkbox(
         label: "Lower safe zone CPU load",

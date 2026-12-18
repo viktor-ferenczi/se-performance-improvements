@@ -33,13 +33,20 @@ public class Plugin : IPlugin
 {
     public void Init(object gameInstance)
     {
-        new Harmony("JitProbe").PatchAll(typeof(Plugin).Assembly);
+        Phases.GameThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+        var harmony = new Harmony("JitProbe");
+        harmony.PatchAll(typeof(Plugin).Assembly);
+        Phases.Patch(harmony);
         Probe.Log("loaded");
     }
 
     public void Update() { }
 
-    public void Dispose() => Probe.Flush();
+    public void Dispose()
+    {
+        Probe.Flush();
+        Phases.Flush();
+    }
 }
 
 [EventSource(Name = "JitProbe")]
@@ -141,13 +148,16 @@ public static class Probe
 
     private static long Us(TimeSpan span) => span.Ticks / 10;
 
-    public static TickStart Begin() =>
-        new()
+    public static TickStart Begin()
+    {
+        Phases.GameThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+        return new()
         {
             Timestamp = Stopwatch.GetTimestamp(),
             JitUs = JitUs(true),
             Methods = Methods(true),
         };
+    }
 
     public static void End(TickStart start)
     {
@@ -195,6 +205,7 @@ public static class Probe
                     $"world ready after {loadMs / 1000.0:F1} s; game thread JIT {threadJit / 1000.0:F0} ms in {threadMethods} methods, process JIT {allJit / 1000.0:F0} ms in {allMethods} methods, GC pauses {pause / 1000.0:F0} ms"
                 )
             );
+            Phases.EndTick(-1, 0);
             Lines.Append(
                 "frame\tt_s\tupdate_ms\tinterval_ms\tjit_ms\tjit_methods\tjit_interval_ms\tjit_interval_methods\tall_jit_ms\tall_jit_methods\tgc_pause_ms\n"
             );
@@ -243,7 +254,13 @@ public static class Probe
         }
 
         if (frame >= 0)
-            Arrivals.Update(frame, (end - readyAt) * TickUs / 1e6);
+        {
+            var t = (end - readyAt) * TickUs / 1e6;
+            Arrivals.Update(frame, t);
+            Clones.Update(frame, t);
+            if (frame > 0)
+                Phases.EndTick(frame, t);
+        }
 
         frame++;
         // The interval columns run from the previous update's end to this one's

@@ -312,6 +312,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // live on the game thread (Shared.Patches.Jit.GridPrecompiler)
     bool PrecompileArrivingGrids { get; set; }
 
+    // Builds the grids created through MyEntities.CreateFromObjectBuilderParallel on a thread of
+    // its own without stopping the game until they are built (Shared.Patches.Entities.BackgroundGridInit)
+    bool BackgroundGridInit { get; set; }
+
     // Caches frequent recalculations in safe zones
     bool FixSafeZone { get; set; }
 
