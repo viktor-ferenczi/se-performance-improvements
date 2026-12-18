@@ -199,7 +199,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
-        "Build pasted and spawned grids on a thread of their own while the server goes on, instead of stopping the server until a large grid is built. Cluster handovers build through it too. Needs a restart.",
+        "Build pasted and spawned grids on a thread of their own while the server goes on, instead of stopping the server until a large grid is built. Needs a restart.",
         Parent = "worldload"
     )]
     public bool BackgroundGridInit

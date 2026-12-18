@@ -9,16 +9,8 @@ namespace Shared.Patches.Entities
     // once the builder is outside an init or parked at a safe point. A builder thread is inside
     // an init from Enter to Exit and parks at SafePoint while the gate is closed. SafePoint does
     // nothing on any other thread, so the game's own calls of the same methods are not affected.
-    //
-    // Other plugins may build entities on threads of their own through the gate: the cluster
-    // plugin finds this class by reflection (assembly Performance, this full name) and calls
-    // Enter and Exit around each init while Active is true. Keep these names and signatures.
     public static class InitGate
     {
-        // True once BackgroundGridInit is patched in, which happens only at startup: from then on
-        // the game thread closes the gate around every parallel update
-        public static bool Active { get; internal set; }
-
         private static readonly object Lock = new object();
         private static bool closed;
         private static int running;

@@ -1799,13 +1799,6 @@ spawns only.
 The option applies at startup: taking the patches off at runtime could leave the builder in an
 init with no gate closing around the next parallel update. On by default on both sides.
 
-The cluster plugin (`se1/cluster`) builds the grids arriving in a handover, an offline wake or
-a restore on threads of its own as well (the staged import). It used to put the entity update
-in serial mode while it built, so its builds could not overlap a parallel update. With this
-option on it finds `InitGate` by reflection and builds inside the gate instead
-(`import.stageInitGate`), and the node keeps updating entities in parallel during a handover.
-`InitGate.Active`, `Enter` and `Exit` are that contract; keep their names and signatures.
-
 ### Measurements
 
 Server, Linux (sirius, shared with other sessions at a load of 8-12, so not a clean bench),

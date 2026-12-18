@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Threading;
 using HarmonyLib;
 using Havok;
@@ -44,10 +43,6 @@ namespace Shared.Patches.Entities
     // with the parallel update and wait for itself. One thread also means one grid init at a
     // time, while vanilla runs several at once next to each other: mods keep static state in
     // block inits that assumes one builder (found by the cluster's staged import, SE-1313).
-    //
-    // The cluster plugin builds the grids arriving on a node in a handover on threads of its own
-    // too. It joins the same gate through InitGate.Active, Enter and Exit, so its builds no longer
-    // need the update in serial mode (SE-2835).
     [HarmonyPatch]
     [SuppressMessage("ReSharper", "InconsistentNaming")]
     [SuppressMessage("ReSharper", "UnusedMember.Local")]
@@ -59,14 +54,6 @@ namespace Shared.Patches.Entities
         // Applied at startup only. Taking the patches off at runtime could leave the builder in
         // the middle of an init with no gate closing before the next parallel update.
         private static bool Prepare() => Config.Enabled && Config.BackgroundGridInit;
-
-        // Harmony calls this once more with no original after the whole class is patched
-        private static Exception Cleanup(MethodBase original, Exception ex)
-        {
-            if (original == null && ex == null)
-                InitGate.Active = true;
-            return ex;
-        }
 
         private static readonly AccessTools.FieldRef<int> OutstandingInitWork =
             AccessTools.StaticFieldRefAccess<int>(
