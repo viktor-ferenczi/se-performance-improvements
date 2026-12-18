@@ -34,6 +34,7 @@ the code that implements them is organized.
 - Parse worlds, blueprints and definitions from XML several times faster
 - Compile game methods on a worker thread while the world loads, instead of on the game thread at the first spawn, save or fight (the list of methods is learned while playing on .NET; on .NET Framework only the serializers are warmed up)
 - Compile the code of blocks new to the world on a worker thread while a grid streams in, is pasted, spawned or moved in from another server, before it goes live
+- Build pasted and spawned grids on a thread of their own while the game goes on, instead of stopping the game until a large grid is built (a 10k-block station: 440-510 ms frame down to about 45 ms on a server); cluster nodes build arriving grids through it too (needs a restart)
 - Eliminate long pauses from explicit `GC.Collect` calls
 - Disable Mod API call statistics overhead
 

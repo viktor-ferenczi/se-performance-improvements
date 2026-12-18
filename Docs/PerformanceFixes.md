@@ -1771,6 +1771,60 @@ accessors of the object builder classes (`MyObjectBuilder_*+…<>Accessor`). The
 the streamed grid is deserialized, before `MyCubeGrid.Init`, so this hook doesn't reach them;
 the `PrecompileMethods` recorder lists them for the next session.
 
+## Building grids in the background
+
+A grid created with `MyEntities.CreateFromObjectBuilderParallel` (a pasted blueprint, a grid
+placed with the cube builder, a prefab or encounter spawned by the game, a mod or a script) is
+built by `MyCubeGrid.Init` on a parallel task, then added to the scene on the game thread. But
+before every parallel entity update the game waits until all such inits are done
+(`MyEntities.DrainOutstandingEntityInitWork`, Keen's fix for SE-31669: no init code may run
+while a parallel update reads the entities). A large grid's init takes hundreds of
+milliseconds, nearly all of it the physics shape (`RebuildGrid`, a `HkConvexVerticesShape` per
+non-cube block) and `AddBlock`, and the game thread spends that time in the wait. The add to the
+scene itself takes 10-25 ms for a 10k-block station.
+
+`BackgroundGridInit` keeps Keen's rule and drops the wait. Grid inits from that path go to one
+thread of their own (`Grid builder`), one at a time, since mods keep static state in block inits
+that assumes one builder. Before a parallel update the game thread closes a gate (`InitGate`),
+and the builder stops at its next safe point: before the next block is added to the grid,
+before the next block's physics shapes are collected, before the next cube's edges are
+updated. Each is between two blocks, where the builder holds no lock. The game thread waits
+only until the builder got there, runs the update and opens the gate. So no init code runs
+during a parallel update, as before, but the init goes on between the updates of the next
+frames instead of stopping one frame. Other entities (floating objects, missiles, meteors)
+keep the vanilla path and its short wait. Clients have no such wait for streamed grids (they
+are built on the entity creation thread), so on a client the option helps local pastes and
+spawns only.
+
+The option applies at startup: taking the patches off at runtime could leave the builder in an
+init with no gate closing around the next parallel update. On by default on both sides.
+
+The cluster plugin (`se1/cluster`) builds the grids arriving in a handover, an offline wake or
+a restore on threads of its own as well (the staged import). It used to put the entity update
+in serial mode while it built, so its builds could not overlap a parallel update. With this
+option on it finds `InitGate` by reflection and builds inside the gate instead
+(`import.stageInitGate`), and the node keeps updating entities in parallel during a handover.
+`InitGate.Active`, `Enter` and `Exit` are that contract; keep their names and signatures.
+
+### Measurements
+
+Server, Linux (sirius, shared with other sessions at a load of 8-12, so not a clean bench),
+Magnetar on the Annacska world, `Tools/JitProfile` with `--clone 3 --clone-repeat 3 --phases
+--no-trace`: the probe adds copies of the world's three largest grids again, one every 15 s,
+through `CreateFromObjectBuilderParallel`, and closes each before the next. Two runs per arm,
+the median of the repeats without the first add of each grid.
+
+| longest frame of the add | off | on |
+|---|---:|---:|
+| Pirate Base Large mk.2, 10,438 blocks | 443-510 ms | 40-46 ms |
+| EarthEasyStation, 3,617 blocks | 137-141 ms | 29-50 ms |
+| Drifting Pursuant mk.1, 1,283 blocks | 72-74 ms | 22-47 ms |
+
+The frames away from the adds (median 1.6-1.8 ms off, 1.8-2.1 ms on) move with the host's load
+between the runs, not with the option. What remains of an add on the game thread is the add to
+the scene (`OnAddedToScene` of the blocks, render objects, physics) and the waits at the gate,
+16-21 ms in total over the frames of a 10k-block build.
+
 ## Debug logging
 
 The game's log has no level filter, so the plugin writes its debug lines only when the

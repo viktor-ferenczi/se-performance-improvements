@@ -212,6 +212,27 @@ trace adds the event overhead to the tick times, so use `--no-trace` for tick ti
 timing runs use `--bench` (the machine to itself) and `--cpus` to pin the game to the performance
 cores, for example `--cpus 0-11` on a CPU whose cores 12 and up are efficiency cores.
 
+### Grid adds (SE-2835)
+
+The same rig measures what adding a large grid costs the game thread. `--clone N` makes the
+probe add copies of the world's N largest mechanical groups again, each `--clone-repeat` times,
+round robin, with new entity ids, and close each copy before the next add, so every add meets
+the same world. `--phases` times the steps of an add per tick with Harmony probes (the
+main-thread add: `OnEntityInitialized`, `OnAddedToScene` of the grid, its blocks and components,
+physics, render objects; the next ticks' `UpdateOnceBeforeFrame` and physics step; the init on
+other threads: `MyCubeGrid.Init`, `AddBlock`, `RebuildGrid`) into `phases.tsv`. `gridadd.py`
+prints for each add the longest frame, the time over 16.7 ms and the time per phase, then the
+medians per grid without its first add. `--sample` adds the CPU sampler to the trace, and
+`hitches.cs` lists what the game thread did in the long ticks (`--root CallInitEntity` for the
+init on other threads instead). In `stream` mode the server adds the copies above the client's
+player and `gridadd.py <client probe> --server <server probe>` measures the client.
+
+```bash
+JIT_SLOT=<slot> python3 Tools/JitProfile/rig.py server <world dir> --seconds 200 --no-trace --phases --clone 3 --spawn-start 30 --spawn-every 15 [--performance --option BackgroundGridInit=true]
+python3 Tools/JitProfile/gridadd.py ~/.se-test/<task>-ds0/probe [--phases]
+dotnet run Tools/JitProfile/hitches.cs -- ~/.se-test/<task>-ds0/probe/trace.nettrace --over 25
+```
+
 ## Allocations
 
 Garbage per simulation tick (SE-2589), on an isolated Magnetar server (`rig.py`) or an offline
