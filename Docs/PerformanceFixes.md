@@ -1797,7 +1797,9 @@ are built on the entity creation thread), so on a client the option helps local 
 spawns only.
 
 The option applies at startup: taking the patches off at runtime could leave the builder in an
-init with no gate closing around the next parallel update. On by default on both sides.
+init with no gate closing around the next parallel update. On by default on clients, off by
+default on servers; a server admin turns it on with `<BackgroundGridInit>true</BackgroundGridInit>`
+in `Performance.cfg` or in the plugin's settings, then restarts.
 
 ### Measurements
 

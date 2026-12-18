@@ -206,7 +206,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = true;
+    } = false;
 
     // ---- Simulation -----------------------------------------------------
 
