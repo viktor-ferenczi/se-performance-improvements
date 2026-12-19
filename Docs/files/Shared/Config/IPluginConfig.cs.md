@@ -17,7 +17,7 @@ The client implements this interface with its in-game settings dialog class (`Cl
 
 Every property maps to a distinct performance fix described in `Docs/PerformanceFixes.md`. The server groups them into UI tabs (world load / networking, simulation, restart-required, and optional, the latter off by default on the server); the interface roughly follows those groups, but its order is not authoritative.
 
-Most options are boolean. `HavokThreadCountMode` selects Game, Auto or Manual. `HavokThreads.AutoForServer` requests two workers for cluster nodes. Standalone servers, clients and the automatic script budget still use `HavokThreads.Auto`, which reserves one physical core and caps the pool at six.
+Most options are boolean. `HavokThreadCountMode` selects Game, Auto or Manual. `HavokThreads.AutoForServer` requests two workers for cluster nodes. Standalone servers, clients and the automatic script budget still use `HavokThreads.Auto`, which reserves one physical core and caps the pool at six. The server config's two counts default to the constant `HavokThreads.ServerDefault` and `ScriptThreads.ServerDefault` (6), never to a number read from the host or `CLUSTER_NODE_ID`: Quasar records the defaults in its own process and every cluster node must produce the same ones (SE-2866).
 
 ## Key members
 
