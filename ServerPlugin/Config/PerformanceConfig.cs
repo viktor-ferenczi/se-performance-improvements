@@ -532,7 +532,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = HavokThreads.ServerAuto;
+    } = HavokThreads.ServerDefault;
 
     [BoolOption(
         "Disable character footprint logic on the server side (needs restart)",
@@ -768,7 +768,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     {
         get;
         set => SetField(ref field, value);
-    } = ScriptThreads.Auto;
+    } = ScriptThreads.ServerDefault;
 
     [BoolOption(
         "Scripts drawing sprites on LCDs (DrawFrame) may run on a worker thread. The sprites are collected on the worker and sent to the LCD on the main thread after the scripts ran. Needs the PB frame budget and proxies with more than one PB thread",
