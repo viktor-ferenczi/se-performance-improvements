@@ -39,6 +39,12 @@ public static class HavokThreads
     // can still ask for more with Manual.
     private const int AutoMax = 6;
 
+    // The server config's default count. It has to be the same in every process: Quasar
+    // records the defaults in its own and each cluster node compares them with its own, so a
+    // default taken from this host's cores or from CLUSTER_NODE_ID stops every node (SE-2866).
+    // Auto replaces the count with this machine's number at runtime; Manual starts from it.
+    public const int ServerDefault = AutoMax;
+
     // One Havok worker per physical core, minus one so the main thread keeps a core of its
     // own.
     //
@@ -241,6 +247,9 @@ public static class ScriptThreads
     public const int Max = 64;
 
     public static int Auto => HavokThreads.Auto;
+
+    // A constant for the same reason as HavokThreads.ServerDefault. Only Manual reads the count.
+    public const int ServerDefault = HavokThreads.ServerDefault;
 }
 
 public static class CompilationLimits

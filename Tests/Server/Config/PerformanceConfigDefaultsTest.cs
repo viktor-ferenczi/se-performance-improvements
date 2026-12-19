@@ -12,17 +12,11 @@ namespace Tests.Server.Config
     // Quasar records the server config's defaults in its own process, and every cluster node
     // compares its defaults with those at startup. A default computed from the process kind
     // or from environment variables differs between the two and stops every node (SE-1956).
-    // So each default in PerformanceConfig has to be a compile-time constant.
+    // The thread counts once read the host's cores, and 1.24.0 made HavokThreadCount read
+    // CLUSTER_NODE_ID, which closed every node of a deploy (SE-2866). So each default in
+    // PerformanceConfig has to be a compile-time constant, without exceptions.
     public class PerformanceConfigDefaultsTest
     {
-        // Machine dependent on purpose: the UI shows the automatic thread count this host
-        // gets. They only match while Quasar runs on the same host as the nodes.
-        private static readonly string[] MachineDependent =
-        {
-            "HavokThreadCount",
-            "ScriptThreadCount",
-        };
-
         private static string RepoRoot([CallerFilePath] string path = "") =>
             Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path), "..", "..", ".."));
 
@@ -65,7 +59,6 @@ namespace Tests.Server.Config
             Assert.Contains(properties, p => p.Identifier.Text == "SleepSupportedGrids");
 
             var computed = properties
-                .Where(p => !MachineDependent.Contains(p.Identifier.Text))
                 .Where(p => !model.GetConstantValue(p.Initializer.Value).HasValue)
                 .Select(p => $"{p.Identifier.Text} = {p.Initializer.Value}")
                 .ToList();
