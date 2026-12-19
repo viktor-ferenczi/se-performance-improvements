@@ -485,6 +485,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
 
     // ---- Requires server restart ---------------------------------------
 
+    [BoolOption(
+        "Try the other axes when a physics world cannot split along its longest axis (experimental, needs restart)",
+        Parent = "restart"
+    )]
+    public bool TryOtherClusterAxes
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
     [BoolOption("Faster MyClusterTree.ReorderClusters (needs restart)", Parent = "restart")]
     public bool FixPhysics
     {

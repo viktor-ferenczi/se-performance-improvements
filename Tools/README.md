@@ -4,6 +4,26 @@ Measurement tools for the plugin's features, such as running programmable block 
 a worker thread (SE-626) and the JIT work (SE-2584). They are not part of the plugin build. Linux
 only so far.
 
+## ClusterSplit
+
+Run the Linux Magnetar probe in a claimed test slot with Direct Transport available. Set
+`PATCH_SLOT` to the slot number and `MAGNETAR` to the launcher folder. Run one case at a time.
+
+```bash
+python3 Tools/ClusterSplit/test.py off
+python3 Tools/ClusterSplit/test.py on
+python3 Tools/ClusterSplit/test.py on --vanilla-gather
+```
+
+The probe sets 500 m padding. It checks gap selection, narrow crossings of the split threshold,
+static support, group ownership, forced client deserialization and a moving ship with a rotor.
+The last command disables the separate `FixPhysics` optimization.
+
+For the three Moon replays, pass the paths to the files named `first`, `second` and `third` from
+`Moon-station-evidence.zip` on [SE-2792](https://tasks.cometworks.se/tasks/SE-2792) after
+`off` or `on`. The probe times 200 reorders after 60 warmups using managed callbacks.
+These measurements exclude native collision shapes and real grid hierarchies.
+
 ## PbScan
 
 Compiles PB scripts the way the game does (same wrapper class, implicit usings, references and
