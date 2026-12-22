@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>sched-probe</Id>
+  <RepoId>local/sched-probe</RepoId>
+  <FriendlyName>Scheduler probe (SE-3031 measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: times the parallel update, the render frames, voxel meshing and the world load</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

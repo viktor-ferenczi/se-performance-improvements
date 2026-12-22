@@ -50,6 +50,11 @@ The client's player is new to the world, so it spawns through the vanilla respaw
 At the end the client quits through the game's Exit. On Linux no exit path saves the multicore
 JIT profile (LinuxCompat kills the process), so --write-profile is the way to get one.
 
+For other rigs built on this one (Tools/SchedulerBench):
+--plugin ID=MANIFEST  also loads this source-only plugin (repeatable), on both sides of a stream
+--locked    the caller already holds the test lock (run-bench.sh around several rigs): only wait
+            for free RAM
+
 Results go to ~/.se-test/<slot owner>-{ds0,c0-data}/probe: probe.log, ticks.tsv (JitInfo per
 tick), trace.nettrace, and the analyze.cs output (report.md, methods.tsv, ticks.tsv).
 
@@ -57,7 +62,8 @@ The client needs the Remote plugin checkout (REMOTE_REPO, default se1/plugins/re
 world, and httpx (uv run --no-project --with httpx python3 rig.py client ...). BIN64 names the
 game's Bin64 on hosts where Pulsar can't find it. MAGNETAR, DS64 and DS_CFG pick the Magnetar
 install, the Dedicated Server and the SpaceEngineers-Dedicated.cfg template; PULSAR the Pulsar
-install the client instance is cloned from. Nothing in them is written.
+install the client instance is cloned from. Nothing in them is written. CLIENT_QUALITY sets
+the client's graphics preset (default minimal).
 Slot rules: testing/parallel-test-work/README.md in the workspace.
 """
 
@@ -110,6 +116,8 @@ SAMPLER = ",Microsoft-DotNETCore-SampleProfiler:0:5"
 
 SLOT = int(os.environ["JIT_SLOT"])
 TASK = (HOME / f".se-test/slots/{SLOT}/owner").read_text().strip()
+QUALITY = os.environ.get("CLIENT_QUALITY", "minimal")
+PLUGINS: dict[str, Path] = {}  # --plugin: id to manifest
 
 
 def register_source(sources: Path, name: str, folder: Path, file: str) -> None:
@@ -130,6 +138,21 @@ def register_source(sources: Path, name: str, folder: Path, file: str) -> None:
     ):
         ET.SubElement(plugin, tag).text = value
     tree.write(sources, encoding="utf-8", xml_declaration=True)
+
+
+def register_plugins(sources: Path) -> list[str]:
+    for id, manifest in PLUGINS.items():
+        register_source(sources, id, manifest.parent, manifest.name)
+    return list(PLUGINS)
+
+
+def runner(args, ram: str) -> list[str]:
+    if args.locked:
+        # The guard waits for RAM, then this shell becomes the game
+        guard = f'"{PARALLEL}/ram-guard.sh" {ram} && exec "$@"'
+        return ["bash", "-c", guard, "bash"]
+    script = "run-bench.sh" if args.bench else "run-test.sh"
+    return [str(PARALLEL / script), "se1", ram, "--"]
 
 
 def write_profile(folder: Path, ids: list[str]) -> None:
@@ -203,7 +226,7 @@ class Server:
         sources = self.config / "Sources/sources.xml"
         # No DirectTransport: nobody joins, and the DS needs Steam to download the world's mods
         register_source(sources, "jit-probe", HERE / "probe-plugin", "JitProbe.xml")
-        ids = ["jit-probe"]
+        ids = ["jit-probe", *register_plugins(sources)]
         if self.direct_transport:
             register_source(
                 sources,
@@ -344,7 +367,7 @@ class Client:
             )
         register_source(sources, "remote", REMOTE, "Remote.xml")
         register_source(sources, "jit-probe", HERE / "probe-plugin", "JitProbe.xml")
-        ids = ["remote", "jit-probe"]
+        ids = ["remote", "jit-probe", *register_plugins(sources)]
         if self.join:
             register_source(
                 sources,
@@ -402,7 +425,7 @@ class Client:
         launch = [
             str(self.pulsar / "Interim.bin"),
             "-multiInstance", "-lazySteam", "-noprompt", "-noupdate", "-nosplash", "-stablelogs", "-sources",
-            "--no-steam", "-appdata", str(self.appdata), "--quality", "minimal", "--resolution", "640x480",
+            "--no-steam", "-appdata", str(self.appdata), "--quality", QUALITY, "--resolution", "640x480",
             "--no-audio", "--headless", "--client-id", str(76561199500010000 + 10 * SLOT),
         ]  # fmt: skip
         if not self.render:
@@ -643,7 +666,7 @@ def stream(args) -> int:
 
     def launch(target, env):
         return subprocess.Popen(
-            [str(PARALLEL / "run-test.sh"), "se1", ram, "--", *pin, *target.command()],
+            [*runner(args, ram), *pin, *target.command()],
             cwd=target.cwd,
             env={
                 **os.environ,
@@ -800,7 +823,12 @@ def main():
     ap.add_argument("--clone", type=int, default=0)
     ap.add_argument("--clone-repeat", type=int, default=3)
     ap.add_argument("--clone-path", choices=["parallel", "sync"], default="parallel")
+    ap.add_argument("--plugin", action="append", default=[], metavar="ID=MANIFEST")
+    ap.add_argument("--locked", action="store_true")
     args = ap.parse_args()
+    for plugin in args.plugin:
+        id, manifest = plugin.split("=", 1)
+        PLUGINS[id] = Path(manifest).resolve()
 
     # The cleanup in the finally block below runs on SIGTERM too
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
@@ -821,10 +849,9 @@ def main():
     shutil.rmtree(target.probe, ignore_errors=True)
     target.probe.mkdir(parents=True)
 
-    runner = "run-bench.sh" if args.bench else "run-test.sh"
     pin = ["taskset", "-c", args.cpus] if args.cpus else []
     process = subprocess.Popen(
-        [str(PARALLEL / runner), "se1", args.ram or "6", "--", *pin, *target.command()],
+        [*runner(args, args.ram or "6"), *pin, *target.command()],
         cwd=target.cwd,
         env={
             **os.environ,
