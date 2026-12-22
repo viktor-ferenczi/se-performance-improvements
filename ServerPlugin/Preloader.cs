@@ -72,6 +72,7 @@ public class Preloader
         // exception when thrown from IPlugin.Init.
         Shared.Tools.ModRewriterVersions.Initialize();
 
+        Shared.Patches.SchedulerWorkersPatch.Install();
         ServerPlugin.Plugin.InstallEarlyBootstrap();
     }
 }

@@ -32,6 +32,7 @@ public class Preloader
     // ReSharper disable once UnusedMember.Global
     public static void Finish()
     {
+        Shared.Patches.SchedulerWorkersPatch.Install();
         ClientPlugin.Plugin.InstallEarlyBootstrap();
     }
 }

@@ -31,6 +31,7 @@
     <Compile Include="..\Shared\Patches\Antenna\RadioChangeLog.cs" Link="Shared\Patches\RadioChangeLog.cs" />
     <Compile Include="..\Shared\Config\IPluginConfig.cs" Link="Shared\Config\IPluginConfig.cs" />
     <Compile Include="..\Shared\Config\ClusterPadding.cs" Link="Shared\Config\ClusterPadding.cs" />
+    <Compile Include="..\Shared\Config\SchedulerWorkers.cs" Link="Shared\Config\SchedulerWorkers.cs" />
     <!-- Its only game-dependent reference, Common.Logger, is stubbed in the test -->
     <Compile Include="..\Shared\Patches\OptionalPatch.cs" Link="Shared\Patches\OptionalPatch.cs" />
     <Compile Include="..\Shared\Patches\OreDetector\OreQueryCells.cs" Link="Shared\Patches\OreQueryCells.cs" />

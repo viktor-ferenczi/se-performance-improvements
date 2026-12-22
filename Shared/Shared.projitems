@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)Config\IPluginConfig.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Config\SchedulerWorkers.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Logging\IPluginLogger.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Logging\LogFormatter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Logging\PluginLogger.cs" />
@@ -70,6 +71,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PlanetTerrainWake.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyClusterTreePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\MyWindowsSystemPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Scheduler\SchedulerWorkersPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Config\ClusterPadding.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\PhysicsClusterSettings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Physics\StuckGridsPatch.cs" />
