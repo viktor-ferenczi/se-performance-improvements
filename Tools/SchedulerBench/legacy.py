@@ -85,8 +85,10 @@ def run(rig, scene: str, arm: str, out: Path) -> dict:
     env.pop(bench.OPTION, None)
     if ARMS[arm]:
         env[bench.OPTION] = ",".join(map(str, ARMS[arm]))
-    if scene == "voxel":
-        env["SCHED_PROBE_STOPS"] = ";".join(" ".join(map(str, s)) for s in bench.STOPS)
+    if scene in bench.TOURS:
+        env["SCHED_PROBE_STOPS"] = ";".join(
+            " ".join(map(str, s)) for s in bench.TOURS[scene]
+        )
         env["SCHED_PROBE_FIRST_STOP"] = str(bench.WARMUP)
         env["SCHED_PROBE_STOP_SECONDS"] = str(bench.STOP_SECONDS)
     game = subprocess.Popen(
@@ -150,7 +152,7 @@ def run(rig, scene: str, arm: str, out: Path) -> dict:
     if not ARMS[arm] and workers in ARMS.values():
         raise ValueError(f"workers {workers}: the option was set in a game run")
     metrics = bench.probe_metrics(
-        out / "probe", bench.WARMUP, spec["seconds"], scene == "voxel"
+        out / "probe", bench.WARMUP, spec["seconds"], scene in bench.TOURS
     )
     return {"scene": scene, "arm": arm, "workers": workers, "metrics": metrics}
 
@@ -160,7 +162,7 @@ def main() -> int:
     if not scenes or any(
         bench.SCENES.get(s, {}).get("mode") != "client" for s in scenes
     ):
-        sys.exit("usage: legacy.py voxel|lifters ...")
+        sys.exit("usage: legacy.py planet|lifters ...")
     rig = load_rig()
     failures = 0
     for scene in scenes:

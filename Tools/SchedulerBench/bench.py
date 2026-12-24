@@ -11,8 +11,8 @@ PERFORMANCE_SCHEDULER_WORKERS, on top of the client and server rig of Tools/JitP
                                                              # a run made by hand (Windows)
     python3 bench.py selftest
 
-Scenes (SCENES below): voxel, lifters, join on a client, server-lifters, server-conveyor on one
-server, cohost on eight servers at once. Clients need httpx (uv run --no-project --with httpx).
+Scenes (SCENES below): voxel (asteroids), planet, lifters, join on a client, server-lifters, server-conveyor on one
+server, cohost and cohost-lifters on eight servers at once. Clients need httpx (uv run --no-project --with httpx).
 
 Arms: game-a and game-b are the game's own counts, the same setting measured twice; the
 difference between them is the noise. The others are computed from the number of processors.
@@ -75,6 +75,16 @@ STOPS = [
         (0, 40, 40), (-40, 40, 40), (-40, 0, 40), (-40, -40, 0),
     )  # fmt: skip
 ]
+# Eight places on the EarthLike planet of the planet world, 47 km or more apart
+PLANET = (160_000, 0, 0)
+PLANET_STOPS = [
+    tuple(round(c + 62_000 * d / math.sqrt(x * x + y * y + z * z)) for c, d in zip(PLANET, (x, y, z)))
+    for x, y, z in (
+        (-1, 0, 0), (-1, 1, 0), (0, 1, 0), (0, 1, 1),
+        (0, 0, 1), (1, 0, 1), (1, 0, 0), (1, -1, 0),
+    )  # fmt: skip
+]
+TOURS = {"voxel": STOPS, "planet": PLANET_STOPS}
 WARMUP = 60  # seconds after the world is ready that no metric uses
 STOP_SECONDS = 20
 
@@ -87,6 +97,13 @@ SCENES = {
     "voxel": {
         "mode": "client", "world": "asteroids", "ram": 6,
         "seconds": WARMUP + STOP_SECONDS * len(STOPS) + 5,
+        "metrics": {"backlog_s": (0.15, 0.5), **FRAME, **P99, **DRAW},
+    },
+    "planet": {
+        "mode": "client",
+        "world": "planet",
+        "ram": 7,
+        "seconds": WARMUP + STOP_SECONDS * len(PLANET_STOPS) + 5,
         "metrics": {"backlog_s": (0.15, 0.5), **FRAME, **P99, **DRAW},
     },
     "lifters": {
@@ -108,6 +125,12 @@ SCENES = {
     # As many servers as the live cluster has nodes, with its Havok setting (4 workers each)
     "cohost": {
         "mode": "server", "world": "conveyor", "ram": 5, "seconds": WARMUP + 240, "servers": 8,
+        "options": ["HavokThreadCountMode=Manual", "HavokThreadCount=4"],
+        "metrics": {**FRAME, **P99, **LOAD},
+    },
+    # The same with servers that need more CPU than the machine has
+    "cohost-lifters": {
+        "mode": "server", "world": "lifters", "ram": 5, "seconds": WARMUP + 240, "servers": 8,
         "options": ["HavokThreadCountMode=Manual", "HavokThreadCount=4"],
         "metrics": {**FRAME, **P99, **LOAD},
     },
@@ -144,7 +167,7 @@ def arms(scene: str, processors: int) -> dict[str, list[int] | None]:
         "wide": [wide, wide, low],
         "game-b": None,
     }
-    if scene == "cohost":
+    if scene.startswith("cohost"):
         # Eight servers fight over the processors already; look the other way
         result = {"game-a": None, "legacy": legacy, "narrow": [2, 2, 2], "game-b": None}
     return result
@@ -301,8 +324,10 @@ def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
         env.pop(OPTION, None)
         if counts:
             env[OPTION] = ",".join(map(str, counts))
-        if scene == "voxel":
-            env["SCHED_PROBE_STOPS"] = ";".join(" ".join(map(str, s)) for s in STOPS)
+        if scene in TOURS:
+            env["SCHED_PROBE_STOPS"] = ";".join(
+                " ".join(map(str, s)) for s in TOURS[scene]
+            )
             env["SCHED_PROBE_FIRST_STOP"] = str(WARMUP)
             env["SCHED_PROBE_STOP_SECONDS"] = str(STOP_SECONDS)
         command = [
@@ -348,7 +373,7 @@ def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
         found = workers(inside[0][2])
         if found != expect:
             raise ValueError(f"workers {found} instead of {expect}")
-        metrics = probe_metrics(keep, begin - epoch, end - epoch, scene == "voxel")
+        metrics = probe_metrics(keep, begin - epoch, end - epoch, scene in TOURS)
         (first, _, before, idle), (last, rss, after, busy) = inside[0], inside[-1]
         used = lambda name: (
             after.get(name, (0, 0.0))[1] - before.get(name, (0, 0.0))[1]
@@ -681,6 +706,43 @@ WORLD_SETTINGS = {
 }
 
 
+def add_planet_world(worlds: Path) -> None:
+    """The empty world plus the EarthLike planet of the game's Earth Planet world"""
+    source = CONTENT / "CustomWorlds/Earth Planet/PC"
+    target = worlds / "planet"
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(worlds / "asteroids", target)
+    (target / "SANDBOX_0_0_0_.sbsB5").unlink(missing_ok=True)
+    text = (source / "SANDBOX_0_0_0_.sbs").read_text(encoding="utf-8")
+    entity = next(
+        e
+        for e in re.findall(
+            r"<MyObjectBuilder_EntityBase [^>]*MyObjectBuilder_Planet.*?</MyObjectBuilder_EntityBase>",
+            text,
+            re.S,
+        )
+        if "<PlanetGenerator>EarthLike<" in e
+    )
+    # The entity's position is the corner of its voxel storage, 131072 m from the center
+    x, y, z = (c - 131072 for c in PLANET)
+    entity = re.sub(
+        r"<Position [^>]*/>", f'<Position x="{x}" y="{y}" z="{z}" />', entity, count=1
+    )
+    storage = re.search(r"<StorageName>([^<]+)", entity)[1]
+    shutil.copy(source / f"{storage}.vx2", target)
+    sector = target / "SANDBOX_0_0_0_.sbs"
+    text = sector.read_text(encoding="utf-8")
+    if "<SectorObjects />" in text:
+        text = text.replace(
+            "<SectorObjects />", f"<SectorObjects>{entity}</SectorObjects>"
+        )
+    else:
+        text = text.replace("</SectorObjects>", entity + "</SectorObjects>")
+    assert entity in text
+    sector.write_text(text, encoding="utf-8")
+    print(target)
+
+
 def prepare(args) -> int:
     sources = {
         "asteroids": CONTENT / "CustomWorlds/Empty World",
@@ -702,6 +764,8 @@ def prepare(args) -> int:
                 )
             (target / file).write_text(text, encoding="utf-8")
         print(target)
+    if (CONTENT / "CustomWorlds").exists():
+        add_planet_world(bench_dir() / "worlds")
     return 0
 
 
@@ -714,7 +778,7 @@ def add(args) -> int:
         print(f"FAIL workers {found} instead of {expect}")
         return 1
     seconds = SCENES[args.scene]["seconds"]
-    metrics = probe_metrics(args.probe, WARMUP, seconds, args.scene == "voxel")
+    metrics = probe_metrics(args.probe, WARMUP, seconds, args.scene in TOURS)
     result = run_file(args.scene, args.arm, args.block)
     result.parent.mkdir(parents=True, exist_ok=True)
     run = {"scene": args.scene, "arm": args.arm, "workers": found, "metrics": metrics}

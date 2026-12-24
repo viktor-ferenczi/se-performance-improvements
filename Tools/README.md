@@ -243,14 +243,14 @@ variable; without it the game's own counts stay.
 - `probe-plugin` is a source-only plugin (Id `sched-probe`) that runs next to `jit-probe` and
   records the world's load time, every update with the parallel entity updates and the voxel jobs
   still waiting, and the CPU time of every rendered frame. It also teleports the player from one
-  asteroid field to the next.
-- `bench.py` runs the scenes with `JitProfile/rig.py` on Linux: `voxel`, `lifters` and `join` on
+  place to the next, asteroid fields or the surface of a planet.
+- `bench.py` runs the scenes with `JitProfile/rig.py` on Linux: `voxel` (asteroids), `planet`, `lifters` and `join` on
   a client, `server-lifters` and `server-conveyor` on one server, `cohost` on eight servers at
   once. Each block runs every worker count once, the game's own twice to show the noise, in a
   changing order. A run counts only if the scheduler's threads in `/proc` match its worker counts.
   `summary` prints a table and a verdict per scene; the limits for a verdict are in `SCENES` and
   `compare`. The docstring has the commands.
-- `legacy.py` runs `voxel` and `lifters` on Pulsar Legacy on Windows.
+- `legacy.py` runs `planet` and `lifters` on Pulsar Legacy on Windows.
 
 ```bash
 python3 Tools/SchedulerBench/bench.py prepare --lifters <world dir> --conveyor <world dir>

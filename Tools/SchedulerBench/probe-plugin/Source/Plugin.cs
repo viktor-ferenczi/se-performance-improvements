@@ -24,7 +24,8 @@ namespace SchedProbe;
 //               voxel batches running at its end, the tour stop
 //   render.tsv  per frame: the CPU time of MyRenderThread.Draw (client with rendering only)
 // SCHED_PROBE_STOPS="x y z;x y z" teleports the player there one after another, every
-// SCHED_PROBE_STOP_SECONDS from SCHED_PROBE_FIRST_STOP seconds after the world is ready.
+// SCHED_PROBE_STOP_SECONDS from SCHED_PROBE_FIRST_STOP seconds after the world is ready. Stops
+// near a planet are put 50 m above its surface.
 public class Plugin : IPlugin
 {
     public void Init(object gameInstance)
@@ -96,6 +97,19 @@ public static class Probe
         lines.Clear();
     }
 
+    // A stop close to a planet moves to 50 m above its surface
+    private static Vector3D AboveSurface(Vector3D position)
+    {
+        var planet = MyGamePruningStructure.GetClosestPlanet(position);
+        if (planet == null)
+            return position;
+        var center = planet.PositionComp.WorldAABB.Center;
+        if (Vector3D.Distance(position, center) > planet.MaximumRadius * 1.1)
+            return position;
+        return planet.GetClosestSurfacePointGlobal(ref position)
+            + Vector3D.Normalize(position - center) * 50;
+    }
+
     public static void Tick(long start)
     {
         var end = Stopwatch.GetTimestamp();
@@ -135,7 +149,7 @@ public static class Probe
             if (player?.Character == null || player.Character.IsDead)
                 Log($"stop {stop} skipped, the player has no character");
             else
-                MyMultiplayer.TeleportControlledEntity(Stops[stop]);
+                MyMultiplayer.TeleportControlledEntity(AboveSurface(Stops[stop]));
             stop++;
             Log(FormattableString.Invariant($"stop {stop} at {t:F1} s"));
         }
