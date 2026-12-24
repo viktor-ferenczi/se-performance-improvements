@@ -1,7 +1,7 @@
 """SE-3031: the client scenes of bench.py on Pulsar Legacy (.NET Framework), on Windows.
 
     set BENCH_DIR=C:\\ws\\tmp\\SE-3031
-    uv run --no-project --with httpx python Tools/SchedulerBench/legacy.py voxel lifters
+    uv run --no-project --with httpx python Tools/SchedulerBench/legacy.py planet lifters
 
 Legacy has the Performance branch with the prototype, Remote, JitProbe.xml and SchedProbe.xml
 registered as dev folders and enabled. BENCH_DIR/worlds has the worlds of `bench.py prepare`.
