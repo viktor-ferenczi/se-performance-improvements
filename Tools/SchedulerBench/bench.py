@@ -491,21 +491,25 @@ def wait_until_quiet(seconds: int) -> None:
 def measure(command: list[str], mode: str) -> int | None:
     """Runs one measurement; None when it gave way to another test"""
     process = subprocess.Popen(command)
-    while process.poll() is None:
-        others = other_tests() + (waiting() if mode == "now" else [])
-        if others:
-            print(
-                f"{time.strftime('%H:%M')} stopping for {', '.join(others[:3])}",
-                flush=True,
-            )
+    try:
+        while process.poll() is None:
+            others = other_tests() + (waiting() if mode == "now" else [])
+            if others:
+                print(
+                    f"{time.strftime('%H:%M')} stopping for {', '.join(others[:3])}",
+                    flush=True,
+                )
+                return None
+            time.sleep(2)
+        return process.returncode
+    finally:
+        # Also when the series itself is stopped
+        if process.poll() is None:
             process.terminate()
             try:
                 process.wait(300)
             except subprocess.TimeoutExpired:
                 process.kill()
-            return None
-        time.sleep(2)
-    return process.returncode
 
 
 def queued(command: list[str], name: str, ram: int) -> int:
