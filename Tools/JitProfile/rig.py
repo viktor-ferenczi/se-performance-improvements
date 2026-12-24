@@ -63,7 +63,7 @@ world, and httpx (uv run --no-project --with httpx python3 rig.py client ...). B
 game's Bin64 on hosts where Pulsar can't find it. MAGNETAR, DS64 and DS_CFG pick the Magnetar
 install, the Dedicated Server and the SpaceEngineers-Dedicated.cfg template; PULSAR the Pulsar
 install the client instance is cloned from. Nothing in them is written. CLIENT_QUALITY sets
-the client's graphics preset (default minimal).
+the client's graphics preset (default minimal), CLIENT_MAX_FPS its frame rate limit.
 Slot rules: testing/parallel-test-work/README.md in the workspace.
 """
 
@@ -430,6 +430,8 @@ class Client:
         ]  # fmt: skip
         if not self.render:
             launch.append("--no-render")
+        elif "CLIENT_MAX_FPS" in os.environ:
+            launch += ["--max-fps", os.environ["CLIENT_MAX_FPS"]]
         if self.join:
             launch += ["--connect", f"127.0.0.1:{28000 + 10 * SLOT}"]
         # Hosts without a Steam client have no libraryfolders.vdf for Pulsar to find the game in

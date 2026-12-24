@@ -292,7 +292,12 @@ def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
         data.mkdir(parents=True, exist_ok=True)
         # A client without this file starts a second, small scheduler first (PerformColdStart)
         (data / "ColdStart.txt").touch()
-        env = {**os.environ, "JIT_SLOT": slot, "CLIENT_QUALITY": "high"}
+        env = {
+            **os.environ,
+            "JIT_SLOT": slot,
+            "CLIENT_QUALITY": "high",
+            "CLIENT_MAX_FPS": "60",
+        }
         env.pop(OPTION, None)
         if counts:
             env[OPTION] = ",".join(map(str, counts))
