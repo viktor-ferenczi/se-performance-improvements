@@ -23,6 +23,11 @@ caches and is thrown away.
 Every run holds run-bench.sh's exclusive lock and gives it back at its end. `touch STOP` in the
 results folder ends the series after the current run; starting it again continues where it was.
 
+The series yields to every other test. It starts a run only after the host had none for --quiet
+seconds. With --yield now it stops its run as soon as another test starts or waits for the lock,
+and repeats that run later. With --yield after it finishes the run first, unless a test that
+ignores the lock runs beside it. --queue submits each run as a job of its own to ~/sdx-queue.
+
 Each run checks that the counts applied: it counts the scheduler's threads in /proc by name. A
 run with other counts, or a short one, fails and is not used; two failures in a row end the series.
 
@@ -37,7 +42,9 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
@@ -112,6 +119,7 @@ INFO = [
     "cores_highest",
     "cores_normal",
     "cores_lowest",
+    "cores_others",
     "rss_gib",
 ]
 GROUPS = {"Parallel Highes": 0, "Parallel Normal": 1, "Parallel Lowest": 2}
@@ -240,8 +248,37 @@ def find_game(marker: str) -> int | None:
     return None
 
 
+def host_busy() -> float:
+    """CPU seconds all processes of the machine have used"""
+    fields = [
+        int(n) for n in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:8]
+    ]
+    return (sum(fields) - fields[3] - fields[4]) / TICKS_PER_SECOND
+
+
+def watch(games: list[dict]) -> None:
+    """Samples the games' threads until their rigs end"""
+    ready = lambda game: (game["probe"] / "ready_epoch.txt").exists()
+    while any(game["rig"].poll() is None for game in games):
+        time.sleep(2)
+        busy = host_busy()
+        for game in games:
+            if not ready(game) or game["rig"].poll() is not None:
+                continue
+            game["pid"] = game["pid"] or find_game(game["marker"])
+            try:
+                rss = re.search(
+                    r"VmRSS:\s+(\d+)", Path(f"/proc/{game['pid']}/status").read_text()
+                )
+                sample = threads(game["pid"])
+                game["samples"].append((time.time(), int(rss[1]) / 2**20, sample, busy))
+            except (OSError, TypeError):
+                pass  # exiting, or not found yet
+
+
 def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
     """One run, under a lock the caller holds"""
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     spec = SCENES[scene]
     processors = len(cpu_list(cpus))
     counts = arms(scene, processors)[arm]
@@ -277,22 +314,16 @@ def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
             {"rig": rig, "marker": marker, "probe": probe, "pid": None, "samples": []}
         )
 
-    ready = lambda game: (game["probe"] / "ready_epoch.txt").exists()
-    while any(game["rig"].poll() is None for game in games):
-        time.sleep(2)
+    try:
+        watch(games)
+    finally:
+        # A stopped rig stops its own game
         for game in games:
-            if not ready(game) or game["rig"].poll() is not None:
-                continue
-            game["pid"] = game["pid"] or find_game(game["marker"])
-            try:
-                rss = re.search(
-                    r"VmRSS:\s+(\d+)", Path(f"/proc/{game['pid']}/status").read_text()
-                )
-                sample = threads(game["pid"])
-                game["samples"].append((time.time(), int(rss[1]) / 2**20, sample))
-            except (OSError, TypeError):
-                pass  # exiting, or not found yet
-
+            if game["rig"].poll() is None:
+                game["rig"].terminate()
+        for game in games:
+            game["rig"].wait()
+    ready = lambda game: (game["probe"] / "ready_epoch.txt").exists()
     epochs = []
     for game in games:
         if game["rig"].returncode != 0 or not ready(game):
@@ -313,7 +344,7 @@ def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
         if found != expect:
             raise ValueError(f"workers {found} instead of {expect}")
         metrics = probe_metrics(keep, begin - epoch, end - epoch, scene == "voxel")
-        (first, _, before), (last, rss, after) = inside[0], inside[-1]
+        (first, _, before, idle), (last, rss, after, busy) = inside[0], inside[-1]
         used = lambda name: (
             after.get(name, (0, 0.0))[1] - before.get(name, (0, 0.0))[1]
         )
@@ -321,8 +352,11 @@ def one(scene: str, arm: str, cpus: str, out: Path) -> dict:
             metrics[NAMES[group]] = used(name) / (last - first)
         metrics["cores"] = sum(used(name) for name in after) / (last - first)
         metrics["rss_gib"] = rss
+        metrics["host_cores"] = (busy - idle) / (last - first)
         results.append(metrics)
     mean = {k: statistics.fmean(r[k] for r in results) for k in results[0]}
+    # What everything else on the machine used; the rigs themselves are a part of it
+    mean["cores_others"] = mean.pop("host_cores") - sum(r["cores"] for r in results)
     return {"scene": scene, "arm": arm, "workers": expect, "metrics": mean}
 
 
@@ -347,42 +381,170 @@ def run_file(scene: str, arm: str, block: int | str) -> Path:
     return bench_dir() / "runs" / scene / f"{block}-{arm}" / "run.json"
 
 
+def own(pid: int) -> bool:
+    """Started by this series, or a game in one of its slots"""
+    owners = [
+        (HOME / f".se-test/slots/{slot}/owner").read_text().strip() for slot in SLOTS
+    ]
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace")
+        if any(f"/.se-test/{owner}-" in command for owner in owners):
+            return True
+        while pid > 1:
+            if pid == os.getpid():
+                return True
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            pid = int(stat[stat.rindex(")") + 2 :].split()[1])
+    except OSError:
+        return True  # gone already
+    return False
+
+
+def other_tests() -> list[str]:
+    """Games, model checks and queued jobs of other sessions on this host"""
+    found = []
+    for proc in Path("/proc").iterdir():
+        try:
+            if not proc.name.isdigit():
+                continue
+            name = (proc / "comm").read_text().strip()
+            game = re.match(r"(Interim|Legacy|Magnetar|Modern|SpaceEngineers)", name)
+            model = name == "java" and b"tlc2" in (proc / "cmdline").read_bytes()
+            if (game or model) and not own(int(proc.name)):
+                found.append(f"{name} {proc.name}")
+        except OSError:
+            pass
+    for folder in ("jobs", "running"):
+        for job in (HOME / "sdx-queue" / folder).glob("*.sh"):
+            if "se3031" not in job.name:
+                found.append(f"queued job {job.name}")
+    return found
+
+
+def waiting() -> list[str]:
+    """Other sessions blocked on the test lock"""
+    lock = HOME / ".se-test/locks/tests-se1.lock"
+    if not lock.exists():
+        return []
+    inode = str(lock.stat().st_ino)
+    found = []
+    for line in Path("/proc/locks").read_text().splitlines():
+        fields = line.split()
+        if (
+            fields[1] == "->"
+            and fields[6].split(":")[-1] == inode
+            and not own(int(fields[5]))
+        ):
+            found.append(f"pid {fields[5]} waits for the lock")
+    return found
+
+
+def wait_until_quiet(seconds: int) -> None:
+    since, said = time.monotonic(), None
+    while time.monotonic() - since < seconds:
+        others = other_tests() + waiting()
+        if others:
+            since = time.monotonic()
+            if said is None:
+                said = since
+                print(
+                    f"{time.strftime('%H:%M')} yielding to {', '.join(others[:3])}",
+                    flush=True,
+                )
+        if (bench_dir() / "STOP").exists():
+            return
+        time.sleep(5)
+    if said is not None:
+        print(f"{time.strftime('%H:%M')} quiet again", flush=True)
+
+
+def measure(command: list[str], mode: str) -> int | None:
+    """Runs one measurement; None when it gave way to another test"""
+    process = subprocess.Popen(command)
+    while process.poll() is None:
+        others = other_tests() + (waiting() if mode == "now" else [])
+        if others:
+            print(
+                f"{time.strftime('%H:%M')} stopping for {', '.join(others[:3])}",
+                flush=True,
+            )
+            process.terminate()
+            try:
+                process.wait(300)
+            except subprocess.TimeoutExpired:
+                process.kill()
+            return None
+        time.sleep(2)
+    return process.returncode
+
+
+def queued(command: list[str], name: str, ram: int) -> int:
+    """Runs one measurement as a job of the host's queue, after everything already in it"""
+    queue = HOME / "sdx-queue"
+    name = f"zz-se3031-{name}-{int(time.time())}"
+    keys = ("BENCH_SLOTS", "BENCH_DIR", "MAGNETAR", "DS64", "DS_CFG", "SE_WORKSPACE")
+    exports = "".join(
+        f"export {key}={shlex.quote(os.environ[key])}\n"
+        for key in keys
+        if key in os.environ
+    )
+    job = queue / f"{name}.tmp"
+    job.write_text(
+        f"#!/bin/bash\n# owner: SE-3031, one benchmark run\n# ram_gb: {ram}\n# disk_gb: 5\n"
+        f"{exports}exec {shlex.join(command)}\n"
+    )
+    job.rename(queue / "jobs" / f"{name}.sh")
+    while not (queue / "done" / f"{name}.sh").exists():
+        time.sleep(3)
+    return int((queue / "logs" / f"{name}.exit").read_text())
+
+
 def series(args) -> int:
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
     failures = 0
     for scene in args.scenes:
-        needed = SCENES[scene].get("servers", 1)
-        if len(SLOTS) < needed:
-            sys.exit(f"{scene} needs {needed} slots in BENCH_SLOTS")
+        servers = SCENES[scene].get("servers", 1)
+        if len(SLOTS) < servers:
+            sys.exit(f"{scene} needs {servers} slots in BENCH_SLOTS")
         names = list(arms(scene, len(cpu_list(args.cpus))))
         runs = [("warm", names[0])]
         runs += [(b, a) for b in range(args.blocks) for a in order(names, b)]
         for block, arm in runs:
             result = run_file(scene, arm, block)
-            if result.exists():
-                continue
-            if (bench_dir() / "STOP").exists():
-                print("STOP file found, ending the series")
-                return 2
-            result.parent.mkdir(parents=True, exist_ok=True)
-            started = time.monotonic()
-            # Under run-bench.sh: alone with this game on the machine. The guard gets one
-            # game's need here, the rig waits again for each game it starts.
-            code = subprocess.run(
-                [
+            while not result.exists():
+                wait_until_quiet(args.quiet)
+                if (bench_dir() / "STOP").exists():
+                    print("STOP file found, ending the series")
+                    return 2
+                shutil.rmtree(result.parent, ignore_errors=True)
+                result.parent.mkdir(parents=True)
+                started = time.monotonic()
+                # Under run-bench.sh: alone with this game on the machine. The guard gets one
+                # game's need here, the rig waits again for each game it starts.
+                command = [
                     str(PARALLEL / "run-bench.sh"), "se1", str(SCENES[scene]["ram"]), "--",
                     sys.executable, str(HERE / "bench.py"), "one", scene, arm,
                     "--cpus", args.cpus, "--out", str(result.parent),
-                ]
-            ).returncode  # fmt: skip
-            state = "PASS" if code == 0 and result.exists() else "FAIL"
-            print(
-                f"{state} {scene} {block}-{arm} {time.monotonic() - started:.0f} s",
-                flush=True,
-            )
-            failures = failures + 1 if state == "FAIL" else 0
-            if failures == 2:
-                print("two failures in a row, ending the series")
-                return 1
+                ]  # fmt: skip
+                if args.queue:
+                    ram = SCENES[scene]["ram"] * servers
+                    code = queued(command, f"{scene}-{block}-{arm}", ram)
+                else:
+                    code = measure(command, args.yield_)
+                if code is None:
+                    continue
+                state = "PASS" if code == 0 and result.exists() else "FAIL"
+                took = time.monotonic() - started
+                print(f"{state} {scene} {block}-{arm} {took:.0f} s", flush=True)
+                if state == "PASS":
+                    failures = 0
+                    break
+                failures += 1
+                if failures == 2:
+                    print("two failures in a row, ending the series")
+                    return 1
+            if args.first:
+                break
     return summary(args.scenes)
 
 
@@ -614,6 +776,15 @@ def main() -> int:
         if name != "summary":
             p.add_argument("--cpus", required=name == "series", default="0-15")
             p.add_argument("--blocks", type=int, default=5)
+        if name == "series":
+            p.add_argument(
+                "--yield", dest="yield_", choices=["now", "after"], default="now"
+            )
+            p.add_argument("--quiet", type=int, default=300)
+            p.add_argument("--queue", action="store_true")
+            p.add_argument(
+                "--first", action="store_true", help="only the warm-up of each scene"
+            )
     p = sub.add_parser("one")
     p.add_argument("scene", choices=SCENES)
     p.add_argument("arm")

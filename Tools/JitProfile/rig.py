@@ -423,7 +423,7 @@ class Client:
 
     def command(self) -> list[str]:
         launch = [
-            str(self.pulsar / "Interim.bin"),
+            str(PARALLEL / "no-steam-home.sh"), "--", str(self.pulsar / "Interim.bin"),
             "-multiInstance", "-lazySteam", "-noprompt", "-noupdate", "-nosplash", "-stablelogs", "-sources",
             "--no-steam", "-appdata", str(self.appdata), "--quality", QUALITY, "--resolution", "640x480",
             "--no-audio", "--headless", "--client-id", str(76561199500010000 + 10 * SLOT),
