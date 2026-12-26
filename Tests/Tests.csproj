@@ -49,6 +49,7 @@
     <Compile Include="..\Shared\Tools\PlayerQuota.cs" Link="Shared\Tools\PlayerQuota.cs" />
     <Compile Include="..\Shared\Tools\WorkerPool.cs" Link="Shared\Tools\WorkerPool.cs" />
     <Compile Include="..\Shared\Patches\Entities\InitGate.cs" Link="Shared\Patches\InitGate.cs" />
+    <Compile Include="..\Shared\Patches\Entities\GridBatches.cs" Link="Shared\Patches\GridBatches.cs" />
     <Compile Include="..\Shared\Patches\ScriptRunner\ScriptEligibility.cs" Link="Shared\Patches\ScriptEligibility.cs" />
     <Compile Include="..\Shared\Patches\ScriptRunner\ScriptPolicy.cs" Link="Shared\Patches\ScriptPolicy.cs" />
     <Compile Include="..\Shared\Patches\ScriptRunner\ScriptPolicyTable.cs" Link="Shared\Patches\ScriptPolicyTable.cs" />

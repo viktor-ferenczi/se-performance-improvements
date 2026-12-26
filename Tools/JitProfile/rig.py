@@ -772,6 +772,7 @@ def grid_add_env(args) -> dict[str, str]:
         "JIT_PROBE_CLONE": str(args.clone),
         "JIT_PROBE_CLONE_REPEAT": str(args.clone_repeat),
         "JIT_PROBE_CLONE_PATH": args.clone_path,
+        "JIT_PROBE_GROUP": "1" if args.group else "0",
     }
 
 
@@ -800,6 +801,7 @@ def main():
     ap.add_argument("--clone", type=int, default=0)
     ap.add_argument("--clone-repeat", type=int, default=3)
     ap.add_argument("--clone-path", choices=["parallel", "sync"], default="parallel")
+    ap.add_argument("--group", action="store_true")
     args = ap.parse_args()
 
     # The cleanup in the finally block below runs on SIGTERM too
@@ -940,6 +942,8 @@ def main():
             text=True,
         )
         print(report.stdout or report.stderr)
+    if args.group and "group: PASS" not in probe_log(target):
+        return 1
     return 0 if result == "finished" else 1
 
 

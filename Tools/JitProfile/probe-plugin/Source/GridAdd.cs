@@ -7,7 +7,9 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using HarmonyLib;
+using Sandbox.Common.ObjectBuilders;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.World;
 using VRage;
 using VRage.Game;
@@ -509,5 +511,105 @@ public static class Clones
     {
         Probe.Flush();
         File.AppendAllText(Path.Combine(Probe.Dir, "arrivals.tsv"), line);
+    }
+}
+
+// JIT_PROBE_GROUP=1 (rig.py --group) adds one group of grids through
+// MyEntities.CreateFromObjectBuilderParallel, all requested in the same tick: a station with
+// rotor bases, a large grid that takes many ticks to build, then the rotor heads. Every base must
+// hold its head afterwards (SE-3213): a base that enters the world before its head forgets it.
+public static class GroupLinks
+{
+    private const int Rotors = 10;
+    private const int LargeBlocks = 6000;
+    private static readonly bool Enabled =
+        Environment.GetEnvironmentVariable("JIT_PROBE_GROUP") == "1";
+
+    private static readonly HashSet<int> Frames = new();
+    private static List<long> bases;
+    private static double checkAt;
+
+    public static void Update(int frame, double t)
+    {
+        if (!Enabled || t < 5)
+            return;
+        if (bases == null)
+        {
+            Spawn();
+            checkAt = t + 15;
+        }
+        else if (t >= checkAt)
+        {
+            checkAt = double.PositiveInfinity;
+            var attached = bases.Count(id =>
+                MyEntities.TryGetEntityById(id, out MyMechanicalConnectionBlockBase b)
+                && b.TopBlock != null
+            );
+            var result = attached == Rotors && Frames.Count == 1 ? "PASS" : "FAIL";
+            Probe.Log(
+                $"group: {result}, {attached} of {Rotors} heads attached, grids entered in {Frames.Count} ticks"
+            );
+        }
+    }
+
+    private static void Spawn()
+    {
+        var station = Grid(new Vector3D(150000, 150000, 150000));
+        var large = Grid(new Vector3D(150000, 150300, 150000));
+        for (var i = 0; i < LargeBlocks; i++)
+            large.CubeBlocks.Add(
+                Block<MyObjectBuilder_CubeBlock>(
+                    "LargeBlockArmorSlope",
+                    new Vector3I(i % 20, i / 20 % 20, i / 400)
+                )
+            );
+        var grids = new List<MyObjectBuilder_EntityBase> { station, large };
+        for (var i = 0; i < Rotors; i++)
+        {
+            station.CubeBlocks.Add(
+                Block<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock", new Vector3I(i, 0, 0))
+            );
+            var head = Block<MyObjectBuilder_MotorRotor>("LargeRotor", Vector3I.Zero);
+            // A rotor base is two cells tall, its head sits on top
+            var stator = Block<MyObjectBuilder_MotorStator>("LargeStator", new Vector3I(i, 1, 0));
+            stator.TopBlockId = head.EntityId;
+            station.CubeBlocks.Add(stator);
+            var top = Grid(new Vector3D(150000 + 2.5 * i, 150000 + 2.5 * 3, 150000));
+            top.IsStatic = false;
+            top.CubeBlocks.Add(head);
+            grids.Add(top);
+        }
+        bases = station
+            .CubeBlocks.OfType<MyObjectBuilder_MotorStator>()
+            .Select(b => b.EntityId)
+            .ToList();
+        foreach (var grid in grids)
+            MyEntities.CreateFromObjectBuilderParallel(
+                grid,
+                addToScene: true,
+                completionCallback: _ => Frames.Add(Probe.Frame)
+            );
+    }
+
+    private static MyObjectBuilder_CubeGrid Grid(Vector3D position)
+    {
+        var grid = MyObjectBuilderSerializer.CreateNewObject<MyObjectBuilder_CubeGrid>();
+        grid.EntityId = MyEntityIdentifier.AllocateId();
+        grid.GridSizeEnum = MyCubeSize.Large;
+        grid.IsStatic = true;
+        grid.PersistentFlags = MyPersistentEntityFlags2.InScene;
+        grid.PositionAndOrientation = new MyPositionAndOrientation(
+            MatrixD.CreateTranslation(position)
+        );
+        return grid;
+    }
+
+    private static T Block<T>(string subtype, Vector3I min)
+        where T : MyObjectBuilder_CubeBlock, new()
+    {
+        var block = MyObjectBuilderSerializer.CreateNewObject<T>(subtype);
+        block.EntityId = MyEntityIdentifier.AllocateId();
+        block.Min = min;
+        return block;
     }
 }
