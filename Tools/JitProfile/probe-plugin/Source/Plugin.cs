@@ -258,6 +258,7 @@ public static class Probe
             var t = (end - readyAt) * TickUs / 1e6;
             Arrivals.Update(frame, t);
             Clones.Update(frame, t);
+            GroupLinks.Update(frame, t);
             if (frame > 0)
                 Phases.EndTick(frame, t);
         }

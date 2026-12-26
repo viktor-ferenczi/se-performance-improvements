@@ -122,6 +122,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Jit\MethodPrecompiler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Jit\GridPrecompiler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\BackgroundGridInit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\GridBatches.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\InitGate.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MySandboxGamePatchForVoxelPreload.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MyStorageBasePatchForVoxelPreload.cs" />

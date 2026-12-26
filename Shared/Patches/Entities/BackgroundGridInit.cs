@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using HarmonyLib;
@@ -7,6 +8,7 @@ using Havok;
 using Sandbox;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.World;
 using Shared.Config;
 using Shared.Logging;
 using Shared.Plugin;
@@ -43,6 +45,13 @@ namespace Shared.Patches.Entities
     // with the parallel update and wait for itself. One thread also means one grid init at a
     // time, while vanilla runs several at once next to each other: mods keep static state in
     // block inits that assumes one builder (found by the cluster's staged import, SE-1313).
+    //
+    // Grids created together enter the world together, as in vanilla, where the wait finished
+    // all of them in the same tick. A rotor, hinge or piston base whose head isn't in the world
+    // yet in its first update forgets the head for good (SE-3213): the subgrid came loose, and
+    // Multigrid Projector then built a second head next to it. The grids requested before the
+    // game thread next runs its invoke queue make up one batch, and the whole batch is added
+    // once its last grid is built.
     [HarmonyPatch]
     [SuppressMessage("ReSharper", "InconsistentNaming")]
     [SuppressMessage("ReSharper", "UnusedMember.Local")]
@@ -60,8 +69,14 @@ namespace Shared.Patches.Entities
                 AccessTools.Field(typeof(MyEntities), "m_outstandingEntityInitWork")
             );
 
-        private static readonly BlockingCollection<MyEntities.InitEntityData> Queue =
-            new BlockingCollection<MyEntities.InitEntityData>();
+        private static readonly BlockingCollection<List<MyEntities.InitEntityData>> Queue =
+            new BlockingCollection<List<MyEntities.InitEntityData>>();
+
+        private static readonly GridBatches<MyEntities.InitEntityData> Batches =
+            new GridBatches<MyEntities.InitEntityData>(
+                call => MySandboxGame.Static.Invoke(call, "BackgroundGridInit"),
+                QueueBatch
+            );
 
         private static Thread builder;
 
@@ -76,13 +91,19 @@ namespace Shared.Patches.Entities
                 return true;
 
             Interlocked.Decrement(ref OutstandingInitWork());
+            Batches.Add(initData, MySession.Static);
+            return false;
+        }
+
+        // Game thread
+        private static void QueueBatch(List<MyEntities.InitEntityData> grids)
+        {
             if (builder == null)
             {
                 builder = new Thread(Build) { Name = "Grid builder", IsBackground = true };
                 builder.Start();
             }
-            Queue.Add(initData);
-            return false;
+            Queue.Add(grids);
         }
 
         // Called right before each parallel update, which then waits for the vanilla inits
@@ -116,26 +137,34 @@ namespace Shared.Patches.Entities
         private static void Build()
         {
             HkBaseSystem.InitThread(Thread.CurrentThread.Name);
-            foreach (var initData in Queue.GetConsumingEnumerable())
+            foreach (var grids in Queue.GetConsumingEnumerable())
             {
-                InitGate.Enter();
-                try
-                {
-                    // As MyEntities.KickoffInitWorker does it on a parallel task
-                    if (initData.CallInitEntity().Success)
-                        MySandboxGame.Static.Invoke(
-                            initData.OnEntityInitialized,
-                            "BackgroundGridInit"
-                        );
-                }
-                catch (Exception e)
-                {
-                    Log.Error(e, "Grid init failed on the grid builder thread");
-                }
-                finally
-                {
-                    InitGate.Exit();
-                }
+                grids.RemoveAll(initData => !InitGrid(initData));
+                if (grids.Count == 0)
+                    continue;
+                MySandboxGame.Static.Invoke(
+                    () => grids.ForEach(initData => initData.OnEntityInitialized()),
+                    "BackgroundGridInit"
+                );
+            }
+        }
+
+        // As MyEntities.KickoffInitWorker does it on a parallel task
+        private static bool InitGrid(MyEntities.InitEntityData initData)
+        {
+            InitGate.Enter();
+            try
+            {
+                return initData.CallInitEntity().Success;
+            }
+            catch (Exception e)
+            {
+                Log.Error(e, "Grid init failed on the grid builder thread");
+                return false;
+            }
+            finally
+            {
+                InitGate.Exit();
             }
         }
     }
