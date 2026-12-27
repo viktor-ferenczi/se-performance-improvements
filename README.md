@@ -29,6 +29,8 @@ the code that implements them is organized.
 
 **World loading**
 - Cache compiled mods and in-game (PB) scripts
+- Read the script files of mods on several threads (client on .NET 10 only)
+- Load the character animations on several threads when joining the first server (client on .NET 10 only)
 - Decode planet maps and PNG textures with a newer ImageSharp
 - Skip the preloading of the vanilla asteroid voxels on game start
 - Parse worlds, blueprints and definitions from XML several times faster
@@ -165,6 +167,7 @@ see (LCD surface visibility, functional blocks in projected grids), and enables 
 ### Developers
 - SpaceGT: client side Pulsar
 - Avaness: client side Plugin Loader (legacy)
+- Fabi_137: parallel loading of mod scripts and animations, from the SE Join Loader plugin
 - mkaito: testing and design discussions
 - zznty: contributed patches
 

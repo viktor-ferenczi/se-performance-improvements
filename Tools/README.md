@@ -526,3 +526,26 @@ patches.
 PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py client --with ~/ws/se/se1/plugins/bugfixes:BugfixesClient.xml:bugfixes
 PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py server --with ~/ws/se/se1/plugins/bugfixes:BugfixesServer.xml:bugfixes
 ```
+
+## JoinLoad
+
+Times one client joining several servers in one session (SE-3264). `rig.py` runs three Magnetar
+servers of its own, with a script heavy mod list, a definition heavy one and no mods, and a Steam
+client with this checkout and `probe-plugin`, which joins on command and times the loading steps.
+It compares the definitions, scripts, script texts and animations that got loaded, and also
+leaves in the middle of a join and kills a server while the client is loading.
+
+```bash
+export JOINLOAD_SLOT=<slot> JOINLOAD_HOST=<LAN address> JOINLOAD_PULSAR=<Pulsar folder to copy>
+export JOINLOAD_MAGNETAR=<Magnetar install> JOINLOAD_SEED=<Magnetar config folder to copy>
+python3 Tools/JoinLoad/rig.py setup && python3 Tools/JoinLoad/rig.py servers start
+python3 Tools/JoinLoad/rig.py client start
+python3 Tools/JoinLoad/rig.py joins A B C --off --cold    # --off: without the new options
+python3 Tools/JoinLoad/rig.py joins A B C --cold          # --cold: files out of the page cache
+python3 Tools/JoinLoad/rig.py failures
+python3 Tools/JoinLoad/rig.py report                      # fails if the loaded content differs
+```
+
+With `JOINLOAD_OFFLINE=1` one client without Steam loads worlds with the same mods, copied to
+`<root>/client-data/Mods/<id>.sbm`, which works under `run-bench.sh` for exclusive timings.
+`JOINLOAD_REMOTE` is then a checkout of the Remote plugin, for its `--no-steam` option.

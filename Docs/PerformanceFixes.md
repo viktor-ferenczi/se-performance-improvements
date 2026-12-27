@@ -120,6 +120,54 @@ folder even when the compilation caches are shared.
 
 [Support ticket](https://support.keenswh.com/spaceengineers/pc/topic/23906-performance-cache-compiled-mods-and-in-game-scripts)
 
+## Reading mod scripts and animations on several threads
+
+*Contributed by Fabi_137 (SE Join Loader).*
+
+Client only, .NET 10 only (not tested on .NET Framework). Two steps of joining a server read many
+small files one after the other on the game thread. Each has its own switch, on by default.
+
+**Read mod scripts in parallel** (`ReadModScriptsInParallel`). `MyScriptManager.Compile` reads
+every script file of a mod and adapts its text to API changes, even when the compiled mod comes
+from the cache, because the cache key is made from the text. The patch runs the game's own function
+for each file on several threads and keeps the order of the files, so the compiler and the cache
+get the same input. Loading an offline world with mods goes through the same method.
+
+**Load animations in parallel** (`LoadAnimationsInParallel`). `MySession.PreloadAnimations` loads
+every character animation while joining a server. The models stay in the game's cache afterwards,
+so this helps the first join after each game start only. `MyModels` and `MyModel` have locks for
+this, and the game already fills that cache from several threads in `MyCharacter.Preload`.
+
+Medians on Linux with NVMe disks. Cold means the files were put out of the page cache first. The
+first four rows are offline loads on an otherwise idle 24-thread host (5 runs per cell, 7 for the
+animations: 4 cold and 3 warm). The last three are real joins on a host that was in use, so take
+them as indicative (3 runs off, 6 on, 3 for the first join).
+
+| Step | Off | On |
+| --- | --- | --- |
+| Scripts of 11 script heavy mods (4326 files), cold | 414 ms | 150 ms |
+| The same, warm | 154 ms | 147 ms |
+| Animations (894 loaded), cold | 760 ms | 457 ms |
+| Animations, warm | 585 ms | 459 ms |
+| Scripts of the 11 mods while joining, cold | 1109 ms | 196 ms |
+| Scripts of 11 definition heavy mods while joining, cold | 218 ms | 50 ms |
+| Whole first join after a game start with the 11 script heavy mods, cold | 18.0 s | 16.7 s |
+
+That is about 7% of the first join on Linux. Later joins took 12 to 14 s with and without the
+patches when the files were in memory already. The gain grows with the time it takes to open a
+file. The author measured about 9 ms per file on a cold Windows machine with a virus scanner, and
+2.97 s instead of 24.65 s for the scripts of one server. We have not measured Windows.
+`Tools/JoinLoad` has the rig.
+
+SE Join Loader has three more parts, which are left out:
+
+- Skipping forced garbage collections: [GC.Collect calls](#gccollect-calls) covers them already.
+- Reading definition files ahead: the game reads them on several threads already, and the author
+  measured no gain either.
+- Reading the last server's files in the background from the main menu: no gain on Linux. Reading
+  all the files took 0.1 to 0.4 s, and joins after it were as long as without it (7.50 s and 7.40 s,
+  6.99 s and 6.90 s). It might help on Windows with a virus scanner.
+
 ## MySafeZone caching and optimizations
 
 ### Caching the result of MySafeZone.IsSafe
