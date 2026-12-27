@@ -369,6 +369,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Reduces memory allocations in IMyStorageExtensions.GetMaterialAt
     bool FixVoxel { get; set; }
 
+    // Compress planets off the game thread when sending them to clients (needs restart)
+    bool FixVoxelStream { get; set; }
+
     // Ore detectors read only the voxel cells within their range, not the whole bounding box in
     // overlapping quarters (SE-1607)
     bool FixOreDetector { get; set; }

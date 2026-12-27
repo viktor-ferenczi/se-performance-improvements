@@ -325,7 +325,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
-        "Compress planets off the game thread when sending them to clients, fewer memory allocations in voxel material lookups",
+        "Reduce memory allocations in IMyStorageExtensions.GetMaterialAt",
         Parent = "simulation"
     )]
     public bool FixVoxel
@@ -333,6 +333,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [BoolOption(
+        "Compress planets off the game thread when sending them to clients (needs restart)",
+        Parent = "simulation"
+    )]
+    public bool FixVoxelStream
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
 
     [BoolOption(
         "Ore detectors read only the voxels within their range, instead of the whole box around it",

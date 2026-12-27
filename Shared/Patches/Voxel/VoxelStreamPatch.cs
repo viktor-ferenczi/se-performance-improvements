@@ -22,7 +22,7 @@ internal static class VoxelStreamPatch
     [ThreadStatic]
     private static VoxelSnapshot pending;
 
-    private static bool Prepare() => Common.Config is { Enabled: true, FixVoxel: true };
+    private static bool Prepare() => Common.Config is { Enabled: true, FixVoxelStream: true };
 
     [HarmonyTranspiler]
     [EnsureCode("4d26650f")]

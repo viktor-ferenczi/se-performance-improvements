@@ -56,7 +56,7 @@ the code that implements them is organized.
 - Linear instead of quadratic refresh of turret target groups
 - Refresh radio antennas' broadcaster and receiver sets only when something in range changed
 
-- Sending an edited planet to a player compresses the planet in the background, for a much shorter freeze (dedicated servers and hosted multiplayer games)
+- Sending an edited planet to a player compresses the planet in the background, for a much shorter freeze (hosted multiplayer games; dedicated servers have it off by default, `FixVoxelStream`)
 - Players arriving at a large base: the server no longer keeps going over the state of the blocks they are still loading (dedicated servers and hosted multiplayer games)
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits

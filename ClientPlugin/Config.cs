@@ -291,9 +291,19 @@ public class Config : IPluginConfig
 
     [Checkbox(
         label: "Fix voxel performance",
-        description: "Compresses planets off the game thread when sending them to clients, fewer memory allocations in voxel material lookups"
+        description: "Reduces memory allocations in IMyStorageExtensions.GetMaterialAt"
     )]
     public bool FixVoxel
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Send planets without a long freeze",
+        description: "Compresses edited planets in the background when sending them to players joining your multiplayer game. Needs a restart."
+    )]
+    public bool FixVoxelStream
     {
         get;
         set => SetField(ref field, value);
