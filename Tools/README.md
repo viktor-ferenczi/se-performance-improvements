@@ -526,3 +526,12 @@ patches.
 PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py client --with ~/ws/se/se1/plugins/bugfixes:BugfixesClient.xml:bugfixes
 PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py server --with ~/ws/se/se1/plugins/bugfixes:BugfixesServer.xml:bugfixes
 ```
+
+## VoxelStream
+
+Times what sending a planet to a client costs the game thread (`FixVoxel`, SE-3273). The probe
+plugin calls the game's own `MyVoxelReplicable.Serialize` on every planet of the world: with
+nothing cached, cached, after an edit, and with an edit while the packet is being made. It checks
+that the packet holds the voxels as they were at the call and that the storage's cache is
+current, then writes a PASS or FAIL line per step to `voxel_stream.log`. Load it as a dev folder
+plugin next to Performance on a server with an edited planet.

@@ -61,6 +61,9 @@
     <!-- Compared with the game's MyPathFindingSystem, so it needs the game's VRage.Library.dll -->
     <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
     <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
+    <Compile Include="..\Shared\Patches\Voxel\VoxelSnapshot.cs" Link="Shared\Patches\VoxelSnapshot.cs" />
+    <Reference Include="VRage" HintPath="$(Bin64Dir)VRage.dll" />
+    <Reference Include="VRage.Game" HintPath="$(Bin64Dir)VRage.Game.dll" />
     <Reference Include="VRage.Math" HintPath="$(Bin64Dir)VRage.Math.dll" />
     <Compile Include="..\Shared\Patches\Physics\PlanetClusterBounds.cs" Link="Shared\Patches\Physics\PlanetClusterBounds.cs" />
     <Compile Include="..\Shared\Patches\Physics\PlanetTerrainEdits.cs" Link="Shared\Patches\Physics\PlanetTerrainEdits.cs" />

@@ -291,7 +291,7 @@ public class Config : IPluginConfig
 
     [Checkbox(
         label: "Fix voxel performance",
-        description: "Reduces memory allocations in IMyStorageExtensions.GetMaterialAt"
+        description: "Compresses planets off the game thread when sending them to clients, fewer memory allocations in voxel material lookups"
     )]
     public bool FixVoxel
     {

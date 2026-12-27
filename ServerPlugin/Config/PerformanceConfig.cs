@@ -325,7 +325,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
-        "Reduce memory allocations in IMyStorageExtensions.GetMaterialAt",
+        "Compress planets off the game thread when sending them to clients, fewer memory allocations in voxel material lookups",
         Parent = "simulation"
     )]
     public bool FixVoxel
