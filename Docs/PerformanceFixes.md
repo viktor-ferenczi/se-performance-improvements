@@ -1526,8 +1526,8 @@ two heavily mined planets on a dedicated server (Linux, Ryzen AI 9 HX PRO 370):
 
 | Planet | Uncompressed | Game thread, fix off | Game thread, fix on |
 | --- | --- | --- | --- |
-| EarthLike | 60 MB | 1,113-1,153 ms | 157-204 ms |
-| Moon | 69 MB | 1,332-1,341 ms | 182-213 ms |
+| EarthLike | 60 MB | 1,112-1,208 ms | 157-204 ms |
+| Moon | 69 MB | 1,332-1,368 ms | 182-213 ms |
 
 The option is `FixVoxelStream`: on by default in the client plugin, where it matters in multiplayer
 games the player hosts, and off by default on dedicated servers. `Tools/VoxelStream` measures the effect.
