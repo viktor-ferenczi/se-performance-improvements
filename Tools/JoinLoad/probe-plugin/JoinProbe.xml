@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>join-probe</Id>
+  <RepoId>local/join-probe</RepoId>
+  <FriendlyName>Join probe (SE-3264 measurement)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: joins servers on command and times the loading steps</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

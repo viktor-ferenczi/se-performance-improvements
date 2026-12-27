@@ -91,6 +91,26 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Load animations in parallel",
+        description: "Loads the character animations on several threads when joining the first server after a game start (.NET 10 only)"
+    )]
+    public bool LoadAnimationsInParallel
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Read mod scripts in parallel",
+        description: "Reads the script files of each mod on several threads when joining a server or loading a world (.NET 10 only)"
+    )]
+    public bool ReadModScriptsInParallel
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Cache compiled mods",
         description: "Caches compiled mods for faster world load"
     )]
