@@ -167,6 +167,7 @@ see (LCD surface visibility, functional blocks in projected grids), and enables 
 - Avaness: client side Plugin Loader (legacy)
 - mkaito: testing and design discussions
 - zznty: contributed patches
+- Fabi_137: idea of tuning the worker counts of the game's task scheduler, from the SeParallel plugin
 
 ### Testers
 - CaveBadgerMan: SG Dimensions servers
