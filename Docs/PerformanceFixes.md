@@ -1507,6 +1507,32 @@ The fix is ported from the `--bare-bones` mode of the Remote API plugin, where i
 first measured.
 
 
+## Sending an edited planet to a client
+
+**Needs restart.** A planet's voxel storage goes to every client that gets the planet in view
+and doesn't have it yet. The game keeps the compressed storage cached until somebody edits the
+voxels. After an edit, the next client that needs the planet makes `MyVoxelReplicable.Serialize`
+call `MyStorageBase.Save`, which compresses the whole octree on the game thread. Every player on
+the server feels that as a freeze. On planets with a lot of mining it takes more than a second,
+and each drill stroke makes the cached copy invalid again.
+
+`VoxelStreamPatch` takes only the uncompressed copy on the game thread. The game already writes
+the packet in a parallel job, and the patch compresses the copy there. The client gets the same
+voxels as before. Back on the game thread, the compressed copy goes into the storage's cache for
+the next client, unless the voxels were edited in the meantime.
+
+Taking the uncompressed copy still costs the game thread about a sixth of the time. Measured with
+two heavily mined planets on a dedicated server (Linux, Ryzen AI 9 HX PRO 370):
+
+| Planet | Uncompressed | Game thread, fix off | Game thread, fix on |
+| --- | --- | --- | --- |
+| EarthLike | 60 MB | 1,112-1,208 ms | 157-204 ms |
+| Moon | 69 MB | 1,332-1,368 ms | 182-213 ms |
+
+The option is `FixVoxelStream`: on by default in the client plugin, where it matters in multiplayer
+games the player hosts, and off by default on dedicated servers. `Tools/VoxelStream` measures the effect.
+
+
 ## XML deserialization
 
 The game reads worlds, blueprints, the world checkpoint and all definition files

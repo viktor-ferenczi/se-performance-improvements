@@ -300,6 +300,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Send planets without a long freeze",
+        description: "Compresses edited planets in the background when sending them to players joining your multiplayer game. Needs a restart."
+    )]
+    public bool FixVoxelStream
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Ore detector reads only its range",
         description: "Ore detectors read only the voxels within their range, instead of the whole box around it, about twice as much. Saves background CPU, mostly on planets."
     )]
