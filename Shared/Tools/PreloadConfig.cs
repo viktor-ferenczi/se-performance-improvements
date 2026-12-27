@@ -9,14 +9,15 @@ namespace Shared.Tools;
 // the options that change how the Preloader patches game assemblies. The file is found the way
 // the game finds its user data folder: -appdata on the client (config in Storage), -path on the
 // dedicated server, else the default folder under the user's application data. A Windows
-// service instance with no -path is not found, and then the option reads as false.
+// service instance with no -path is not found. An option which cannot be read has the value given
+// in missing, which should be its default: the file does not exist before the first save.
 public static class PreloadConfig
 {
-    public static bool ReadBool(bool dedicated, string option)
+    public static bool ReadBool(bool dedicated, string option, bool missing = false)
     {
         var path = ConfigPath(dedicated);
         if (path == null || !File.Exists(path))
-            return false;
+            return missing;
 
         try
         {
@@ -33,10 +34,10 @@ public static class PreloadConfig
         }
         catch (Exception)
         {
-            // A broken file leaves the option off; the plugin reports the config problem itself
+            // The plugin reports the problem with a broken file itself
         }
 
-        return false;
+        return missing;
     }
 
     private static string ConfigPath(bool dedicated)
