@@ -55,7 +55,7 @@ def prepare(world: Path, fix: bool) -> tuple[Path, int]:
         sources.write_text(
             '<?xml version="1.0" encoding="utf-8"?>\n<SourcesConfig><ShowWarning>false</ShowWarning>'
             "<LocalHubSources /><RemoteHubSources><RemoteHub><Name>PluginHub</Name>"
-            "<Repo>StarCpt/PluginHub</Repo><Branch>main</Branch><Enabled>true</Enabled>"
+            "<Repo>CometWorks/se1-pulsar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled>"
             "<Trusted>true</Trusted></RemoteHub></RemoteHubSources><RemotePluginSources />"
             "<LocalPluginSources /><ModSources /></SourcesConfig>\n"
         )
