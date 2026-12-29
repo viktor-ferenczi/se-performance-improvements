@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Shared.Tools;
@@ -103,12 +104,27 @@ namespace Tests.Shared.Tools
             Assert.Equal(expected, RewriterIdentity.PluginNameOf(assemblyName));
         }
 
+        // Pulsar 2.5 loads each plugin into its own context under a hash as the name. A cached mod
+        // is loaded from bytes and must still find it.
+        [Fact]
+        public void Cached_mod_finds_a_rewriter_named_by_a_hash()
+        {
+            var name = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+            var context = new AssemblyLoadContext(name);
+            var loaded = context.LoadFromStream(new MemoryStream(Compile(Source, name)));
+            Assert.Throws<FileNotFoundException>(() => Assembly.Load(name));
+
+            RewriterIdentity.ResolveRewriters(new[] { loaded });
+
+            Assert.Same(loaded, Assembly.Load(name));
+        }
+
         [Fact]
         public void Reference_to_an_old_build_resolves_to_the_loaded_build()
         {
             var name = "RedirectTarget_" + Path.GetRandomFileName();
             var loaded = Assembly.Load(Compile(Source, name));
-            RewriterIdentity.RedirectOldBuilds(new[] { loaded });
+            RewriterIdentity.ResolveRewriters(new[] { loaded });
 
             var resolved = Assembly.Load("RedirectTarget_" + Path.GetRandomFileName());
 
