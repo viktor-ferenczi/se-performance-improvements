@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using Shared.Logging;
 
 namespace Shared.Tools;
@@ -29,7 +30,7 @@ public static class ModRewriterVersions
         | BindingFlags.Static
         | BindingFlags.DeclaredOnly;
 
-    // SHA1 over the sorted content IDs of the loaded mod rewriting plugin assemblies.
+    // SHA1 over the names and content IDs of the loaded mod rewriting plugin assemblies.
     // Null if none of them are loaded, keeping the cache keys unchanged in that case.
     public static byte[] Hash { get; private set; }
 
@@ -38,8 +39,8 @@ public static class ModRewriterVersions
 
     private static bool initialized;
 
-    // Detects the loaded mod rewriting plugins and captures the hash of their content IDs.
-    // Throws on any failure, terminating plugin initialization: the exception is caught by
+    // Detects the loaded mod rewriting plugins and captures the hash of their names and
+    // content IDs. Throws on any failure, terminating plugin initialization: the exception is caught by
     // Pulsar/Magnetar, logged as an ERROR and reported. Failing hard is deliberate, silently
     // skipping the rewriters would poison the compilation caches with wrongly keyed entries.
     //
@@ -58,14 +59,18 @@ public static class ModRewriterVersions
 
         rewriters.Sort((a, b) => a.ContentId.CompareTo(b.ContentId));
 
-        var contentIds = new byte[rewriters.Count * 16];
-        for (var i = 0; i < rewriters.Count; i++)
-            rewriters[i].ContentId.ToByteArray().CopyTo(contentIds, i * 16);
-
+        // With the names: a cached mod references its rewriter by name, which can differ for the same
+        // content (another loader version, or a development folder instead of the hub)
+        var identities = string.Join(
+            "\n",
+            rewriters.Select(r =>
+                $"{RewriterIdentity.StableNameOf(r.Assembly.GetName().Name)} {r.ContentId:D}"
+            )
+        );
         using (var sha1 = SHA1.Create())
-            Hash = sha1.ComputeHash(contentIds);
+            Hash = sha1.ComputeHash(Encoding.UTF8.GetBytes(identities));
 
-        RewriterIdentity.RedirectOldBuilds(rewriters.Select(r => r.Assembly));
+        RewriterIdentity.ResolveRewriters(rewriters.Select(r => r.Assembly));
 
         rewriterDescriptions = string.Join("; ", rewriters.Select(r => r.Description));
     }

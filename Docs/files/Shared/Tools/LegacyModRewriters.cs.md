@@ -28,7 +28,7 @@ The whole file is marked LEGACY FALLBACK: it, its entry in `Shared.projitems` an
 ## References
 
 - [`ModRewriterVersions.cs`](ModRewriterVersions.cs.md) — the only caller; falls back to `Find()` when no plugin declares `Rewrite`.
-- [`MyScriptCompilerPatch.cs`](../Patches/ScriptCompiler/MyScriptCompilerPatch.cs.md) — the compilation cache whose keys the detected MVIDs protect.
+- [`MyScriptCompilerPatch.cs`](../Patches/ScriptCompiler/MyScriptCompilerPatch.cs.md) — the compilation cache whose keys the detected content IDs protect.
 - [world-loading](../../../modules/world-loading.md) — the module owning that cache.
 
 ---

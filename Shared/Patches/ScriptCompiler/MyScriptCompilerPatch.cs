@@ -328,7 +328,7 @@ namespace Shared.Patches
             IEnumerable<Script> scripts
         )
         {
-            // Include the code of the loaded mod rewriting plugins (currently the implicitly
+            // Include the code of the loaded mod rewriting plugins (like the implicitly
             // loaded compat ones), so changing any of them invalidates the cached assemblies
             var modRewriterVersionsHash = ModRewriterVersions.Hash;
             yield return modRewriterVersionsHash == null
