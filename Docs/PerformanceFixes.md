@@ -108,6 +108,15 @@ Compiled assemblies go in `Cache/CompiledMods` and `Cache/CompiledInGameScripts`
 under the configured root. Use the same compiler settings on nodes sharing a
 cache. Each node keeps its own compilation limit.
 
+Plugins that rewrite scripts before they are compiled, like LinuxCompat, DotNetCompat and Bugfixes,
+are part of the cache key: another version of one compiles the scripts again. Their settings can
+matter too, like `IsolateMathStatics` of Bugfixes. The plugin can't read those, so once per world
+load it runs such a rewriter on a small sample script and adds a hash of the result to the key.
+After `IsolateMathStatics` is switched and the game or server restarted, scripts are compiled again.
+A setting that doesn't change the sample goes unnoticed; delete the `Cache` folder after switching
+one of those. If the sample can't be rewritten, scripts are compiled without the cache and the
+error is in the log. LinuxCompat and DotNetCompat are left out of the sample run.
+
 On a standard Windows install the default root is
 `%AppData%/SpaceEngineers/Storage/Performance` on the client and
 `%AppData%/SpaceEngineersDedicated/Storage/Performance` on Magnetar.
