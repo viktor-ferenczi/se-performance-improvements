@@ -332,12 +332,12 @@ class Client:
         legacy = self.pulsar / "Legacy"
         sources = legacy / "Sources/sources.xml"
         # A Pulsar install that never ran the Legacy edition has no sources yet. The core
-        # plugins (dotnet-compat, linux-compat) come from PluginHub.
+        # plugins (dotnet-compat, linux-compat) come from Pulsar Hub.
         if not sources.exists():
             sources.parent.mkdir(parents=True, exist_ok=True)
             sources.write_text(
                 '<?xml version="1.0" encoding="utf-8"?>\n<SourcesConfig><ShowWarning>false</ShowWarning>'
-                "<LocalHubSources /><RemoteHubSources><RemoteHub><Name>PluginHub</Name>"
+                "<LocalHubSources /><RemoteHubSources><RemoteHub><Name>Pulsar Hub</Name>"
                 "<Repo>CometWorks/se1-pulsar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled>"
                 "<Trusted>true</Trusted></RemoteHub></RemoteHubSources><RemotePluginSources />"
                 "<LocalPluginSources /><ModSources /></SourcesConfig>\n"

@@ -54,7 +54,7 @@ SOURCES = """<?xml version="1.0" encoding="utf-8"?>
   <ShowWarning>false</ShowWarning>
   <LocalHubSources />
   <RemoteHubSources>
-    <RemoteHub><Name>MagnetarHub</Name><Repo>CometWorks/magnetar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub>
+    <RemoteHub><Name>Magnetar Hub</Name><Repo>CometWorks/magnetar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub>
   </RemoteHubSources>
   <RemotePluginSources />
   <LocalPluginSources>
