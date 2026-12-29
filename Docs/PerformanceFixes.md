@@ -175,7 +175,7 @@ vanilla way and from the cache, every 5 ticks while it blacklists a contained gr
 pushed out), converts it to static and back and turns the zone off and on. No difference in 1500
 checks on a dedicated server and 1500 in an offline game, with up to 379 targets at once.
 
-No PluginHub or MagnetarHub plugin patches `MySafeZone.UpdateBeforeSimulation` or
+No Pulsar Hub or Magnetar Hub plugin patches `MySafeZone.UpdateBeforeSimulation` or
 `MyEntity3DSoundEmitter.Update` (checked 2026-12-10). The safe zone fixes of this plugin work
 together: the loop still calls `IsSafe`, so its cache applies.
 

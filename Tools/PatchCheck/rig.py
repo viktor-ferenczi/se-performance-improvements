@@ -183,7 +183,7 @@ def prepare_server(
     (config / "Sources").mkdir(parents=True)
     (config / "Sources/sources.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n<SourcesConfig><ShowWarning>false</ShowWarning>'
-        "<LocalHubSources /><RemoteHubSources><RemoteHub><Name>MagnetarHub</Name>"
+        "<LocalHubSources /><RemoteHubSources><RemoteHub><Name>Magnetar Hub</Name>"
         "<Repo>CometWorks/magnetar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled>"
         "<Trusted>true</Trusted></RemoteHub></RemoteHubSources>"
         "<RemotePluginSources /><LocalPluginSources />"
