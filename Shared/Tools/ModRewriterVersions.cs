@@ -38,8 +38,8 @@ public static class ModRewriterVersions
     public static byte[] Hash { get; private set; }
 
     // Rewriters without settings that change the compiled script, recognized by a type of theirs
-    // because Pulsar 2.5 names plugin assemblies after a hash. They need no probe, which keeps the
-    // cache keys of 1.24.3 where only these are loaded: LinuxCompat and DotNetCompat.
+    // because Pulsar 2.5 names plugin assemblies after a hash. They need no probe: LinuxCompat
+    // and DotNetCompat.
     private static readonly string[] MarkerTypesWithoutProbe =
     {
         "ClientPlugin.Rewriter.WindowsSemanticsRewriter",

@@ -175,7 +175,7 @@ namespace Tests.Shared.Tools
         }
 
         [Fact]
-        public void Key_without_probe_is_the_one_of_1_24_3()
+        public void Key_part_without_probe_is_the_code_hash()
         {
             var assembly = typeof(FakeRewriterPlugin).Assembly;
             var identity = $"{assembly.GetName().Name} {RewriterIdentity.ContentId(assembly):D}";
