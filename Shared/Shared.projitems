@@ -161,6 +161,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RunGrace.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WorkerPool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RewriterIdentity.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\RewriterProbe.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\CompilationQueue.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PerformanceStorage.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ScriptCacheKey.cs" />

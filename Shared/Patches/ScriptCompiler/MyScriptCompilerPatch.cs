@@ -10,6 +10,7 @@ using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using System.Threading;
 using HarmonyLib;
+using Sandbox.Game.World;
 using Shared.Config;
 using Shared.Logging;
 using Shared.Plugin;
@@ -308,8 +309,22 @@ namespace Shared.Patches
                 return false;
             }
 
+            if (
+                !ModRewriterVersions.TryGetKeyPart(
+                    target,
+                    MySession.Static,
+                    myScriptCompiler.m_metadataReferences,
+                    Log,
+                    out var rewriters
+                )
+            )
+            {
+                cachePath = null;
+                return false;
+            }
+
             // NOTE: Called twice for new script compilations, a bit of wasted work, but no need to keep state
-            var scriptsHash = GetScriptsHash(myScriptCompiler, scripts);
+            var scriptsHash = GetScriptsHash(myScriptCompiler, scripts, rewriters);
             var cacheFileName = $"{scriptsHash}.cache";
             var cacheDir = target == MyApiTarget.Ingame ? InGameScriptCacheDir : ModScriptCacheDir;
             cachePath = Path.Combine(cacheDir, cacheFileName);
@@ -318,23 +333,22 @@ namespace Shared.Patches
 
         private static string GetScriptsHash(
             MyScriptCompiler myScriptCompiler,
-            IEnumerable<Script> scripts
+            IEnumerable<Script> scripts,
+            string rewriters
         )
         {
-            return ScriptCacheKey.Compute(GetCacheKeyParts(myScriptCompiler, scripts));
+            return ScriptCacheKey.Compute(GetCacheKeyParts(myScriptCompiler, scripts, rewriters));
         }
 
         private static IEnumerable<string> GetCacheKeyParts(
             MyScriptCompiler myScriptCompiler,
-            IEnumerable<Script> scripts
+            IEnumerable<Script> scripts,
+            string rewriters
         )
         {
-            // Include the code of the loaded mod rewriting plugins (like the implicitly
-            // loaded compat ones), so changing any of them invalidates the cached assemblies
-            var modRewriterVersionsHash = ModRewriterVersions.Hash;
-            yield return modRewriterVersionsHash == null
-                ? ""
-                : BitConverter.ToString(modRewriterVersionsHash);
+            // Include the loaded mod rewriting plugins (like the implicitly loaded compat ones),
+            // so changing any of them or their settings invalidates the cached assemblies
+            yield return rewriters;
 
             // Include .NET version in the hash to prevent loading assemblies compiled on different .NET versions
             yield return RuntimeInformation.FrameworkDescription;
