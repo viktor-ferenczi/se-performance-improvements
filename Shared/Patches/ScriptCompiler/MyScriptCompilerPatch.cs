@@ -14,6 +14,7 @@ using Shared.Config;
 using Shared.Logging;
 using Shared.Plugin;
 using Shared.Tools;
+using VRage.FileSystem;
 using VRage.Scripting;
 
 namespace Shared.Patches
@@ -356,12 +357,9 @@ namespace Shared.Patches
             foreach (var symbol in symbols)
                 yield return symbol;
 
-            // Scripts in compilation order, each with its file name
-            foreach (var script in scripts)
-            {
-                yield return script.Name;
-                yield return script.Code;
-            }
+            var files = scripts.Select(script => (script.Name, script.Code));
+            foreach (var part in ScriptCacheKey.ScriptParts(files, MyFileSystem.UserDataPath))
+                yield return part;
         }
     }
 }
