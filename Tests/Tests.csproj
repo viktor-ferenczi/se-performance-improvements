@@ -39,6 +39,10 @@
     <Compile Include="..\Shared\Tools\PerformanceStorage.cs" Link="Shared\Tools\PerformanceStorage.cs" />
     <Compile Include="..\Shared\Tools\ScriptCacheKey.cs" Link="Shared\Tools\ScriptCacheKey.cs" />
     <Compile Include="..\Shared\Tools\RewriterIdentity.cs" Link="Shared\Tools\RewriterIdentity.cs" />
+    <Compile Include="..\Shared\Tools\RewriterProbe.cs" Link="Shared\Tools\RewriterProbe.cs" />
+    <Compile Include="..\Shared\Tools\ModRewriterVersions.cs" Link="Shared\Tools\ModRewriterVersions.cs" />
+    <Compile Include="..\Shared\Tools\LegacyModRewriters.cs" Link="Shared\Tools\LegacyModRewriters.cs" />
+    <Compile Include="..\Shared\Logging\IPluginLogger.cs" Link="Shared\Logging\IPluginLogger.cs" />
     <Compile Include="..\Shared\Tools\Hashing.cs" Link="Shared\Tools\Hashing.cs" />
     <Compile Include="..\Shared\Tools\HashSetVersion.cs" Link="Shared\Tools\HashSetVersion.cs" />
     <Compile Include="..\Shared\Tools\MethodList.cs" Link="Shared\Tools\MethodList.cs" />
