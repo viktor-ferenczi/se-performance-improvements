@@ -1242,8 +1242,9 @@ The walk depends only on the conveyor network and on block ownership, so its
 result, the list of reachable assemblers, is cached per assembler for five
 seconds. The random choice and the checks on the candidates (not disassembling,
 not a slave, non-empty queue) still run on every call. The entries are discarded
-at once by every event which invalidates the reachability cache above. Faction relation changes are only
-picked up when an entry expires, up to five seconds later.
+at once by every event which invalidates the reachability cache above. Faction
+relation changes are only picked up when an entry expires, up to five seconds
+later.
 
 Measured on that test world with the plugin's other fixes on, main thread frame
 time at idle went from about 2.9 ms to 2.4 ms, and the lock contention seen in the
