@@ -42,7 +42,7 @@ Each property uses a C# 13 field keyword (`set => SetField(ref field, value)`) t
 | `FixXmlDeserialization` | Property | Reuses the XML readers' name IDs so worlds, blueprints and definitions parse faster from XML. Default: `true`. |
 | `BackgroundGridInit` | Property | Builds grids created through `MyEntities.CreateFromObjectBuilderParallel` on a thread of their own instead of stopping the server until they are built (needs restart). Default: `false`. |
 | `HavokThreadCountMode` / `HavokThreadCount` | Properties | Auto requests two workers on cluster nodes. Standalone servers reserve one core and cap the pool at six. Game keeps engine defaults. The count defaults to the constant 6, the same in Quasar and on every node. |
-| `PinHavokThreads` | Property | Keep the game thread and Havok workers on separate cores sharing L3 on eligible cluster nodes. Parallel PB workers reuse the Havok cores. Requires restart. |
+| `PinHavokThreads` | Property | Keep the game thread, the Havok workers and the parallel PB workers on the cores sharing one L3 cache on eligible cluster nodes. Requires restart. |
 | `FixToolbar` | Property | Server-side stub (`get => false; set { }`): the toolbar is client only, so the option is not offered. |
 | `FixProjection` | Property | Disables functional blocks in projected grids. Default: `false` (optional). |
 

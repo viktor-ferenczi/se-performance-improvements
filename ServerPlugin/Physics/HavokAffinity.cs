@@ -50,24 +50,25 @@ internal sealed class HavokAffinity(Logger log)
             var cpus = HavokPlacement.Select(topology, index, workers.Count);
             if (cpus.Length == 0)
                 return;
-            foreach (var pair in threads.Zip(cpus, (thread, cpu) => (thread, cpu)))
+            var windowsMask = linux ? 0 : cpus.Aggregate(0UL, (mask, cpu) => mask | 1UL << cpu);
+            foreach (var thread in threads)
             {
                 if (linux)
                 {
-                    var original = LinuxCpu.Allowed(pair.thread);
+                    var original = LinuxCpu.Allowed(thread);
                     if (!original.SequenceEqual(allowed))
                         throw new InvalidOperationException(
                             "Existing thread affinity differs from the game thread"
                         );
-                    LinuxCpu.Set(pair.thread, LinuxCpu.Single(allowed.Length, pair.cpu));
-                    restore.Push(() => LinuxCpu.Set(pair.thread, original));
+                    LinuxCpu.Set(thread, LinuxCpu.Mask(allowed.Length, cpus));
+                    restore.Push(() => LinuxCpu.Set(thread, original));
                 }
                 else
                 {
-                    var old = WindowsCpu.Set(pair.thread, 1UL << pair.cpu);
-                    restore.Push(() => WindowsCpu.Set(pair.thread, old));
-                    if ((old & (1UL << pair.cpu)) == 0)
-                        throw new InvalidOperationException("CPU outside existing affinity");
+                    var old = WindowsCpu.Set(thread, windowsMask);
+                    restore.Push(() => WindowsCpu.Set(thread, old));
+                    if ((old & windowsMask) != windowsMask)
+                        throw new InvalidOperationException("CPUs outside existing affinity");
                 }
             }
             var pool = ScriptScheduler.Workers;
@@ -80,8 +81,8 @@ internal sealed class HavokAffinity(Logger log)
                     else if (i < cpus.Length)
                     {
                         var thread = WindowsCpu.GetCurrentThreadId();
-                        var old = WindowsCpu.Set(thread, 1UL << cpus[i]);
-                        if ((old & (1UL << cpus[i])) == 0)
+                        var old = WindowsCpu.Set(thread, windowsMask);
+                        if ((old & windowsMask) != windowsMask)
                             WindowsCpu.Set(thread, old);
                         else
                             restore.Push(() => WindowsCpu.Set(thread, old));
@@ -94,7 +95,7 @@ internal sealed class HavokAffinity(Logger log)
             };
             restore.Push(() => pool.ConfigureWorker = null);
             log.Info(
-                $"CPU placement for {id} (index {index}): game thread {main} and Havok workers {string.Join(",", workers)} on CPUs {string.Join(",", cpus.Take(threads.Length))}"
+                $"CPU placement for {id} (index {index}): game thread {main} and Havok workers {string.Join(",", workers)} share CPUs {string.Join(",", cpus)}"
             );
         }
         catch (Exception ex)
