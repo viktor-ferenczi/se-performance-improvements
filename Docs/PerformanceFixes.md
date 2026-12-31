@@ -1446,6 +1446,7 @@ Time and memory allocated to delete one station (Linux dedicated server, median 
 `Tools/GridDelete/rig.py` measures this. It also checks that nothing of the grid is left, that a grid
 can come back with the same ids in the same tick, that merged grids keep their handlers, and that a
 client that leaves still closes its windows.
+
 ## Deleting projections
 
 Option `FixProjectionDelete`, on by default on the server and off on the client.
