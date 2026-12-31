@@ -388,6 +388,17 @@ public class Config : IPluginConfig
     } = false;
 
     [Checkbox(
+        label: "Building projections",
+        description: "Large projections are built one after the other, not all in the same frame"
+    )]
+    // Off: not yet looked at with rendering on
+    public bool FixProjectionBuild
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
+    [Checkbox(
         label: "Separate stuck grids",
         description: "Pushes apart grids stuck inside each other after a collision, like a ship rammed into a station in a no-damage safe zone. Only in offline games and multiplayer games hosted by this client."
     )]

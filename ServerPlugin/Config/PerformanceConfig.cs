@@ -425,6 +425,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "Large projections are built one after the other, not all in the same frame. Loading a base with a dozen large blueprints stops the server for seconds otherwise",
+        Parent = "simulation"
+    )]
+    public bool FixProjectionBuild
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Push apart two grids stuck inside each other after a collision, which costs most of the simulation speed while it lasts, like a ship rammed into a station in a safe zone without damage. Static grids never move",
         Parent = "simulation"
     )]

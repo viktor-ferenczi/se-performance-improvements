@@ -3,7 +3,7 @@ Performance plugin of this checkout and the grid delete probe, which builds stat
 sizes and deletes each in one call. Prints the time by block count and what is left behind.
 
     DELETE_SLOT=60 python3 rig.py <world dir> --tag NAME [--option NAME=VALUE]
-        [--sizes 1600,9600,30400] [--ballast 30400] [--returns] [--projections 12] [--cpus 0-7] [--bench]
+        [--sizes 1600,9600,30400] [--ballast 30400] [--returns] [--projections 12] [--projectors 12] [--cpus 0-7] [--bench]
 
 --option     sets a Performance config option (repeatable); the others keep their server defaults
 --sizes      block counts of the stations, in order
@@ -14,6 +14,10 @@ sizes and deletes each in one call. Prints the time by block count and what is l
              terminal and the text of a panel open
 --projections  instead of the stations: that many projections of the first size are closed in one
              frame; projections.txt has the longest deletion and what is left
+--projectors   instead of the stations: a station with that many projectors, each with a blueprint of
+             the first size. While they are built, one is switched off, one gets another blueprint
+             and one is removed. Then the station is loaded again and deleted at once.
+             projectors.txt has the longest frames, the player's PCU and what is left
 --cpus       pins the server to these cores (taskset), for timing runs
 --bench      runs under run-bench.sh (alone on the machine) instead of run-test.sh
 
@@ -190,6 +194,7 @@ def main():
     ap.add_argument("--ballast", type=int, default=0)
     ap.add_argument("--returns", action="store_true")
     ap.add_argument("--projections", type=int, default=0)
+    ap.add_argument("--projectors", type=int, default=0)
     ap.add_argument("--seconds", type=int, default=1200)
     ap.add_argument("--cpus", default=None)
     ap.add_argument("--bench", action="store_true")
@@ -220,6 +225,7 @@ def main():
             "DELETE_PROBE_SIZES": args.sizes,
             "DELETE_PROBE_RETURN": "1" if args.returns else "0",
             "DELETE_PROBE_PROJECTIONS": str(args.projections),
+            "DELETE_PROBE_PROJECTORS": str(args.projectors),
             "DELETE_PROBE_BALLAST": str(args.ballast),
         },
         stdout=open(log, "w"),
@@ -246,7 +252,7 @@ def main():
             if extra.exists():
                 shutil.copy(extra, out / extra.name)
 
-    for name in ("return.txt", "projections.txt"):
+    for name in ("return.txt", "projections.txt", "projectors.txt"):
         if (out / name).exists():
             text = (out / name).read_text() + text
     print(text)

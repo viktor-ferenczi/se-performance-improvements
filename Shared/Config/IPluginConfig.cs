@@ -532,6 +532,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Large projections are deleted one per frame (SE-3385)
     bool FixProjectionDelete { get; set; }
 
+    // Large projections are built one after the other (SE-3385)
+    bool FixProjectionBuild { get; set; }
+
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }
 

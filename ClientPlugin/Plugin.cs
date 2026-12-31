@@ -208,6 +208,7 @@ public class Plugin : IPlugin, ICommonPlugin
         StuckInVoxelPatch.Update();
         BuriedGridSweeper.Update();
         ConnectedShipsPatch.Update();
+        ProjectionBuildPatch.Update();
     }
 
     // ReSharper disable once UnusedMember.Global

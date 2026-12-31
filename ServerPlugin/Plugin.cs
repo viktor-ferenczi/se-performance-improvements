@@ -323,6 +323,7 @@ public class Plugin : IPlugin, ICommonPlugin
         StuckInVoxelPatch.Update();
         BuriedGridSweeper.Update();
         ConnectedShipsPatch.Update();
+        ProjectionBuildPatch.Update();
         if (Tick % 15 == 0 && !forcedSleepFailed)
         {
             // A failure here turns off supported-grid sleep only, not every per-tick fix above.

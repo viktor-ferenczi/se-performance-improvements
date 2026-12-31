@@ -48,6 +48,9 @@ public class Plugin : IPlugin
     private static readonly int Projections = int.Parse(
         Environment.GetEnvironmentVariable("DELETE_PROBE_PROJECTIONS") ?? "0"
     );
+    private static readonly int Projectors = int.Parse(
+        Environment.GetEnvironmentVariable("DELETE_PROBE_PROJECTORS") ?? "0"
+    );
     private const int SettleTicks = 180;
 
     // Timed parts of a deletion. A part contains the parts called from it.
@@ -176,6 +179,11 @@ public class Plugin : IPlugin
         if (Ballast > 0 && ballast == null)
         {
             ballast = Build(Ballast, 20000);
+            return;
+        }
+        if (Projectors > 0)
+        {
+            StepProjectors();
             return;
         }
         if (Projections > 0)
@@ -320,6 +328,163 @@ public class Plugin : IPlugin
                 File.AppendAllText(Path.Combine(Dir, "delete.tsv"), "done\n");
                 break;
         }
+    }
+
+    private int projectorTick;
+    private int doneAt;
+    private int eventAt;
+    private long lastFrame;
+    private MyCubeGrid station;
+    private MyIdentity owner;
+    private MyProjectorBase switched;
+    private readonly List<double> frames = new();
+
+    // Multigrid Projector's own limit, if it is loaded: projector id => what it has reserved
+    private static readonly IDictionary Reserved = (IDictionary)
+        AccessTools
+            .Field(AccessTools.TypeByName("MultigridProjector.Logic.ProjectionLimits"), "Reserved")
+            ?.GetValue(null);
+
+    private void StepProjectors()
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (lastFrame != 0)
+            frames.Add((now - lastFrame) * 1000.0 / Stopwatch.Frequency);
+        lastFrame = now;
+        var projectors =
+            station?.GetFatBlocks().OfType<MyProjectorBase>().ToList()
+            ?? new List<MyProjectorBase>();
+        int ready = projectors.Count(x => x.ProjectedGrid != null);
+        int i = projectorTick++;
+        if (i == 0)
+        {
+            before = Held();
+            MySession.Static.Settings.BlockLimitsEnabled = MyBlockLimitsEnabledEnum.PER_PLAYER;
+            MySession.Static.Settings.TotalPCU = 10000000;
+            owner = Sync.Players.CreateNewIdentity("probe");
+            if (Reserved != null)
+            {
+                var config = AccessTools.TypeByName("MultigridProjector.Config.PluginConfig");
+                object current = AccessTools.Property(config, "Current").GetValue(null);
+                AccessTools
+                    .Property(current.GetType(), "ProjectionPcuLimitPercent")
+                    .SetValue(current, 1000);
+            }
+            station = BuildProjectors();
+        }
+        else if (eventAt == 0 && projectors.Any(x => x.IsActivating))
+        {
+            // The last three: switched off, given another blueprint, removed
+            eventAt = i;
+            switched = projectors[projectors.Count - 1];
+            var changed = projectors[projectors.Count - 2];
+            var removed = projectors[projectors.Count - 3];
+            string State(MyProjectorBase x) =>
+                x.IsActivating ? "being built"
+                : x.ProjectedGrid != null ? "built"
+                : "waits";
+            Projected(
+                $"frame {i}: switched off ({State(switched)}), changed ({State(changed)}), removed ({State(removed)})"
+            );
+            switched.Enabled = false;
+            AccessTools
+                .Method(typeof(MyProjectorBase), "SetNewBlueprint")
+                .Invoke(
+                    changed,
+                    new object[] { new List<MyObjectBuilder_CubeGrid> { Builder(5000, 0, false) } }
+                );
+            station.RemoveBlock(removed.SlimBlock, true);
+        }
+        else if (eventAt != 0 && doneAt == 0)
+        {
+            if (i > 60 && ready >= Projectors - 2 && !projectors.Any(x => x.IsActivating))
+                doneAt = i;
+            else if (i > 6000)
+                throw new Exception($"{ready} of {Projectors} projections after {i} frames");
+        }
+        else if (doneAt != 0 && i == doneAt + 60)
+        {
+            Projected(
+                $"built: {ready} of {Projectors - 1}, the one switched off has " + Has(switched)
+            );
+            switched.Enabled = true;
+        }
+        else if (doneAt != 0 && i == doneAt + SettleTicks)
+        {
+            Projected($"switched on: {ready} of {Projectors - 1}, that one has " + Has(switched));
+            station.Close();
+            station = null;
+            switched = null;
+        }
+        else if (doneAt != 0 && i == doneAt + 2 * SettleTicks)
+        {
+            Projected("deleted");
+            station = BuildProjectors();
+        }
+        else if (doneAt != 0 && i == doneAt + 2 * SettleTicks + 3)
+        {
+            station.Close();
+            station = null;
+        }
+        else if (doneAt != 0 && i == doneAt + 5 * SettleTicks)
+        {
+            Projected(
+                "deleted while they were built: "
+                    + (Held() == before ? "nothing left" : "LEFT " + Held())
+            );
+            File.AppendAllText(Path.Combine(Dir, "delete.tsv"), "done\n");
+        }
+    }
+
+    private static string Has(MyProjectorBase projector) =>
+        projector.ProjectedGrid == null ? "none" : "a projection";
+
+    // Also compares the PCU the player is charged for projections with the projections there are
+    private void Projected(string text)
+    {
+        var blocks = station?.CubeBlocks.Where(x => x.BuiltBy == owner.IdentityId).ToList();
+        int own = blocks?.Sum(x => x.BlockDefinition.PCU) ?? 0;
+        int projected =
+            blocks?.Sum(x => (x.FatBlock as MyProjectorBase)?.ProjectedGrid?.BlocksCount ?? 0) ?? 0;
+        int charged = owner.BlockLimits.PCUBuilt - own;
+        string pcu = $"PCU for projections {charged}, projected blocks {projected}";
+        if (Reserved != null)
+            pcu += $", reserved by Multigrid Projector for {Reserved.Count} projectors";
+        var longest = frames.OrderByDescending(x => x).Take(8).Select(x => x.ToString("F0"));
+        File.AppendAllText(
+            Path.Combine(Dir, "projectors.txt"),
+            $"{text}\n    {pcu}\n    longest frames (ms): {string.Join(" ", longest)}\n"
+        );
+        frames.Clear();
+        lastFrame = 0;
+    }
+
+    private MyCubeGrid BuildProjectors()
+    {
+        var builder = Builder(40, 5000, false);
+        for (int i = 0; i < 2 * Projectors; i++)
+        {
+            var block =
+                i % 2 == 0
+                    ? Block<MyObjectBuilder_BatteryBlock>("LargeBlockBatteryBlock")
+                    : Block<MyObjectBuilder_Projector>("LargeProjector");
+            if (block is MyObjectBuilder_BatteryBlock battery)
+                battery.CurrentStoredPower = 3;
+            if (block is MyObjectBuilder_Projector projector)
+            {
+                projector.KeepProjection = true;
+                projector.ProjectedGrids = new List<MyObjectBuilder_CubeGrid>
+                {
+                    Builder(Sizes[0], 0, false),
+                };
+            }
+            block.Min = new SerializableVector3I(i, 1, 0);
+            block.BuiltBy = owner.IdentityId;
+            builder.CubeBlocks.Add(block);
+        }
+        var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilder(builder, false);
+        MyEntities.Add(grid);
+        return grid;
     }
 
     private void ProjectionsClose()
@@ -495,6 +660,16 @@ public class Plugin : IPlugin
     // conveyor, power, terminal and gyro systems.
     private static MyCubeGrid Build(int blocks, double at, bool projection = false)
     {
+        var grid = (MyCubeGrid)
+            MyEntities.CreateFromObjectBuilder(Builder(blocks, at, projection), false);
+        grid.IsPreview = projection;
+        grid.Save = !projection;
+        MyEntities.Add(grid);
+        return grid;
+    }
+
+    private static MyObjectBuilder_CubeGrid Builder(int blocks, double at, bool projection)
+    {
         const int side = 40;
         var builder = MyObjectBuilderSerializerKeen.CreateNewObject<MyObjectBuilder_CubeGrid>();
         builder.GridSizeEnum = MyCubeSize.Large;
@@ -524,11 +699,7 @@ public class Plugin : IPlugin
             block.Min = new SerializableVector3I(i % side, layer, i / side % side);
             builder.CubeBlocks.Add(block);
         }
-        var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilder(builder, false);
-        grid.IsPreview = projection;
-        grid.Save = !projection;
-        MyEntities.Add(grid);
-        return grid;
+        return builder;
     }
 
     private static MyObjectBuilder_CubeBlock Block<T>(string subtype)

@@ -1469,6 +1469,36 @@ Deleting 12 projections of 12,800 blocks (Linux dedicated server, `Tools/GridDel
 --projections 12 --sizes 12800`): the longest deletion in one frame took 3,564 ms without the fix and
 429 ms with it, 3.4 s in all over 12 frames.
 
+## Building projections
+
+Option `FixProjectionBuild`, on by default on the server and off on the client, where it hasn't been
+looked at with rendering on yet. `ProjectionBuildPatch.cs` (SE-3385).
+
+The projectors of a base that is loaded all start their projections in the same frame. Worker threads
+make the grids, but the game thread adds each one to the world, and it added all of them in one frame.
+
+A projection of more than 2,000 blocks now starts once the one before it is in the world. Smaller ones
+start at once. The wait comes before the game or Multigrid Projector counts the projection to the
+player's limit. A projector that is closed, switched off or gets another blueprint while it waits
+leaves nothing to undo, and it saves its blueprint as always. After 60 seconds the next one starts
+even if the one before it isn't ready.
+
+If a base is deleted while a projection is made, the game still adds the grid to the world, never
+removes it and keeps charging the player for it. The patch removes that grid and the charge. Small
+projections, and all of them with the option off, still stay behind.
+
+A station with 12 projectors, each with a blueprint of 12,800 blocks (Linux dedicated server,
+`Tools/GridDelete/rig.py --projectors 12 --sizes 12800`). While they are built, one is switched off,
+one gets another blueprint and one is removed:
+
+| | Without the fix | With the fix |
+| --- | ---: | ---: |
+| Longest frame | 2,444 and 1,891 ms | 841, 835 and 789 ms |
+| Longest frame, with Multigrid Projector | 2,286 ms | 312 and 341 ms |
+| PCU charged for projections that are gone, after deleting the station | 12,800 | 0 |
+| Projections left after deleting the station while they are made | 12 | 0 |
+| PCU still charged for them | 153,600 | 0 |
+
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the
