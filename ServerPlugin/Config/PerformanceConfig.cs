@@ -513,7 +513,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
-        "On cluster nodes, keep the game thread and Havok workers on separate cores sharing L3. Parallel programmable block workers reuse the physics cores after simulation. Prefer performance cores on hybrid CPUs. Requires restart.",
+        "On cluster nodes, keep the game thread, the Havok workers and the parallel programmable block workers on the cores sharing one L3 cache. Prefer performance cores on hybrid CPUs. Requires restart.",
         Parent = "restart"
     )]
     public bool PinHavokThreads
