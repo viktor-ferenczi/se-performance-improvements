@@ -3,7 +3,7 @@ Performance plugin of this checkout and the grid delete probe, which builds stat
 sizes and deletes each in one call. Prints the time by block count and what is left behind.
 
     DELETE_SLOT=60 python3 rig.py <world dir> --tag NAME [--option NAME=VALUE]
-        [--sizes 1600,9600,30400] [--ballast 30400] [--returns] [--cpus 0-7] [--bench]
+        [--sizes 1600,9600,30400] [--ballast 30400] [--returns] [--projections 12] [--cpus 0-7] [--bench]
 
 --option     sets a Performance config option (repeatable); the others keep their server defaults
 --sizes      block counts of the stations, in order
@@ -12,6 +12,8 @@ sizes and deletes each in one call. Prints the time by block count and what is l
              whether it is complete and has the event handlers it had, lists.txt which events have
              an entry per block. Then two stations are merged, and a client leaves that had the
              terminal and the text of a panel open
+--projections  instead of the stations: that many projections of the first size are closed in one
+             frame; projections.txt has the longest deletion and what is left
 --cpus       pins the server to these cores (taskset), for timing runs
 --bench      runs under run-bench.sh (alone on the machine) instead of run-test.sh
 
@@ -187,6 +189,7 @@ def main():
     ap.add_argument("--sizes", default="1600,4800,9600,19200,30400")
     ap.add_argument("--ballast", type=int, default=0)
     ap.add_argument("--returns", action="store_true")
+    ap.add_argument("--projections", type=int, default=0)
     ap.add_argument("--seconds", type=int, default=1200)
     ap.add_argument("--cpus", default=None)
     ap.add_argument("--bench", action="store_true")
@@ -216,6 +219,7 @@ def main():
             "DELETE_PROBE_DIR": str(out),
             "DELETE_PROBE_SIZES": args.sizes,
             "DELETE_PROBE_RETURN": "1" if args.returns else "0",
+            "DELETE_PROBE_PROJECTIONS": str(args.projections),
             "DELETE_PROBE_BALLAST": str(args.ballast),
         },
         stdout=open(log, "w"),
@@ -242,9 +246,9 @@ def main():
             if extra.exists():
                 shutil.copy(extra, out / extra.name)
 
-    returned = out / "return.txt"
-    if returned.exists():
-        text = returned.read_text() + text
+    for name in ("return.txt", "projections.txt"):
+        if (out / name).exists():
+            text = (out / name).read_text() + text
     print(text)
     return 0 if text.endswith("done\n") and "failed" not in text else 1
 

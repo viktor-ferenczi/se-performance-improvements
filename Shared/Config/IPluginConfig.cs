@@ -529,6 +529,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Deleting a large grid removes the event handlers of its blocks at once, not one by one (SE-3385)
     bool FixGridDelete { get; set; }
 
+    // Large projections are deleted one per frame (SE-3385)
+    bool FixProjectionDelete { get; set; }
+
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }
 

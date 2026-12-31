@@ -377,6 +377,17 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Deleting projections",
+        description: "Large projections are deleted one per frame, not all at once with their projectors. They can stay visible a little longer"
+    )]
+    // Off: a projection stays visible until it is deleted, not yet looked at with rendering on
+    public bool FixProjectionDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
+    [Checkbox(
         label: "Separate stuck grids",
         description: "Pushes apart grids stuck inside each other after a collision, like a ship rammed into a station in a no-damage safe zone. Only in offline games and multiplayer games hosted by this client."
     )]

@@ -1446,6 +1446,29 @@ Time and memory allocated to delete one station (Linux dedicated server, median 
 `Tools/GridDelete/rig.py` measures this. It also checks that nothing of the grid is left, that a grid
 can come back with the same ids in the same tick, that merged grids keep their handlers, and that a
 client that leaves still closes its windows.
+
+## Deleting projections
+
+Option `FixProjectionDelete`, on by default on the server and off on the client.
+`ProjectionDeletePatch.cs` (SE-3385). On a client a waiting projection, or the preview of a pasted
+blueprint, stays visible until its turn.
+
+The projections of a deleted base are all deleted in the frame after it. A projection is a grid with
+all of its blocks, so a base with a dozen large blueprints stops the game for seconds.
+
+The patch deletes one large projection per frame (small ones together, up to 2,000 blocks). The
+others stay in the game's list of entities to delete for the next frame. Until then they are marked
+for close, so they are neither updated nor saved.
+
+Only projections wait. Another grid can come back with the same ids at any time, as on a cluster or
+from a hangar, so its ids have to be free right after the deletion. When an entity made on another
+thread is added in the same frame, the game empties the whole list first, and all projections go at
+once as before.
+
+Deleting 12 projections of 12,800 blocks (Linux dedicated server, `Tools/GridDelete/rig.py
+--projections 12 --sizes 12800`): the longest deletion in one frame took 3,564 ms without the fix and
+429 ms with it, 3.4 s in all over 12 frames.
+
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the
