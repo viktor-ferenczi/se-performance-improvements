@@ -48,6 +48,9 @@ public class Plugin : IPlugin
     private static readonly int Projections = int.Parse(
         Environment.GetEnvironmentVariable("DELETE_PROBE_PROJECTIONS") ?? "0"
     );
+    private static readonly int Projectors = int.Parse(
+        Environment.GetEnvironmentVariable("DELETE_PROBE_PROJECTORS") ?? "0"
+    );
     private const int SettleTicks = 180;
 
     // Timed parts of a deletion. A part contains the parts called from it.
@@ -176,6 +179,11 @@ public class Plugin : IPlugin
         if (Ballast > 0 && ballast == null)
         {
             ballast = Build(Ballast, 20000);
+            return;
+        }
+        if (Projectors > 0)
+        {
+            StepProjectors();
             return;
         }
         if (Projections > 0)
@@ -320,6 +328,103 @@ public class Plugin : IPlugin
                 File.AppendAllText(Path.Combine(Dir, "delete.tsv"), "done\n");
                 break;
         }
+    }
+
+    private int projectorTick;
+    private int doneAt;
+    private long lastFrame;
+    private MyCubeGrid station;
+    private readonly List<double> frames = new();
+
+    private void StepProjectors()
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (lastFrame != 0)
+            frames.Add((now - lastFrame) * 1000.0 / Stopwatch.Frequency);
+        lastFrame = now;
+        var projectors =
+            station?.GetFatBlocks().OfType<MyProjectorBase>().ToList()
+            ?? new List<MyProjectorBase>();
+        int ready = projectors.Count(x => x.ProjectedGrid != null);
+        switch (projectorTick++)
+        {
+            case 0:
+                before = Held();
+                station = BuildProjectors();
+                return;
+            case 3:
+                projectors.Last().Enabled = false;
+                return;
+            case var i
+                when doneAt == 0
+                    && i > 60
+                    && ready >= Projectors - 1
+                    && !projectors.Any(x => x.IsActivating):
+                doneAt = projectorTick;
+                return;
+            case var i when doneAt == 0 && i > 6000:
+                throw new Exception($"{ready} of {Projectors} projections after {i} frames");
+            case var i when doneAt != 0 && i == doneAt + 30:
+                Projected($"built: {ready} of {Projectors} projections, one is off");
+                projectors.Last().Enabled = true;
+                return;
+            case var i when doneAt != 0 && i == doneAt + SettleTicks:
+                Projected($"switched on: {ready} of {Projectors} projections");
+                station.Close();
+                return;
+            case var i when doneAt != 0 && i == doneAt + 2 * SettleTicks:
+                station = BuildProjectors();
+                return;
+            case var i when doneAt != 0 && i == doneAt + 2 * SettleTicks + 3:
+                station.Close();
+                station = null;
+                return;
+            case var i when doneAt != 0 && i == doneAt + 5 * SettleTicks:
+                Projected(
+                    "deleted while they waited: "
+                        + (Held() == before ? "nothing left" : "LEFT " + Held())
+                );
+                File.AppendAllText(Path.Combine(Dir, "delete.tsv"), "done\n");
+                return;
+        }
+    }
+
+    private void Projected(string text)
+    {
+        var longest = frames.OrderByDescending(x => x).Take(14).Select(x => x.ToString("F0"));
+        File.AppendAllText(
+            Path.Combine(Dir, "projectors.txt"),
+            $"{text}; longest frames (ms): {string.Join(" ", longest)}\n"
+        );
+        frames.Clear();
+        lastFrame = 0;
+    }
+
+    private static MyCubeGrid BuildProjectors()
+    {
+        var builder = Builder(40, 5000, false);
+        for (int i = 0; i < 2 * Projectors; i++)
+        {
+            var block =
+                i % 2 == 0
+                    ? Block<MyObjectBuilder_BatteryBlock>("LargeBlockBatteryBlock")
+                    : Block<MyObjectBuilder_Projector>("LargeProjector");
+            if (block is MyObjectBuilder_BatteryBlock battery)
+                battery.CurrentStoredPower = 3;
+            if (block is MyObjectBuilder_Projector projector)
+            {
+                projector.KeepProjection = true;
+                projector.ProjectedGrids = new List<MyObjectBuilder_CubeGrid>
+                {
+                    Builder(Sizes[0], 0, false),
+                };
+            }
+            block.Min = new SerializableVector3I(i, 1, 0);
+            builder.CubeBlocks.Add(block);
+        }
+        var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilder(builder, false);
+        MyEntities.Add(grid);
+        return grid;
     }
 
     private void ProjectionsClose()
@@ -495,6 +600,16 @@ public class Plugin : IPlugin
     // conveyor, power, terminal and gyro systems.
     private static MyCubeGrid Build(int blocks, double at, bool projection = false)
     {
+        var grid = (MyCubeGrid)
+            MyEntities.CreateFromObjectBuilder(Builder(blocks, at, projection), false);
+        grid.IsPreview = projection;
+        grid.Save = !projection;
+        MyEntities.Add(grid);
+        return grid;
+    }
+
+    private static MyObjectBuilder_CubeGrid Builder(int blocks, double at, bool projection)
+    {
         const int side = 40;
         var builder = MyObjectBuilderSerializerKeen.CreateNewObject<MyObjectBuilder_CubeGrid>();
         builder.GridSizeEnum = MyCubeSize.Large;
@@ -524,11 +639,7 @@ public class Plugin : IPlugin
             block.Min = new SerializableVector3I(i % side, layer, i / side % side);
             builder.CubeBlocks.Add(block);
         }
-        var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilder(builder, false);
-        grid.IsPreview = projection;
-        grid.Save = !projection;
-        MyEntities.Add(grid);
-        return grid;
+        return builder;
     }
 
     private static MyObjectBuilder_CubeBlock Block<T>(string subtype)

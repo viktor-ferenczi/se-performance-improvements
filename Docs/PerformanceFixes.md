@@ -1469,6 +1469,35 @@ Deleting 12 projections of 12,800 blocks (Linux dedicated server, `Tools/GridDel
 --projections 12 --sizes 12800`): the longest deletion in one frame took 3,564 ms without the fix and
 429 ms with it, 3.4 s in all over 12 frames.
 
+## Building projections
+
+Option `FixProjectionBuild`, on by default on the server and off on the client, where it hasn't been
+looked at with rendering on yet. `ProjectionBuildPatch.cs` (SE-3385).
+
+The projectors of a base that is loaded all start their projections in the same frame. Worker threads
+make the grids, but the game thread adds each one to the world, and it added all of them in one frame.
+
+A projection of more than 2,000 blocks now starts once the one before it is in the world. Smaller ones
+start at once. A waiting projector counts as activating, as it does while its grid is made, and saves
+its blueprint as always. Multigrid Projector activates its projections by the same method, so they
+wait, too.
+
+If a base is deleted while its projections are made, the game still adds them to the world and never
+removes them. The patch closes the one that was being made and drops the ones that wait. Small
+projections, and all of them with the option off, still stay behind.
+
+A station with 12 projectors, each with a blueprint of 12,800 blocks (Linux dedicated server,
+`Tools/GridDelete/rig.py --projectors 12 --sizes 12800`):
+
+| | Without the fix | With the fix |
+| --- | ---: | ---: |
+| Longest frame | 2,651 and 2,559 ms | 708, 768 and 678 ms |
+| Longest frame, with Multigrid Projector | 2,418 ms | 259 ms |
+| Projections left after deleting the station while they are made | 12 | 0 |
+
+Most of the frame that is left probably goes to the second copy of all blueprints, which Multigrid
+Projector skips.
+
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the
