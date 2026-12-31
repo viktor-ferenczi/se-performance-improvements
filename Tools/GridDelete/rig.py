@@ -15,8 +15,9 @@ sizes and deletes each in one call. Prints the time by block count and what is l
 --projections  instead of the stations: that many projections of the first size are closed in one
              frame; projections.txt has the longest deletion and what is left
 --projectors   instead of the stations: a station with that many projectors, each with a blueprint of
-             the first size. One is switched off while it waits and on again at the end. Then the
-             station is loaded again and deleted at once. projectors.txt has the longest frames
+             the first size. While they are built, one is switched off, one gets another blueprint
+             and one is removed. Then the station is loaded again and deleted at once.
+             projectors.txt has the longest frames, the player's PCU and what is left
 --cpus       pins the server to these cores (taskset), for timing runs
 --bench      runs under run-bench.sh (alone on the machine) instead of run-test.sh
 

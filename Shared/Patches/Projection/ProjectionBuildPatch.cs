@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using HarmonyLib;
-using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.World;
 using Shared.Config;
 using Shared.Plugin;
@@ -18,10 +19,10 @@ namespace Shared.Patches
     // of them were added in one frame. A base with a dozen large blueprints stopped the game for
     // seconds.
     //
-    // A large projection now starts once the one before it is in the world. Until then its
-    // projector counts as activating, as it does while the worker makes the grid, and it saves its
-    // blueprint as always. Multigrid Projector activates its projections by the same method.
-    [HarmonyPatch(typeof(MyProjectorClipboard))]
+    // A large projection now starts once the one before it is in the world. Until then the game
+    // hasn't counted its blocks to the player's limit, so a projector that is closed, switched off
+    // or gets another blueprint while it waits leaves nothing to undo.
+    [HarmonyPatch(typeof(MyProjectorBase))]
     [SuppressMessage("ReSharper", "InconsistentNaming")]
     [SuppressMessage("ReSharper", "UnusedMember.Local")]
     [SuppressMessage("ReSharper", "UnusedType.Global")]
@@ -30,92 +31,139 @@ namespace Shared.Patches
         // Smaller ones start at once
         private const int LargeBlocks = 2000;
 
+        // A build whose callback has failed never ends
+        private static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(60);
+
         private static IPluginConfig Config => Common.Config;
 
-        private static readonly Queue<(MyProjectorClipboard Clipboard, Action Callback)> Waiting =
-            new Queue<(MyProjectorClipboard, Action)>();
-        private static MyProjectorClipboard building;
-        private static MySession session;
+        private static readonly Queue<(MyProjectorBase Projector, MySession Session)> Waiting =
+            new Queue<(MyProjectorBase, MySession)>();
+        private static (MyProjectorBase Projector, MySession Session) building;
+        private static readonly Stopwatch buildTime = new Stopwatch();
+        private static int charged;
         private static bool starting;
 
-        [HarmonyPatch(nameof(MyProjectorClipboard.Activate))]
+        // First, so that Multigrid Projector reserves nothing for a projector that waits
+        [HarmonyPatch("InitializeClipboard")]
         [HarmonyPrefix]
-        [EnsureCode("b1bc7f3f")]
-        private static bool ActivatePrefix(MyProjectorClipboard __instance, Action callback)
+        [HarmonyPriority(Priority.First)]
+        [EnsureCode("dcf7ea34")]
+        private static bool InitializeClipboardPrefix(MyProjectorBase __instance, out int __state)
         {
+            __state = __instance.IsActivating ? -1 : __instance.CubeGrid.BlocksPCU;
             if (starting || !Config.FixProjectionBuild)
                 return true;
 
-            if (__instance.CopiedGrids.Sum(grid => grid.CubeBlocks.Count) <= LargeBlocks)
+            var clipboard = __instance.m_clipboard;
+            if (!clipboard.HasCopiedGrids() || clipboard.IsActive || __instance.IsActivating)
+                return true;
+
+            if (clipboard.CopiedGrids.Sum(grid => grid.CubeBlocks.Count) <= LargeBlocks)
                 return true;
 
             lock (Waiting)
             {
-                if (building == null)
+                if (building.Projector == null)
                 {
-                    building = __instance;
-                    session = MySession.Static;
+                    Begin(__instance);
                     return true;
                 }
 
-                Waiting.Enqueue((__instance, callback));
+                if (Waiting.All(entry => entry.Projector != __instance))
+                    Waiting.Enqueue((__instance, MySession.Static));
+
                 return false;
             }
+        }
+
+        // What the game has charged the player: nothing if it refused, or if Multigrid Projector counts
+        [HarmonyPatch("InitializeClipboard")]
+        [HarmonyPostfix]
+        private static void InitializeClipboardPostfix(MyProjectorBase __instance, int __state)
+        {
+            if (building.Projector == __instance && __state >= 0 && __instance.IsActivating)
+                charged = __instance.CubeGrid.BlocksPCU - __state;
         }
 
         // Called in every frame, also while the option is off, so that none is left waiting
         public static void Update()
         {
-            if (building == null)
+            if (building.Projector == null || (building.Session == MySession.Static && !IsBuilt()))
                 return;
 
-            // A session that ends can leave its last activation unfinished
-            if (session == MySession.Static)
-            {
-                if (building.m_isBeingAdded || !building.ActivationTask.IsComplete)
-                    return;
-
-                // The game adds the grids of a projector that is gone, too, and nobody closes them
-                if (building.Projector.Closed)
-                    building.Deactivate();
-            }
-
-            Action callback = null;
+            MyProjectorBase next = null;
             lock (Waiting)
             {
-                building = null;
-                while (building == null && Waiting.Count > 0)
+                building = default;
+                while (next == null && Waiting.Count > 0)
                 {
-                    var next = Waiting.Dequeue();
-                    var projector = next.Clipboard.Projector;
+                    var (projector, session) = Waiting.Dequeue();
+
+                    // One that is switched on later starts by itself
                     if (
-                        projector.MarkedForClose
-                        || projector.Closed
-                        || !next.Clipboard.HasGridsLoaded()
+                        session == MySession.Static
+                        && !projector.MarkedForClose
+                        && projector.IsWorking
+                        && projector.TierCanProject
                     )
-                    {
-                        projector.IsActivating = false;
-                        continue;
-                    }
-
-                    building = next.Clipboard;
-                    session = MySession.Static;
-                    callback = next.Callback;
+                        next = projector;
                 }
-            }
 
-            if (building == null)
-                return;
+                if (next == null)
+                    return;
+
+                Begin(next);
+            }
 
             starting = true;
             try
             {
-                building.Activate(callback);
+                next.InitializeClipboard();
             }
             finally
             {
                 starting = false;
             }
+        }
+
+        private static void Begin(MyProjectorBase projector)
+        {
+            building = (projector, MySession.Static);
+            buildTime.Restart();
+        }
+
+        // Also true when the game has refused to start it
+        private static bool IsBuilt()
+        {
+            var projector = building.Projector;
+            var clipboard = projector.m_clipboard;
+            if (clipboard.m_isBeingAdded || !clipboard.ActivationTask.IsComplete)
+            {
+                if (buildTime.Elapsed < GiveUpAfter)
+                    return false;
+
+                Common.Logger.Warning(
+                    $"The projection of projector {projector.EntityId} isn't ready after {GiveUpAfter.TotalSeconds} s, the next one starts"
+                );
+                return true;
+            }
+
+            // The game adds the grids of a projector that is gone, too. Nobody removes them, and the
+            // player keeps being charged for them.
+            if (projector.Closed && clipboard.IsActive)
+            {
+                clipboard.Deactivate();
+                MySession
+                    .Static.Players.TryGetIdentity(projector.BuiltBy)
+                    ?.BlockLimits.DecreaseBlocksBuilt(
+                        projector.BlockDefinition.GetLimitType(),
+                        charged,
+                        projector.CubeGrid,
+                        modifyBlockCount: false
+                    );
+            }
+
+            return true;
         }
     }
 }
