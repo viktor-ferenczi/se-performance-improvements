@@ -45,6 +45,7 @@
     <Compile Include="..\Shared\Logging\IPluginLogger.cs" Link="Shared\Logging\IPluginLogger.cs" />
     <Compile Include="..\Shared\Tools\Hashing.cs" Link="Shared\Tools\Hashing.cs" />
     <Compile Include="..\Shared\Tools\HashSetVersion.cs" Link="Shared\Tools\HashSetVersion.cs" />
+    <Compile Include="..\Shared\Tools\HandlersByTarget.cs" Link="Shared\Tools\HandlersByTarget.cs" />
     <Compile Include="..\Shared\Tools\MethodList.cs" Link="Shared\Tools\MethodList.cs" />
     <Compile Include="..\Shared\Tools\TypePrecompiler.cs" Link="Shared\Tools\TypePrecompiler.cs" />
     <Compile Include="..\Shared\Tools\JitRecorder.cs" Link="Shared\Tools\JitRecorder.cs" />

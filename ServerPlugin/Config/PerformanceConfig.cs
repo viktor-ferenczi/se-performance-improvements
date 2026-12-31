@@ -405,6 +405,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
+        "Deleting a large grid takes time in proportion to its block count, not to its square. The game removes the event handlers of its blocks one by one, copying the whole list each time; on a server one of these lists has every terminal block of the world",
+        Parent = "simulation"
+    )]
+    public bool FixGridDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Push apart two grids stuck inside each other after a collision, which costs most of the simulation speed while it lasts, like a ship rammed into a station in a safe zone without damage. Static grids never move",
         Parent = "simulation"
     )]
