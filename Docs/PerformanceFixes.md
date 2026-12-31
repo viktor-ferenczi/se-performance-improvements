@@ -1407,6 +1407,46 @@ In the game one update of the platform takes 2 to 3 ms and runs every 6 ticks or
 boxes cut it to about 0.4 ms. What is left is the walk over all inventory blocks and the
 Havok combine, which still grow with the block count.
 
+## Deleting large grids
+
+Option `FixGridDelete`, on by default. `GridDeletePatch.cs` (SE-3385).
+
+The game deletes a grid in one frame (`MyEntities.DeleteRememberedEntities`). The blocks of a grid
+have handlers in events they share, and each block removes its own: `Delegate.Remove` searches the
+event's list and copies it. With a list that has an entry for each block, the time and the garbage
+grow with the square of the block count. Three lists are that long:
+
+| Event | Entries | Where |
+| --- | --- | --- |
+| `ComponentAdded` and `ComponentRemoved` of the grid's component container | one for each block with an entity (`MyHierarchyComponentBase`) | client and server |
+| `IsPoweredChanged` of the grid's conveyor system | one for each conveyor endpoint | client and server |
+| `MyClientCollection.ClientRemoved` | one for each terminal block of the world, one more for each text panel | server and hosting client |
+
+The third one makes every deleted terminal block cost more the more blocks the whole world has, even
+on a small grid.
+
+The patch takes the block handlers out of the first two lists together, right before the game
+unregisters the blocks of a grid that is deleted or merged into another one
+(`MyCubeGrid.UnregisterBlocksBeforeClose`). Each block then finds a list of a few entries. The
+handlers of `ClientRemoved` that belong to terminal blocks go into a dictionary behind a single entry
+of the event. They are still called when a client leaves, but in no particular order. Each of them
+only closes a text window its client had open.
+
+The deletion still happens in one call, so the ids of the grid and its blocks are free when it
+returns, as before.
+
+Time and memory allocated to delete one station (Linux dedicated server, median of three runs):
+
+| Blocks | Without the fix | With it |
+| ---: | ---: | ---: |
+| 4,800 | 139 ms, 77 MB | 69 ms, 9 MB |
+| 9,600 | 400 ms, 464 MB | 240 ms, 21 MB |
+| 19,200 | 1,312 ms, 2,213 MB | 566 ms, 45 MB |
+| 30,400 | 2,687 ms, 5,560 MB | 1,110 ms, 76 MB |
+
+`Tools/GridDelete/rig.py` measures this. It also checks that nothing of the grid is left, that a grid
+can come back with the same ids in the same tick, that merged grids keep their handlers, and that a
+client that leaves still closes its windows.
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the

@@ -367,6 +367,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Deleting large grids",
+        description: "Deleting a large grid takes time in proportion to its block count, not to its square"
+    )]
+    public bool FixGridDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Separate stuck grids",
         description: "Pushes apart grids stuck inside each other after a collision, like a ship rammed into a station in a no-damage safe zone. Only in offline games and multiplayer games hosted by this client."
     )]

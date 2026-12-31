@@ -526,6 +526,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Inventory mass updates of grids redo only the blocks whose inventory changed (SE-2598)
     bool FixInventoryMass { get; set; }
 
+    // Deleting a large grid removes the event handlers of its blocks at once, not one by one (SE-3385)
+    bool FixGridDelete { get; set; }
+
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }
 
