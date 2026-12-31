@@ -1037,22 +1037,21 @@ Choose the pool size with `HavokThreadCountMode`.
 - **Manual** requests `HavokThreadCount` workers, between 2 and 64.
 
 On regular cluster nodes, `PinHavokThreads` defaults to on. After startup, the game
-thread and Havok workers stay on separate physical cores sharing L3 until the plugin
-unloads. The game waits for Havok to finish before scheduled programmable blocks run
-in the after-simulation phase. The main thread participates in both phases.
+thread and Havok workers stay on the CPUs of one L3 group until the plugin unloads. The
+OS moves them between the cores of that group, so several nodes can share it.
 
-When parallel PB execution is enabled, PB workers reuse the Havok cores first, then
-the other available physical cores in the same L3 group. Workers beyond that group
-keep the OS CPU set. This leaves the script thread count and frame budget unchanged.
-Linux threads created by the pinned game thread inherit its CPU mask. Performance
-assigns each PB worker its own mask before its first job, including workers that
-start later. Unrelated threads created by the game thread can still inherit its mask.
+Parallel PB workers stay on the same L3 group. Workers beyond its number of CPUs keep
+the OS CPU set. This leaves the script thread count and frame budget unchanged.
+On Linux, .NET gives each new thread the CPU mask of the process's main thread, which is
+the game thread, whichever thread starts it. Later threads therefore stay on the group,
+too. That is why no thread gets a CPU of its own: thread pool, garbage collector and JIT
+threads would all end up on the game thread's CPU.
 
 The launcher numbers regular slots on each host from zero in `CLUSTER_NODE_LOCAL_INDEX`.
 The plugin first excludes cache groups without a separate physical core for each
 Havok worker and the game thread. The index modulo the remaining group count selects a
 cache. With two eligible CCDs, slots 0 and 1 therefore use different CCDs even if
-both node names end in odd numbers. Nodes sharing a cache rotate through its cores.
+both node names end in odd numbers.
 Older launchers omit the index, so Performance falls back to the numeric suffix of
 `CLUSTER_NODE_ID`. A malformed explicit index disables placement.
 On hybrid CPUs the plugin prefers the highest performance class reported by Windows
