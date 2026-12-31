@@ -45,6 +45,9 @@ public class Plugin : IPlugin
     );
     private static readonly bool Returns =
         Environment.GetEnvironmentVariable("DELETE_PROBE_RETURN") == "1";
+    private static readonly int Projections = int.Parse(
+        Environment.GetEnvironmentVariable("DELETE_PROBE_PROJECTIONS") ?? "0"
+    );
     private const int SettleTicks = 180;
 
     // Timed parts of a deletion. A part contains the parts called from it.
@@ -175,6 +178,11 @@ public class Plugin : IPlugin
             ballast = Build(Ballast, 20000);
             return;
         }
+        if (Projections > 0)
+        {
+            StepProjections();
+            return;
+        }
         if (next < Sizes.Length)
         {
             before = Held();
@@ -253,6 +261,71 @@ public class Plugin : IPlugin
                 + (now == lists ? "same handlers" : "OTHER HANDLERS\n" + lists + "\n" + now)
                 + "\n"
         );
+    }
+
+    // Projections, closed in one frame as those of a deleted base are. The game deletes them at the
+    // end of its frames; the time of each of those deletions goes to projections.txt.
+    private static readonly List<double> Deletions = new();
+    private readonly List<WeakReference> projections = new();
+    private int projectionTick;
+
+    private static void DeletionStarts(out long __state) => __state = Stopwatch.GetTimestamp();
+
+    private static void DeletionEnds(long __state) =>
+        Deletions.Add((Stopwatch.GetTimestamp() - __state) * 1000.0 / Stopwatch.Frequency);
+
+    private void StepProjections()
+    {
+        switch (projectionTick++)
+        {
+            case 0:
+                var method = AccessTools.Method(typeof(MyEntities), "DeleteRememberedEntities");
+                new Harmony("GridDeleteProbe.Projections").Patch(
+                    method,
+                    new HarmonyMethod(typeof(Plugin), nameof(DeletionStarts))
+                    {
+                        priority = Priority.First,
+                    },
+                    finalizer: new HarmonyMethod(typeof(Plugin), nameof(DeletionEnds))
+                    {
+                        priority = Priority.Last,
+                    }
+                );
+                before = Held();
+                break;
+            case var i when i <= Projections:
+                var projection = Build(Sizes[0], 5000 + 2000 * i, projection: true);
+                projections.Add(new WeakReference(projection));
+                break;
+            case var i when i == Projections + SettleTicks:
+                with = Held();
+                ProjectionsClose();
+                Deletions.Clear();
+                break;
+            case var i when i == Projections + 2 * SettleTicks:
+                var spent = Deletions.Where(x => x > 5).ToList();
+                for (int n = 0; n < 3; n++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+                File.WriteAllText(
+                    Path.Combine(Dir, "projections.txt"),
+                    $"{Projections} projections of {Sizes[0]} blocks: longest deletion {spent.Max():F0} ms, "
+                        + $"{spent.Sum():F0} ms in {spent.Count} frames, "
+                        + $"{projections.Count(x => x.IsAlive)} still in memory, "
+                        + (Held() == before ? "nothing left" : "LEFT: " + Held())
+                        + $"\n  before: {before}\n  with:   {with}\n"
+                );
+                File.AppendAllText(Path.Combine(Dir, "delete.tsv"), "done\n");
+                break;
+        }
+    }
+
+    private void ProjectionsClose()
+    {
+        foreach (var projection in projections)
+            ((MyCubeGrid)projection.Target)?.Close();
     }
 
     // A grid that is merged into another one leaves its blocks there with all their handlers.
@@ -420,14 +493,14 @@ public class Plugin : IPlugin
 
     // The mix of a real base: four blocks in ten are armor, the others have a part in the
     // conveyor, power, terminal and gyro systems.
-    private static MyCubeGrid Build(int blocks, double at)
+    private static MyCubeGrid Build(int blocks, double at, bool projection = false)
     {
         const int side = 40;
         var builder = MyObjectBuilderSerializerKeen.CreateNewObject<MyObjectBuilder_CubeGrid>();
         builder.GridSizeEnum = MyCubeSize.Large;
         builder.IsStatic = true;
         builder.IsUnsupportedStation = true;
-        builder.CreatePhysics = true;
+        builder.CreatePhysics = !projection;
         builder.PersistentFlags = MyPersistentEntityFlags2.InScene;
         builder.PositionAndOrientation = new MyPositionAndOrientation(
             new Vector3D(at),
@@ -451,7 +524,11 @@ public class Plugin : IPlugin
             block.Min = new SerializableVector3I(i % side, layer, i / side % side);
             builder.CubeBlocks.Add(block);
         }
-        return (MyCubeGrid)MyEntities.CreateFromObjectBuilderAndAdd(builder, false);
+        var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilder(builder, false);
+        grid.IsPreview = projection;
+        grid.Save = !projection;
+        MyEntities.Add(grid);
+        return grid;
     }
 
     private static MyObjectBuilder_CubeBlock Block<T>(string subtype)
