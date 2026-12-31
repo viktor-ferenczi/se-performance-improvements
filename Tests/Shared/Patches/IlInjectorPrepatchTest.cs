@@ -42,7 +42,10 @@ public class IlInjectorPrepatchTest
 
         var image = new MemoryStream();
         assembly.Write(image);
-        var context = new AssemblyLoadContext("IlInjectorPrepatchTest", isCollectible: true);
+        // Not collectible, as on a server. The class writes its thread statics in its static
+        // constructor, and .NET 10.0.11 and 10.0.12 leave a dangling entry in the thread's list
+        // when such an assembly unloads. The test process then crashed or hung (SE-3393).
+        var context = new AssemblyLoadContext("IlInjectorPrepatchTest");
         context.Resolving += (c, name) =>
         {
             var file = Path.Combine(Bin64, name.Name + ".dll");
