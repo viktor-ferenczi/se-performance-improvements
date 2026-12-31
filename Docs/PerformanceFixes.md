@@ -1449,7 +1449,9 @@ can come back with the same ids in the same tick, that merged grids keep their h
 client that leaves still closes its windows.
 ## Deleting projections
 
-Option `FixProjectionDelete`, on by default. `ProjectionDeletePatch.cs` (SE-3385).
+Option `FixProjectionDelete`, on by default on the server and off on the client.
+`ProjectionDeletePatch.cs` (SE-3385). On a client a waiting projection, or the preview of a pasted
+blueprint, stays visible until its turn.
 
 The projections of a deleted base are all deleted in the frame after it. A projection is a grid with
 all of its blocks, so a base with a dozen large blueprints stops the game for seconds.
