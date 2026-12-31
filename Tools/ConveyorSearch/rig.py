@@ -186,6 +186,11 @@ def main():
         "--warmup", type=int, default=1200, help="ticks before the first pass"
     )
     ap.add_argument("--every", type=int, default=1800, help="ticks between passes")
+    ap.add_argument(
+        "--power",
+        action="store_true",
+        help="check the FixConveyor cache against a battery switched off and on",
+    )
     ap.add_argument("--cpus", default=None)
     ap.add_argument("--bench", action="store_true")
     ap.add_argument("--ram", default="8")
@@ -215,6 +220,7 @@ def main():
             "CONVEYOR_PROBE_PASSES": str(args.passes),
             "CONVEYOR_PROBE_WARMUP": str(args.warmup),
             "CONVEYOR_PROBE_EVERY": str(args.every),
+            "CONVEYOR_PROBE_POWER": str(int(args.power)),
         },
         stdout=open(log, "w"),
         stderr=subprocess.STDOUT,
@@ -224,6 +230,7 @@ def main():
     started = time.monotonic()
     ticks = out / "ticks.log"
     compare = out / "compare.log"
+    power = out / "power.log"
     wanted = args.seconds // 10
     ready = None
     try:
@@ -239,7 +246,10 @@ def main():
             passes_done = not args.passes or (
                 compare.exists() and "done" in compare.read_text()
             )
-            if len(lines) >= wanted and passes_done:
+            power_done = not args.power or (
+                power.exists() and "done" in power.read_text()
+            )
+            if len(lines) >= wanted and passes_done and power_done:
                 break
             time.sleep(5)
     finally:
@@ -252,6 +262,11 @@ def main():
         print(compare.read_text().rstrip())
     lines = ticks.read_text().splitlines() if ticks.exists() else []
     print(f"{len(lines)} tick lines in {out}")
+    if args.power:
+        report = power.read_text() if power.exists() else ""
+        print(report.rstrip())
+        if "FAIL" in report or "done" not in report:
+            return 1
     return 0 if lines else 1
 
 

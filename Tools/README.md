@@ -464,6 +464,10 @@ results that differ.
   [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot
   (`CONVEYOR_SLOT`) with Performance from this checkout and the probe. Results go to
   `~/.se-test/<task>-ds0/runs/NAME`.
+- `rig.py <world> --tag NAME --power --seconds 60 --option FixConveyor=true`: regression check of
+  the reachability cache of `FixConveyor` (SE-3378). The probe switches a battery off and on and
+  compares `Reachable` with a search over the network; exits 1 when they differ. A small world
+  is enough.
 - `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
   client with the client plugin, loaded through the Remote plugin. Needs httpx;
   `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar

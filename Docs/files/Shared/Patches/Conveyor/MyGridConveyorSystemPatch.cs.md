@@ -28,7 +28,7 @@ This fix eliminates most of the lag when players enter or leave cockpits and cry
 | `DropCache(MyCubeGrid)` | Static method | Removes the cache object for the group entirely. Called on grid split/merge, group membership changes, ownership change, and connector state change. |
 | `Update()` | Static method | Called every game tick; drops all caches when `FixConveyor` is toggled off. |
 | `Generation` | `long` property | Bumped by `InvalidateCache`, `DropCache` and the `FlagForRecomputation` Postfix; caches derived from conveyor network walks ([`MyAssemblerPatch.cs`](MyAssemblerPatch.cs.md)) compare their entries against it. |
-| `FlagForRecomputationPostfix` | Harmony Postfix | Bumps `Generation` when a conveyor network is flagged for recomputation (line working state, sorters, connectors, advanced rotors). It does not touch `ReachableCaches`. |
+| `FlagForRecomputationPostfix` | Harmony Postfix | Calls `InvalidateCache` when a conveyor network is flagged for recomputation (line working state, sorters, connectors, advanced rotors). |
 | `ReachablePrefix` / `ReachablePostfix` | Harmony Prefix/Postfix | Cache-backed shortcut for `Reachable(IMyConveyorEndpoint, IMyConveyorEndpoint)`. |
 | `ReachableByPlayerPrefix` | Harmony Prefix | Negative-result shortcut for `Reachable(IMyConveyorEndpointBlock, IMyConveyorEndpointBlock, long, MyDefinitionId, Predicate<>)`. |
 
