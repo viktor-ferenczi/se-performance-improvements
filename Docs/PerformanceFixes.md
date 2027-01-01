@@ -1209,7 +1209,9 @@ Removing the physics world discards any pending edits.
 
 Caches the result of `Reachable` calls, because they are very numerous for grids
 with long conveyor networks (capital ships, production bases). There is a separate
-cache per logical grid group.
+cache per logical grid group. The two directions between a pair of blocks are cached
+separately, because a sorter lets items through only one way. Grids joined by a connector
+in trading mode are in different logical groups; the game searches for those every time.
 
 Cache invalidation conditions:
 
@@ -1217,6 +1219,8 @@ Cache invalidation conditions:
 - grid split/merge
 - grid ownership change
 - connector lock/unlock or config change
+- a conveyor line starts or stops working, for example when the grid gets or loses power,
+  or when a tube or a block on the line is damaged, ground down or removed
 - grid added/removed to/from logical group
 
 It eliminates most of the lag when players enter/leave cockpits or cryopods. It
@@ -1241,10 +1245,9 @@ The walk depends only on the conveyor network and on block ownership, so its
 result, the list of reachable assemblers, is cached per assembler for five
 seconds. The random choice and the checks on the candidates (not disassembling,
 not a slave, non-empty queue) still run on every call. The entries are discarded
-at once by every event which invalidates the reachability cache above and also
-when a conveyor network is flagged for recomputation, which covers conveyor lines
-losing or regaining power and sorter changes. Faction relation changes are only
-picked up when an entry expires, up to five seconds later.
+at once by every event which invalidates the reachability cache above. Faction
+relation changes are only picked up when an entry expires, up to five seconds
+later.
 
 Measured on that test world with the plugin's other fixes on, main thread frame
 time at idle went from about 2.9 ms to 2.4 ms, and the lock contention seen in the
