@@ -468,6 +468,10 @@ results that differ.
   the reachability cache of `FixConveyor` (SE-3378). The probe switches a battery off and on and
   compares `Reachable` with a search over the network; exits 1 when they differ. A small world
   is enough.
+- `rig.py <world> --tag NAME --breaks --seconds 60 --option FixConveyor=true`: the same for
+  connections that end (SE-3430): tubes, junctions and sorters damaged, ground down or removed, a
+  grid split, pistons, rotors and connectors disconnected, blocks switched off. The last cases
+  place and weld a block between two lines instead. Takes about 4 min.
 - `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
   client with the client plugin, loaded through the Remote plugin. Needs httpx;
   `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar

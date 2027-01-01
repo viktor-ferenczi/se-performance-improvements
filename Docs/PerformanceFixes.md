@@ -1217,7 +1217,8 @@ Cache invalidation conditions:
 - grid split/merge
 - grid ownership change
 - connector lock/unlock or config change
-- a conveyor line starts or stops working, for example when the grid gets or loses power
+- a conveyor line starts or stops working, for example when the grid gets or loses power,
+  or when a tube or a block on the line is damaged, ground down or removed
 - grid added/removed to/from logical group
 
 It eliminates most of the lag when players enter/leave cockpits or cryopods. It

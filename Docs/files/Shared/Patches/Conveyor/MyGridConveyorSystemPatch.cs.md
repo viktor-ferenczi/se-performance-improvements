@@ -15,7 +15,7 @@
 
 On a cache hit, the Prefix skips the original method entirely and returns the stored boolean result. On a miss, the original method runs and the Postfix stores the result. The overload that takes a player-id and item-definition additionally uses the cache to short-circuit the entire call whenever the endpoint pair is already known to be unreachable (it cannot short-circuit known-reachable pairs because the player/item filters may differ).
 
-Cache invalidation is not done inside this class directly; instead the sibling patches ([`MyCubeGridPatchForConveyor.cs`](MyCubeGridPatchForConveyor.cs.md), [`MyCubeBlockPatchForConveyor.cs`](MyCubeBlockPatchForConveyor.cs.md), [`MyShipConnectorPatchForConveyor.cs`](MyShipConnectorPatchForConveyor.cs.md)) call `InvalidateCache` (clears entries but keeps the cache object) or `DropCache` (removes the cache object entirely from the dictionary) whenever a topology-changing event occurs. Turning the fix off at runtime causes `Update()` to clear and discard all cache objects so the game reverts to unpatched behaviour immediately.
+Cache invalidation is not done inside this class directly; instead the sibling patches ([`MyCubeGridPatchForConveyor.cs`](MyCubeGridPatchForConveyor.cs.md), [`MyCubeBlockPatchForConveyor.cs`](MyCubeBlockPatchForConveyor.cs.md), [`MyConveyorLinePatchForConveyor.cs`](MyConveyorLinePatchForConveyor.cs.md), [`MyShipConnectorPatchForConveyor.cs`](MyShipConnectorPatchForConveyor.cs.md)) call `InvalidateCache` (clears entries but keeps the cache object) or `DropCache` (removes the cache object entirely from the dictionary) whenever a topology-changing event occurs. Turning the fix off at runtime causes `Update()` to clear and discard all cache objects so the game reverts to unpatched behaviour immediately.
 
 This fix eliminates most of the lag when players enter or leave cockpits and cryopods, and reduces conveyor overhead while loading large production grids. See the *Cached MyGridConveyorSystem.Reachable* section of `Docs/PerformanceFixes.md` for the full rationale.
 
@@ -47,6 +47,7 @@ This fix eliminates most of the lag when players enter or leave cockpits and cry
 - [`RwLockDictionary.cs`](../../Tools/RwLockDictionary.cs.md) — thread-safe dictionary wrapper for the per-group cache map
 - [`MyCubeGridPatchForConveyor.cs`](MyCubeGridPatchForConveyor.cs.md) — grid lifecycle invalidation hooks
 - [`MyCubeBlockPatchForConveyor.cs`](MyCubeBlockPatchForConveyor.cs.md) — block functional-state invalidation hook
+- [`MyConveyorLinePatchForConveyor.cs`](MyConveyorLinePatchForConveyor.cs.md) — invalidation hook for lines cut by a broken tube or endpoint
 - [`MyShipConnectorPatchForConveyor.cs`](MyShipConnectorPatchForConveyor.cs.md) — connector lock/unlock invalidation hook
 - [`MyAssemblerPatch.cs`](MyAssemblerPatch.cs.md) — derived cache validated against `Generation`
 - [conveyor](../../../../modules/conveyor.md) — module overview
