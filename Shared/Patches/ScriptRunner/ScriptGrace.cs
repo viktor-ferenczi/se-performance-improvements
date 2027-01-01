@@ -72,8 +72,8 @@ namespace Shared.Patches
         {
             private static bool Prepare() => Patch.Prepare();
 
-            // The server instantiates a PB loaded with a program once it is compiled. The game's
-            // condition, as the plugin's background compilation clears m_needsInstantiation here.
+            // The server instantiates a PB loaded with a program once it is compiled. This is the
+            // game's condition for setting m_needsInstantiation.
             [HarmonyPostfix]
             [HarmonyPatch(typeof(MyProgrammableBlock), nameof(MyProgrammableBlock.Init))]
             private static void InitPostfix(MyProgrammableBlock __instance)
