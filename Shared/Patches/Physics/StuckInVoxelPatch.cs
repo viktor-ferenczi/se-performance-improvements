@@ -80,6 +80,7 @@ namespace Shared.Patches
             public bool Moving;
             public int MoveTicks;
             public Vector3D Step;
+            public StuckGridsPatch.GroupShape Shape;
         }
 
         // Filled by the contact callback, which may run on the physics worker threads
@@ -210,7 +211,7 @@ namespace Shared.Patches
                 return false;
             }
 
-            StuckGridsPatch.Move(grid, stuck.Step);
+            StuckGridsPatch.Move(grid, stuck.Step, stuck.Shape);
             stuck.MoveTicks++;
             return true;
         }
@@ -235,6 +236,7 @@ namespace Shared.Patches
                 direction = grid.WorldMatrix.Up;
 
             stuck.Step = Vector3D.Normalize(direction) * StepMeters;
+            stuck.Shape = new StuckGridsPatch.GroupShape(grid);
             stuck.Moving = true;
             Log.Info(
                 $"Grid {StuckGridsPatch.Name(grid)} is stuck inside {Name(stuck.Voxel)}, pushing it out"

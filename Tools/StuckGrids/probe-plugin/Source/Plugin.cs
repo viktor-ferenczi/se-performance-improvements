@@ -77,6 +77,8 @@ namespace StuckProbe;
 // velocity explains (teleports). Then one line per rover grid, an INTRUDER line, and NORMALS:
 // the deep rover-platform contacts by the direction of their normal, and the lowest value
 // HkContactPoint.Distance gave for a wheel.
+//
+// Heads mode (SE-3459): see Heads.cs.
 public class Plugin : IPlugin
 {
     public void Init(object gameInstance)
@@ -126,6 +128,7 @@ public static class Probe
     private static readonly int DebrisCopies = (int)Number("STUCK_DEBRIS_COPIES", 3);
     private static readonly bool Wake = Environment.GetEnvironmentVariable("STUCK_WAKE") == "1";
     private static readonly List<DebrisGrid> DebrisGrids = new List<DebrisGrid>();
+    private static readonly int HeadCount = (int)Number("STUCK_HEADS", 0);
     private static MyVoxelBase voxel;
     private static readonly string Rover = Environment.GetEnvironmentVariable("STUCK_ROVER");
     private static readonly string Planet =
@@ -216,7 +219,7 @@ public static class Probe
                 $"world ready, {Shots.Length} shots, the first in {Warmup} s, measuring {Seconds} s after the last launch"
             );
             table = new StreamWriter(Path.Combine(Dir, "seconds.tsv"));
-            if (VoxelKind != null)
+            if (VoxelKind != null && HeadCount == 0)
                 SpawnVoxel();
             table.WriteLine(
                 "shot\tsecond\tframes\tupdate_ms\tphysics_ratio\tdistance_m\tspeed_mps\tcontacts\tdeep\tdeepest_m\tactive"
@@ -226,6 +229,14 @@ public static class Probe
         // The world has no player, and the respawn screen pauses an offline game
         if (MySandboxGame.IsPaused)
             MySandboxGame.IsPaused = false;
+
+        if (HeadCount != 0)
+        {
+            done = Heads.Update(HeadCount, VoxelKind == "asteroid", Warmup, Seconds);
+            if (done)
+                Log("DONE");
+            return;
+        }
 
         frames++;
         updateTicks += ticks;
@@ -436,7 +447,7 @@ public static class Probe
         Log($"shot {shot}: launched {grids.Count} grids at {speed} m/s");
     }
 
-    private static void Stop(MyCubeGrid ship)
+    internal static void Stop(MyCubeGrid ship)
     {
         foreach (var node in MyCubeGridGroups.Static.Physical.GetGroup(ship).Nodes)
         {
