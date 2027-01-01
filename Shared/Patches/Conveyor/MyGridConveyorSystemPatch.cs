@@ -20,6 +20,8 @@ using TLogicalGroup = VRage.Groups.MyGroups<
     Sandbox.Game.Entities.MyCubeGrid,
     Sandbox.Game.Entities.MyGridLogicalGroupData
 >.Group;
+// Keyed by the entity ids of the two blocks in the order asked: a sorter connects them one way only
+using TReachableCache = Shared.Tools.UintCache<System.ValueTuple<long, long>>;
 
 namespace Shared.Patches
 {
@@ -41,8 +43,8 @@ namespace Shared.Patches
 
         private static bool Prepare() => Optional.Prepare();
 
-        private static readonly RwLockDictionary<TLogicalGroup, UintCache<ulong>> ReachableCaches =
-            new RwLockDictionary<TLogicalGroup, UintCache<ulong>>();
+        private static readonly RwLockDictionary<TLogicalGroup, TReachableCache> ReachableCaches =
+            new RwLockDictionary<TLogicalGroup, TReachableCache>();
 
         // Bumped whenever a conveyor network may have changed (the same events which invalidate
         // the reachability caches above). Other caches derived from conveyor network walks, like
@@ -51,9 +53,9 @@ namespace Shared.Patches
         private static long generation;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static UintCache<ulong> CreateCache()
+        private static TReachableCache CreateCache()
         {
-            return new UintCache<ulong>(999999999, 16, collectStats: true);
+            return new TReachableCache(999999999, 16, collectStats: true);
         }
 
         // Reads the conveyor counters into the snapshot, resetting them. The per-group
@@ -140,9 +142,17 @@ namespace Shared.Patches
             ReachableCaches.FinishWriting();
         }
 
+        // Returns null if there is no cache for the pair. The game has to search then if
+        // mayConnect is true, otherwise the blocks are not connected
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static UintCache<ulong> GetCache(IMyConveyorEndpoint from, IMyConveyorEndpoint to)
+        private static TReachableCache GetCache(
+            IMyConveyorEndpoint from,
+            IMyConveyorEndpoint to,
+            out bool mayConnect
+        )
         {
+            mayConnect = false;
+
             var fromGrid = from?.CubeBlock?.CubeGrid;
             var toGrid = to?.CubeBlock?.CubeGrid;
 
@@ -155,6 +165,10 @@ namespace Shared.Patches
             var toGroup = MyCubeGridGroups.Static.Logical.GetGroup(toGrid);
             if (group != toGroup)
             {
+                // Connectors in trading mode join the conveyors, but not the logical groups.
+                // Changes on one side clear only that side's cache, so these are not cached.
+                var physical = MyCubeGridGroups.Static.Physical;
+                mayConnect = physical.GetGroup(fromGrid) == physical.GetGroup(toGrid);
                 return null;
             }
 
@@ -195,26 +209,25 @@ namespace Shared.Patches
             IMyConveyorEndpoint from,
             IMyConveyorEndpoint to,
             ref bool __result,
-            ref (UintCache<ulong>, ulong) __state
+            ref (TReachableCache, (long, long)) __state
         )
         {
             if (!Config.FixConveyor)
             {
-                __state = (null, 0);
+                __state = (null, default);
                 return true;
             }
 
             try
             {
-                var cache = GetCache(from, to);
+                var cache = GetCache(from, to, out var mayConnect);
                 if (cache == null)
                 {
                     __result = false;
-                    return false;
+                    return mayConnect;
                 }
 
-                var key =
-                    (ulong)(from?.CubeBlock.EntityId ?? 0) ^ (ulong)(to?.CubeBlock.EntityId ?? 0);
+                var key = (from.CubeBlock.EntityId, to.CubeBlock.EntityId);
 
                 if (cache.TryGetValue(key, out var value))
                 {
@@ -231,7 +244,7 @@ namespace Shared.Patches
                     from?.CubeBlock.EntityId ?? 0,
                     to?.CubeBlock.EntityId ?? 0
                 );
-                __state = (null, 0);
+                __state = (null, default);
             }
 
             return true;
@@ -240,7 +253,10 @@ namespace Shared.Patches
         [HarmonyPostfix]
         [HarmonyPatch("Reachable", typeof(IMyConveyorEndpoint), typeof(IMyConveyorEndpoint))]
         [EnsureCode("73bf029a")]
-        private static void ReachablePostfix(bool __result, ref (UintCache<ulong>, ulong) __state)
+        private static void ReachablePostfix(
+            bool __result,
+            ref (TReachableCache, (long, long)) __state
+        )
         {
             __state.Item1?.Store(__state.Item2, __result ? 1u : 0u, 999999999);
         }
@@ -269,16 +285,14 @@ namespace Shared.Patches
 
             try
             {
-                var cache = GetCache(sourceEndpoint, endPointEndpoint);
+                var cache = GetCache(sourceEndpoint, endPointEndpoint, out var mayConnect);
                 if (cache == null)
                 {
                     __result = false;
-                    return false;
+                    return mayConnect;
                 }
 
-                var key =
-                    (ulong)(sourceEndpoint?.CubeBlock.EntityId ?? 0)
-                    ^ (ulong)(endPointEndpoint?.CubeBlock.EntityId ?? 0);
+                var key = (sourceEndpoint.CubeBlock.EntityId, endPointEndpoint.CubeBlock.EntityId);
 
                 if (cache.TryGetValue(key, out var value) && value == 0)
                 {

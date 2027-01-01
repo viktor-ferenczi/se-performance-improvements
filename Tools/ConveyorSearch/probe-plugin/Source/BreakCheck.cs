@@ -18,9 +18,10 @@ namespace ConveyorProbe;
 
 // Regression check of the reachability cache of FixConveyor (SE-3430), with CONVEYOR_PROBE_BREAKS=1.
 // Each case builds two connected containers, asks for the pair once so the answer is cached, then
-// ends the connection in one way. The last cases join two containers instead. MyGridConveyorSystem.Reachable, which the cache answers, has to
-// agree with a search over the network, which it doesn't, at the start and at the end of every
-// tick around the break and 5 s later. Asking at both ends matters, since the game cuts some lines
+// ends the connection in one way. The last cases join two containers instead.
+// MyGridConveyorSystem.Reachable, which the cache answers, has to agree with a search over the
+// network, which it doesn't, at the start and at the end of every tick around the break and 5 s
+// later. Asking at both ends matters, since the game cuts some lines
 // only on the tick after the damage, when the cache may have been filled again. Writes breaks.log.
 internal static class BreakCheck
 {
@@ -115,6 +116,51 @@ internal static class BreakCheck
         );
     }
 
+    // Pairs asked in both directions (SE-3432), which a sorter between them lets through only one
+    // way. The last ones are on two grids
+    private static IEnumerable<(string, Func<Case>)> Pairs()
+    {
+        yield return ("junction", () => Line(Junction(), true, null, true));
+        yield return ("sorter", () => Line(Sorter(), true, null, true));
+        yield return ("nothing", () => Gap(null));
+        yield return ("connector", () => Connector(null, true));
+        yield return ("connector in trading mode", () => Connector(null, true, true));
+        yield return ("connector, not connected", () => Connector(null, false));
+    }
+
+    // What both Reachable overloads answer compared with the searches they stand for. The first
+    // question after a clear fills the cache, the later ones are answered from it
+    private static string AskBothWays(Case c, bool backFirst)
+    {
+        var a = (IMyConveyorEndpointBlock)(backFirst ? c.To : c.From);
+        var b = (IMyConveyorEndpointBlock)(backFirst ? c.From : c.To);
+        var item = MyDefinitionId.Parse("MyObjectBuilder_Ingot/Iron");
+        var answers = new List<string>();
+        void Compare(string what, bool search, bool reachable) =>
+            answers.Add($"{what} {reachable}{(search == reachable ? "" : " WRONG")}");
+
+        // Flagging the network for recomputation clears the cache
+        foreach (var grid in new[] { c.From.CubeGrid, c.To.CubeGrid })
+            grid.GridSystems.ConveyorSystem.FlagForRecomputation();
+        foreach (var (from, to) in new[] { (a, b), (b, a), (a, b) })
+        {
+            var way = from.ConveyorEndpoint == End(c.From) ? "there" : "back";
+            Compare(
+                way,
+                Search(from.ConveyorEndpoint, to.ConveyorEndpoint),
+                MyGridConveyorSystem.Reachable(from.ConveyorEndpoint, to.ConveyorEndpoint)
+            );
+            var found = new List<IMyConveyorEndpoint>();
+            MyGridConveyorSystem.AppendReachableEndpoints(from, 0, found, item);
+            Compare(
+                way + " with item",
+                found.Contains(to.ConveyorEndpoint),
+                MyGridConveyorSystem.Reachable(from, to, 0, item)
+            );
+        }
+        return string.Join(", ", answers);
+    }
+
     // Yields the ticks to wait
     public static IEnumerator<int> Run(string dir)
     {
@@ -183,6 +229,28 @@ internal static class BreakCheck
             Close(c);
             yield return 60;
         }
+
+        foreach (var (name, create) in Pairs())
+        {
+            var c = create();
+            yield return 300;
+            if (c.Connected == true && c.Top != null)
+            {
+                ((MyShipConnector)c.Block(Middle)).TryConnect();
+                yield return 120;
+            }
+            foreach (var backFirst in new[] { false, true })
+            {
+                var answers = AskBothWays(c, backFirst);
+                var setup = Search(c) == (c.Before && c.Connected == true);
+                Log(
+                    $"{(setup && !answers.Contains("WRONG") ? "PASS" : "FAIL")} both ways, {name}: {answers}"
+                        + (setup ? "" : ", not set up as meant")
+                );
+            }
+            Close(c);
+            yield return 60;
+        }
         Log("done");
     }
 
@@ -199,11 +267,13 @@ internal static class BreakCheck
     private static IMyConveyorEndpoint End(MyCubeBlock block) =>
         ((IMyConveyorEndpointBlock)block).ConveyorEndpoint;
 
-    private static bool Search(Case c)
+    private static bool Search(Case c) => Search(End(c.From), End(c.To));
+
+    private static bool Search(IMyConveyorEndpoint from, IMyConveyorEndpoint to)
     {
         var found = new List<IMyConveyorEndpoint>();
-        MyGridConveyorSystem.FindReachable(End(c.From), found);
-        return found.Contains(End(c.To));
+        MyGridConveyorSystem.FindReachable(from, found);
+        return found.Contains(to);
     }
 
     private static bool Reachable(Case c) => MyGridConveyorSystem.Reachable(End(c.From), End(c.To));
@@ -400,14 +470,21 @@ internal static class BreakCheck
         };
     }
 
-    private static Case Connector(Func<Case, bool> end, bool? connected)
+    private static Case Connector(Func<Case, bool> end, bool? connected, bool trading = false)
     {
+        var connector = (MyObjectBuilder_ShipConnector)Block(
+            "ShipConnector/Connector",
+            Middle,
+            Direction.Right,
+            Direction.Up
+        );
+        connector.TradingEnabled = trading;
         var left = Grid(
             new List<MyObjectBuilder_CubeBlock>
             {
                 Container(Vector3I.Zero),
                 Battery(new Vector3I(1, 1, 3)),
-                Block("ShipConnector/Connector", Middle, Direction.Right, Direction.Up),
+                connector,
             },
             Vector3D.Zero,
             true
