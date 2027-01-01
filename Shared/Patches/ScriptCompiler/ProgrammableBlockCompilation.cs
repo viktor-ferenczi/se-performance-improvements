@@ -31,6 +31,10 @@ internal static class ProgrammableBlockCompilation
 
     private static readonly ConditionalWeakTable<MyProgrammableBlock, Request> Pending = new();
 
+    // Blocks whose compile finished after their first update, by the request that finished. In the
+    // game the script would be running by then.
+    private static readonly ConditionalWeakTable<MyProgrammableBlock, Request> Late = new();
+
     [HarmonyPrefix]
     [HarmonyPatch("Closing")]
     private static void Forget(MyProgrammableBlock __instance) => Pending.Remove(__instance);
@@ -41,7 +45,10 @@ internal static class ProgrammableBlockCompilation
     {
         // The game starts a script in the first update after the block is made, whatever stopped it
         // before that. Welding a projected block does: it gets its owner right after Init (DIS-291).
-        // Keep the queued compile for that start. Later the script would be running, and stops.
+        // Keep the queued compile for that start. Later the script would be running, and stops, also
+        // when it is compiled and waits for the next update to start.
+        if (Late.Remove(__instance))
+            __instance.m_needsInstantiation = false;
         if (!__instance.m_needsInstantiation)
             Pending.Remove(__instance);
     }
@@ -101,6 +108,7 @@ internal static class ProgrammableBlockCompilation
     {
         var block = __instance;
         Pending.Remove(block);
+        Late.Remove(block);
         if (!CompilationWorkers.Enabled || !Sync.IsServer)
             return true;
 
@@ -158,7 +166,8 @@ internal static class ProgrammableBlockCompilation
                                 || !block.CubeGrid.CreatePhysics
                             )
                                 return;
-                            // The result may arrive before the block's first update
+                            // The result may arrive before the block's first update, which clears this
+                            bool late = !block.m_needsInstantiation;
                             block.m_needsInstantiation = false;
                             block.m_terminationReason = MyProgrammableBlock
                                 .ScriptTerminationReason
@@ -183,6 +192,8 @@ internal static class ProgrammableBlockCompilation
                                 else if (needsInstance)
                                 {
                                     block.m_needsInstantiation = true;
+                                    if (late)
+                                        Late.Add(block, request);
                                     block.NeedsUpdate |= MyEntityUpdateEnum.EACH_FRAME;
                                 }
                             }

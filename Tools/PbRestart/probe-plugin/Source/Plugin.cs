@@ -50,9 +50,12 @@ public class Plugin : IPlugin
         "late owner",
         "running owner",
         "exception",
+        "window",
+        "yard",
+        "yard private",
         "welder",
     };
-    private const int WelderX = 30;
+    private const int WelderX = 40;
     private const int SettleTicks = 600;
 
     private sealed class Case
@@ -72,6 +75,7 @@ public class Plugin : IPlugin
     private static long compileMax;
 
     private readonly List<Case> cases = new();
+    private readonly Dictionary<string, int> steps = new();
     private int tick;
     private long owner;
     private long other;
@@ -95,10 +99,39 @@ public class Plugin : IPlugin
             }
         );
         harmony.Patch(
+            AccessTools.Method(typeof(MyProgrammableBlock), "UpdateBeforeSimulation"),
+            prefix: new HarmonyMethod(typeof(Plugin), nameof(Window)) { priority = Priority.First }
+        );
+        harmony.Patch(
             AccessTools.Method(typeof(MyProgrammableBlock), "Compile"),
             prefix: new HarmonyMethod(typeof(Plugin), nameof(Enter)) { priority = Priority.First },
             finalizer: new HarmonyMethod(typeof(Plugin), nameof(Leave)) { priority = Priority.Last }
         );
+    }
+
+    private static long window;
+    private static long windowOwner;
+    private static int windowTick;
+    private static int now;
+    private static string windowNote = "never";
+
+    // Before the update that starts the compiled script: changes the owner at the last moment
+    private static void Window(MyProgrammableBlock __instance)
+    {
+        if (
+            __instance.EntityId == window
+            && now >= windowTick + 2
+            && __instance.CurrentAssembly != null
+            && __instance.m_needsInstantiation
+        )
+            ChangeInWindow(__instance, "compiled, not started yet");
+    }
+
+    private static void ChangeInWindow(MyProgrammableBlock pb, string when)
+    {
+        window = 0;
+        windowNote = $"owner changed {now - windowTick} updates after the weld, {when}";
+        pb.ChangeOwner(windowOwner, MyOwnershipShareModeEnum.Faction);
     }
 
     private static void CountCompile()
@@ -125,6 +158,7 @@ public class Plugin : IPlugin
     {
         if (Dir == null || done || MySession.Static?.Ready != true || ++tick < 120)
             return;
+        now = tick;
         try
         {
             Step();
@@ -166,6 +200,7 @@ public class Plugin : IPlugin
             welded++;
             Grid("paste", 2000, false);
             Grid("paste+owner", 3000, true);
+            Grid("paste+exception", 4000, false);
         }
         foreach (var c in cases.ToArray())
             Later(c);
@@ -216,6 +251,11 @@ public class Plugin : IPlugin
                     .Method(typeof(MyProgrammableBlock), "Recompile")
                     .Invoke(pb, new object[] { true });
                 break;
+            case "window":
+                window = pb.EntityId;
+                windowOwner = other;
+                windowTick = tick;
+                break;
             case "off":
                 pb.Enabled = false;
                 break;
@@ -252,8 +292,33 @@ public class Plugin : IPlugin
             c.InFlight = pb.CurrentAssembly == null;
             pb.ChangeOwner(other, MyOwnershipShareModeEnum.Faction);
         }
+        // Without the worker compiles the script started in the block's first update
+        if (c.Name == "window" && window != 0 && age >= 2 && pb.m_instance != null)
+            ChangeInWindow(pb, "script started");
+        // Welded up in steps, as a shipyard does it, and handed to the customer when it is done
+        bool yard = c.Name.StartsWith("yard");
+        if (yard && age % 10 == 5 && age < 400 && !pb.SlimBlock.IsFullIntegrity)
+        {
+            var parts = welder.GetInventory();
+            pb.SlimBlock.MoveItemsToConstructionStockpile(parts);
+            pb.SlimBlock.IncreaseMountLevel(0.5f, owner, parts);
+            steps[c.Name] = steps.TryGetValue(c.Name, out int done) ? done + 1 : 1;
+            c.Note =
+                $"weld step {steps[c.Name]} at {age}, {pb.SlimBlock.BuildLevelRatio:0.00} built, owner {(pb.OwnerId == owner ? "player" : pb.OwnerId.ToString())} {pb.IDModule?.ShareMode}";
+        }
+        if (yard && age == 420)
+        {
+            c.Note +=
+                $", before the yard hands it over: {(pb.m_instance == null ? "no script" : "script")}";
+            pb.CubeGrid.ChangeOwnerRequest(
+                pb.CubeGrid,
+                pb,
+                owner,
+                c.Name == "yard" ? MyOwnershipShareModeEnum.Faction : MyOwnershipShareModeEnum.None
+            );
+        }
         // Welded up, so that the scripts also run
-        if (age == 5 && pb.CubeGrid == station && c.Name != "welder")
+        if (age == 5 && pb.CubeGrid == station && c.Name != "welder" && !yard)
         {
             var inventory = welder.GetInventory();
             pb.SlimBlock.MoveItemsToConstructionStockpile(inventory);
@@ -281,6 +346,7 @@ public class Plugin : IPlugin
             var builder = (MyObjectBuilder_CubeGrid)pb.CubeGrid.GetObjectBuilder();
             foreach (var b in builder.CubeBlocks.OfType<MyObjectBuilder_MyProgrammableBlock>())
                 b.Program = Program("return " + c.Name, 'P');
+            c.Row += $" stopped before it came back: {pb.m_instance == null}";
             pb.CubeGrid.Close();
             MyEntities.DeleteRememberedEntities();
             var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilderAndAdd(builder, false);
@@ -329,6 +395,8 @@ public class Plugin : IPlugin
             pb.m_instance == null ? "stopped"
             : pb.CustomData.Contains('m') ? "runs"
             : "made, never ran";
+        if (c.Name == "window")
+            c.Note = windowNote;
         string line = pb.DetailedInfo.ToString().Split('\n')[0].Trim();
         return $"{c.Name}\t{state}\t{Ran(pb)}\t{c.InFlight}\t{pb.m_terminationReason}\t{line}\t{c.Note}";
     }
@@ -370,7 +438,7 @@ public class Plugin : IPlugin
         text.Append("int n; public Program() { Me.CustomData += \"").Append(mark);
         text.Append("\"; Runtime.UpdateFrequency = UpdateFrequency.Update1; }\n");
         text.Append("public void Main(string a, UpdateType t) { ");
-        if (name == "exception")
+        if (name.EndsWith("exception"))
             text.Append("if (n == 5) throw new Exception(\"probe\"); ");
         text.Append("if (n++ < 20) Me.CustomData += \"m\"; Echo(\"run \" + n); }\n");
         for (int i = 0; i < 400; i++)
