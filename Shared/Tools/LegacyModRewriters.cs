@@ -9,8 +9,8 @@ namespace Shared.Tools;
 // loading the compat plugins by their legacy IDs (se-dotnet-compat, se-linux-compat), are no
 // longer supported.
 //
-// Those loaders predate the Rewrite hook. The compat plugin builds they pin on PluginHub and
-// MagnetarHub (dotnet-compat 90b08f2 on the client and 0f01870 on the server, linux-compat
+// Those loaders predate the Rewrite hook. The compat plugin builds they pin on Pulsar Hub and
+// Magnetar Hub (dotnet-compat 90b08f2 on the client and 0f01870 on the server, linux-compat
 // 0d7204b on both) rewrite mod scripts on their own instead: dotnet-compat patches
 // MyScriptCompiler.CreateCompilation and exposes the CompilerHookExtensions.RewriterFactories
 // list, and linux-compat appends its PathSubstitutionRewriter to that list from its

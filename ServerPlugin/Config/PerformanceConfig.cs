@@ -335,6 +335,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "Compress planets off the game thread when sending them to clients (needs restart)",
+        Parent = "simulation"
+    )]
+    public bool FixVoxelStream
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
+
+    [BoolOption(
         "Ore detectors read only the voxels within their range, instead of the whole box around it",
         Parent = "simulation"
     )]
@@ -393,6 +403,26 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
         get;
         set => SetField(ref field, value);
     } = false;
+
+    [BoolOption(
+        "Deleting a large grid takes time in proportion to its block count, not to its square. The game removes the event handlers of its blocks one by one, copying the whole list each time; on a server one of these lists has every terminal block of the world",
+        Parent = "simulation"
+    )]
+    public bool FixGridDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
+        "Large projections are deleted one per frame, not all in the frame after their projectors. A base with a dozen large blueprints stops the server for seconds otherwise",
+        Parent = "simulation"
+    )]
+    public bool FixProjectionDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
 
     [BoolOption(
         "Push apart two grids stuck inside each other after a collision, which costs most of the simulation speed while it lasts, like a ship rammed into a station in a safe zone without damage. Static grids never move",
@@ -503,7 +533,7 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
-        "On cluster nodes, keep the game thread and Havok workers on separate cores sharing L3. Parallel programmable block workers reuse the physics cores after simulation. Prefer performance cores on hybrid CPUs. Requires restart.",
+        "On cluster nodes, keep the game thread, the Havok workers and the parallel programmable block workers on the cores sharing one L3 cache. Prefer performance cores on hybrid CPUs. Requires restart.",
         Parent = "restart"
     )]
     public bool PinHavokThreads

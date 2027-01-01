@@ -305,7 +305,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <PackageReference Include="Lib.Harmony" Version="3.0.0-rc.11" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <!-- Shipped next to the plugin and loaded under another name at runtime, never compiled against; see Shared/Patches/Image/ImageSharpRuntime.cs -->
     <PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" ExcludeAssets="compile" GeneratePathProperty="true" />
@@ -362,7 +362,7 @@
        Both launchers share that folder, so the net4x and the net5+ builds of this
        plugin would overwrite each other there; on Windows the net5+ build wins.
        Magnetar scans Local recursively for assemblies and identifies each plugin by
-       its DLL file name, so the plugin is deployed flat, with the MagnetarHub
+       its DLL file name, so the plugin is deployed flat, with the Magnetar Hub
        registration XML next to it as <AssemblyName>.dll.xml. -->
   <Target Name="DeployPlugin" AfterTargets="Build"
           Condition="'$(RunPostBuildEvent)' != 'Never' And '$(TargetFramework)' != '' And ('$(TargetFrameworks)' == '' Or !$(TargetFramework.StartsWith('net4')))">

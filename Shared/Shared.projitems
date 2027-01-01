@@ -22,6 +22,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Connector\MyShipConnectorPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\MyAssemblerPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\ConveyorSearchPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\MyConveyorLinePatchForConveyor.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\MyCubeBlockPatchForConveyor.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\MyCubeGridPatchForConveyor.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Conveyor\MyGridConveyorSystemPatch.cs" />
@@ -123,10 +124,14 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Jit\GridPrecompiler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\BackgroundGridInit.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\GridBatches.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\GridDeletePatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\ProjectionDeletePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\InitGate.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MySandboxGamePatchForVoxelPreload.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MyStorageBasePatchForVoxelPreload.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\MyStorageExtensionsPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\VoxelSnapshot.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Voxel\VoxelStreamPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\WindTurbine\MyWindTurbinePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Thrust\MyThrustDamagePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Plugin\Common.cs" />
@@ -138,6 +143,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\CodeChange.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ConveyorStat.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\EnsureCode.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\HandlersByTarget.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\GameAssembliesToPublicize.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\Hashing.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\HashSetVersion.cs" />
@@ -160,6 +166,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RunGrace.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\WorkerPool.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\RewriterIdentity.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Tools\RewriterProbe.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\CompilationQueue.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\PerformanceStorage.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Tools\ScriptCacheKey.cs" />

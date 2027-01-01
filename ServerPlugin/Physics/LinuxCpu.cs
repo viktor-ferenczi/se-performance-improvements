@@ -28,10 +28,11 @@ internal static class LinuxCpu
         return mask;
     }
 
-    internal static byte[] Single(int length, int cpu)
+    internal static byte[] Mask(int length, IEnumerable<int> cpus)
     {
         var mask = new byte[length];
-        mask[cpu / 8] = (byte)(1 << (cpu % 8));
+        foreach (var cpu in cpus)
+            mask[cpu / 8] |= (byte)(1 << (cpu % 8));
         return mask;
     }
 
@@ -44,13 +45,14 @@ internal static class LinuxCpu
     {
         int thread = gettid();
         var original = Allowed(thread);
-        // Late workers inherit the game thread's single CPU. Discard that constraint,
-        // but respect an unrelated mask already assigned to an existing worker.
-        if (original.SequenceEqual(Single(allowed.Length, cpus[0])))
+        var group = Mask(allowed.Length, cpus);
+        // Late workers start with the game thread's mask. Respect an unrelated mask already
+        // assigned to an existing worker.
+        if (original.SequenceEqual(group))
             original = allowed;
         else if (!original.SequenceEqual(allowed))
             return;
-        Set(thread, index < cpus.Length ? Single(allowed.Length, cpus[index]) : allowed);
+        Set(thread, index < cpus.Length ? group : allowed);
         restore.Push(() => Set(thread, original));
     }
 

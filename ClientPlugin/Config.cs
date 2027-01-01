@@ -300,6 +300,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Send planets without a long freeze",
+        description: "Compresses edited planets in the background when sending them to players joining your multiplayer game. Needs a restart."
+    )]
+    public bool FixVoxelStream
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Ore detector reads only its range",
         description: "Ore detectors read only the voxels within their range, instead of the whole box around it, about twice as much. Saves background CPU, mostly on planets."
     )]
@@ -355,6 +365,27 @@ public class Config : IPluginConfig
         get;
         set => SetField(ref field, value);
     } = true;
+
+    [Checkbox(
+        label: "Deleting large grids",
+        description: "Deleting a large grid takes time in proportion to its block count, not to its square"
+    )]
+    public bool FixGridDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
+        label: "Deleting projections",
+        description: "Large projections are deleted one per frame, not all at once with their projectors. They can stay visible a little longer"
+    )]
+    // Off: a projection stays visible until it is deleted, not yet looked at with rendering on
+    public bool FixProjectionDelete
+    {
+        get;
+        set => SetField(ref field, value);
+    } = false;
 
     [Checkbox(
         label: "Separate stuck grids",

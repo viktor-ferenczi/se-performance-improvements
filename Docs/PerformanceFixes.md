@@ -108,6 +108,15 @@ Compiled assemblies go in `Cache/CompiledMods` and `Cache/CompiledInGameScripts`
 under the configured root. Use the same compiler settings on nodes sharing a
 cache. Each node keeps its own compilation limit.
 
+Plugins that rewrite scripts before they are compiled, like LinuxCompat, DotNetCompat and Bugfixes,
+are part of the cache key: another version of one compiles the scripts again. Their settings can
+matter too, like `IsolateMathStatics` of Bugfixes. The plugin can't read those, so once per world
+load it runs such a rewriter on a small sample script and adds a hash of the result to the key.
+After `IsolateMathStatics` is switched and the game or server restarted, scripts are compiled again.
+A setting that doesn't change the sample goes unnoticed; delete the `Cache` folder after switching
+one of those. If the sample can't be rewritten, scripts are compiled without the cache and the
+error is in the log. LinuxCompat and DotNetCompat are left out of the sample run.
+
 On a standard Windows install the default root is
 `%AppData%/SpaceEngineers/Storage/Performance` on the client and
 `%AppData%/SpaceEngineersDedicated/Storage/Performance` on Magnetar.
@@ -175,7 +184,7 @@ vanilla way and from the cache, every 5 ticks while it blacklists a contained gr
 pushed out), converts it to static and back and turns the zone off and on. No difference in 1500
 checks on a dedicated server and 1500 in an offline game, with up to 379 targets at once.
 
-No PluginHub or MagnetarHub plugin patches `MySafeZone.UpdateBeforeSimulation` or
+No Pulsar Hub or Magnetar Hub plugin patches `MySafeZone.UpdateBeforeSimulation` or
 `MyEntity3DSoundEmitter.Update` (checked 2026-12-10). The safe zone fixes of this plugin work
 together: the loop still calls `IsSafe`, so its cache applies.
 
@@ -1028,22 +1037,21 @@ Choose the pool size with `HavokThreadCountMode`.
 - **Manual** requests `HavokThreadCount` workers, between 2 and 64.
 
 On regular cluster nodes, `PinHavokThreads` defaults to on. After startup, the game
-thread and Havok workers stay on separate physical cores sharing L3 until the plugin
-unloads. The game waits for Havok to finish before scheduled programmable blocks run
-in the after-simulation phase. The main thread participates in both phases.
+thread and Havok workers stay on the CPUs of one L3 group until the plugin unloads. The
+OS moves them between the cores of that group, so several nodes can share it.
 
-When parallel PB execution is enabled, PB workers reuse the Havok cores first, then
-the other available physical cores in the same L3 group. Workers beyond that group
-keep the OS CPU set. This leaves the script thread count and frame budget unchanged.
-Linux threads created by the pinned game thread inherit its CPU mask. Performance
-assigns each PB worker its own mask before its first job, including workers that
-start later. Unrelated threads created by the game thread can still inherit its mask.
+Parallel PB workers stay on the same L3 group. Workers beyond its number of CPUs keep
+the OS CPU set. This leaves the script thread count and frame budget unchanged.
+On Linux, .NET gives each new thread the CPU mask of the process's main thread, which is
+the game thread, whichever thread starts it. Later threads therefore stay on the group,
+too. That is why no thread gets a CPU of its own: thread pool, garbage collector and JIT
+threads would all end up on the game thread's CPU.
 
 The launcher numbers regular slots on each host from zero in `CLUSTER_NODE_LOCAL_INDEX`.
 The plugin first excludes cache groups without a separate physical core for each
 Havok worker and the game thread. The index modulo the remaining group count selects a
 cache. With two eligible CCDs, slots 0 and 1 therefore use different CCDs even if
-both node names end in odd numbers. Nodes sharing a cache rotate through its cores.
+both node names end in odd numbers.
 Older launchers omit the index, so Performance falls back to the numeric suffix of
 `CLUSTER_NODE_ID`. A malformed explicit index disables placement.
 On hybrid CPUs the plugin prefers the highest performance class reported by Windows
@@ -1201,7 +1209,9 @@ Removing the physics world discards any pending edits.
 
 Caches the result of `Reachable` calls, because they are very numerous for grids
 with long conveyor networks (capital ships, production bases). There is a separate
-cache per logical grid group.
+cache per logical grid group. The two directions between a pair of blocks are cached
+separately, because a sorter lets items through only one way. Grids joined by a connector
+in trading mode are in different logical groups; the game searches for those every time.
 
 Cache invalidation conditions:
 
@@ -1209,6 +1219,8 @@ Cache invalidation conditions:
 - grid split/merge
 - grid ownership change
 - connector lock/unlock or config change
+- a conveyor line starts or stops working, for example when the grid gets or loses power,
+  or when a tube or a block on the line is damaged, ground down or removed
 - grid added/removed to/from logical group
 
 It eliminates most of the lag when players enter/leave cockpits or cryopods. It
@@ -1233,10 +1245,9 @@ The walk depends only on the conveyor network and on block ownership, so its
 result, the list of reachable assemblers, is cached per assembler for five
 seconds. The random choice and the checks on the candidates (not disassembling,
 not a slave, non-empty queue) still run on every call. The entries are discarded
-at once by every event which invalidates the reachability cache above and also
-when a conveyor network is flagged for recomputation, which covers conveyor lines
-losing or regaining power and sorter changes. Faction relation changes are only
-picked up when an entry expires, up to five seconds later.
+at once by every event which invalidates the reachability cache above. Faction
+relation changes are only picked up when an entry expires, up to five seconds
+later.
 
 Measured on that test world with the plugin's other fixes on, main thread frame
 time at idle went from about 2.9 ms to 2.4 ms, and the lock contention seen in the
@@ -1398,6 +1409,69 @@ In the game one update of the platform takes 2 to 3 ms and runs every 6 ticks or
 boxes cut it to about 0.4 ms. What is left is the walk over all inventory blocks and the
 Havok combine, which still grow with the block count.
 
+## Deleting large grids
+
+Option `FixGridDelete`, on by default. `GridDeletePatch.cs` (SE-3385).
+
+The game deletes a grid in one frame (`MyEntities.DeleteRememberedEntities`). The blocks of a grid
+have handlers in events they share, and each block removes its own: `Delegate.Remove` searches the
+event's list and copies it. With a list that has an entry for each block, the time and the garbage
+grow with the square of the block count. Three lists are that long:
+
+| Event | Entries | Where |
+| --- | --- | --- |
+| `ComponentAdded` and `ComponentRemoved` of the grid's component container | one for each block with an entity (`MyHierarchyComponentBase`) | client and server |
+| `IsPoweredChanged` of the grid's conveyor system | one for each conveyor endpoint | client and server |
+| `MyClientCollection.ClientRemoved` | one for each terminal block of the world, one more for each text panel | server and hosting client |
+
+The third one makes every deleted terminal block cost more the more blocks the whole world has, even
+on a small grid.
+
+The patch takes the block handlers out of the first two lists together, right before the game
+unregisters the blocks of a grid that is deleted or merged into another one
+(`MyCubeGrid.UnregisterBlocksBeforeClose`). Each block then finds a list of a few entries. The
+handlers of `ClientRemoved` that belong to terminal blocks go into a dictionary behind a single entry
+of the event. They are still called when a client leaves, but in no particular order. Each of them
+only closes a text window its client had open.
+
+The deletion still happens in one call, so the ids of the grid and its blocks are free when it
+returns, as before.
+
+Time and memory allocated to delete one station (Linux dedicated server, median of three runs):
+
+| Blocks | Without the fix | With it |
+| ---: | ---: | ---: |
+| 4,800 | 139 ms, 77 MB | 69 ms, 9 MB |
+| 9,600 | 400 ms, 464 MB | 240 ms, 21 MB |
+| 19,200 | 1,312 ms, 2,213 MB | 566 ms, 45 MB |
+| 30,400 | 2,687 ms, 5,560 MB | 1,110 ms, 76 MB |
+
+`Tools/GridDelete/rig.py` measures this. It also checks that nothing of the grid is left, that a grid
+can come back with the same ids in the same tick, that merged grids keep their handlers, and that a
+client that leaves still closes its windows.
+
+## Deleting projections
+
+Option `FixProjectionDelete`, on by default on the server and off on the client.
+`ProjectionDeletePatch.cs` (SE-3385). On a client a waiting projection, or the preview of a pasted
+blueprint, stays visible until its turn.
+
+The projections of a deleted base are all deleted in the frame after it. A projection is a grid with
+all of its blocks, so a base with a dozen large blueprints stops the game for seconds.
+
+The patch deletes one large projection per frame (small ones together, up to 2,000 blocks). The
+others stay in the game's list of entities to delete for the next frame. Until then they are marked
+for close, so they are neither updated nor saved.
+
+Only projections wait. Another grid can come back with the same ids at any time, as on a cluster or
+from a hangar, so its ids have to be free right after the deletion. When an entity made on another
+thread is added in the same frame, the game empties the whole list first, and all projections go at
+once as before.
+
+Deleting 12 projections of 12,800 blocks (Linux dedicated server, `Tools/GridDelete/rig.py
+--projections 12 --sizes 12800`): the longest deletion in one frame took 3,564 ms without the fix and
+429 ms with it, 3.4 s in all over 12 frames.
+
 ## Eliminated excessive logging
 
 `MyDefinitionManager.GetBlueprintDefinition` looked its dictionary up twice, and the
@@ -1505,6 +1579,32 @@ job.
 
 The fix is ported from the `--bare-bones` mode of the Remote API plugin, where it was
 first measured.
+
+
+## Sending an edited planet to a client
+
+**Needs restart.** A planet's voxel storage goes to every client that gets the planet in view
+and doesn't have it yet. The game keeps the compressed storage cached until somebody edits the
+voxels. After an edit, the next client that needs the planet makes `MyVoxelReplicable.Serialize`
+call `MyStorageBase.Save`, which compresses the whole octree on the game thread. Every player on
+the server feels that as a freeze. On planets with a lot of mining it takes more than a second,
+and each drill stroke makes the cached copy invalid again.
+
+`VoxelStreamPatch` takes only the uncompressed copy on the game thread. The game already writes
+the packet in a parallel job, and the patch compresses the copy there. The client gets the same
+voxels as before. Back on the game thread, the compressed copy goes into the storage's cache for
+the next client, unless the voxels were edited in the meantime.
+
+Taking the uncompressed copy still costs the game thread about a sixth of the time. Measured with
+two heavily mined planets on a dedicated server (Linux, Ryzen AI 9 HX PRO 370):
+
+| Planet | Uncompressed | Game thread, fix off | Game thread, fix on |
+| --- | --- | --- | --- |
+| EarthLike | 60 MB | 1,112-1,208 ms | 157-204 ms |
+| Moon | 69 MB | 1,332-1,368 ms | 182-213 ms |
+
+The option is `FixVoxelStream`: on by default in the client plugin, where it matters in multiplayer
+games the player hosts, and off by default on dedicated servers. `Tools/VoxelStream` measures the effect.
 
 
 ## XML deserialization

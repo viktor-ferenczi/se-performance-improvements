@@ -14,7 +14,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
-    <PackageReference Include="Lib.Harmony" Version="2.4.2" />
+    <PackageReference Include="Lib.Harmony" Version="3.0.0-rc.11" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
   </ItemGroup>
@@ -39,8 +39,13 @@
     <Compile Include="..\Shared\Tools\PerformanceStorage.cs" Link="Shared\Tools\PerformanceStorage.cs" />
     <Compile Include="..\Shared\Tools\ScriptCacheKey.cs" Link="Shared\Tools\ScriptCacheKey.cs" />
     <Compile Include="..\Shared\Tools\RewriterIdentity.cs" Link="Shared\Tools\RewriterIdentity.cs" />
+    <Compile Include="..\Shared\Tools\RewriterProbe.cs" Link="Shared\Tools\RewriterProbe.cs" />
+    <Compile Include="..\Shared\Tools\ModRewriterVersions.cs" Link="Shared\Tools\ModRewriterVersions.cs" />
+    <Compile Include="..\Shared\Tools\LegacyModRewriters.cs" Link="Shared\Tools\LegacyModRewriters.cs" />
+    <Compile Include="..\Shared\Logging\IPluginLogger.cs" Link="Shared\Logging\IPluginLogger.cs" />
     <Compile Include="..\Shared\Tools\Hashing.cs" Link="Shared\Tools\Hashing.cs" />
     <Compile Include="..\Shared\Tools\HashSetVersion.cs" Link="Shared\Tools\HashSetVersion.cs" />
+    <Compile Include="..\Shared\Tools\HandlersByTarget.cs" Link="Shared\Tools\HandlersByTarget.cs" />
     <Compile Include="..\Shared\Tools\MethodList.cs" Link="Shared\Tools\MethodList.cs" />
     <Compile Include="..\Shared\Tools\TypePrecompiler.cs" Link="Shared\Tools\TypePrecompiler.cs" />
     <Compile Include="..\Shared\Tools\JitRecorder.cs" Link="Shared\Tools\JitRecorder.cs" />
@@ -62,6 +67,9 @@
     <!-- Compared with the game's MyPathFindingSystem, so it needs the game's VRage.Library.dll -->
     <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
     <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />
+    <Compile Include="..\Shared\Patches\Voxel\VoxelSnapshot.cs" Link="Shared\Patches\VoxelSnapshot.cs" />
+    <Reference Include="VRage" HintPath="$(Bin64Dir)VRage.dll" />
+    <Reference Include="VRage.Game" HintPath="$(Bin64Dir)VRage.Game.dll" />
     <Reference Include="VRage.Math" HintPath="$(Bin64Dir)VRage.Math.dll" />
     <Compile Include="..\Shared\Patches\Physics\PlanetClusterBounds.cs" Link="Shared\Patches\Physics\PlanetClusterBounds.cs" />
     <Compile Include="..\Shared\Patches\Physics\PlanetTerrainEdits.cs" Link="Shared\Patches\Physics\PlanetTerrainEdits.cs" />

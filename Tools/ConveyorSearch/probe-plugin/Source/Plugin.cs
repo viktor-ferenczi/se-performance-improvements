@@ -31,6 +31,8 @@ namespace ConveyorProbe;
 //             twice in one tick, with the option off and on (the probe flips it in
 //             Performance's config and applies it at once), and compares every result. The
 //             world does not change in between, so any difference is the patch's.
+// power.log   with CONVEYOR_PROBE_POWER=1: the check in PowerCheck.cs
+// breaks.log  with CONVEYOR_PROBE_BREAKS=1: the checks in BreakCheck.cs
 public class Plugin : IPlugin
 {
     private static readonly string Dir = Environment.GetEnvironmentVariable("CONVEYOR_PROBE_DIR");
@@ -40,6 +42,14 @@ public class Plugin : IPlugin
     private static readonly int Sources = Env("CONVEYOR_PROBE_SOURCES", 300);
     private static readonly int Targets = Env("CONVEYOR_PROBE_TARGETS", 12);
     private static readonly int TotalsTicks = Env("CONVEYOR_PROBE_TOTALS_TICKS", 3600);
+
+    private readonly IEnumerator<int> power =
+        Env("CONVEYOR_PROBE_POWER", 0) > 0 ? PowerCheck.Run(Dir) : null;
+    private int powerTick;
+
+    private readonly IEnumerator<int> breaks =
+        Env("CONVEYOR_PROBE_BREAKS", 0) > 0 ? BreakCheck.Run(Dir) : null;
+    private int breaksTick;
 
     private static readonly string[] ItemNames =
     {
@@ -91,6 +101,12 @@ public class Plugin : IPlugin
 
         if (TotalsTicks > 0 && tick % TotalsTicks == 0)
             Totals();
+
+        if (power != null && tick >= powerTick)
+            powerTick = power.MoveNext() ? tick + power.Current : int.MaxValue;
+
+        if (breaks != null && tick >= breaksTick)
+            breaksTick = breaks.MoveNext() ? tick + breaks.Current : int.MaxValue;
 
         if (passesDone < Passes && tick >= Warmup && (tick - Warmup) % Every == 0)
         {
@@ -505,6 +521,9 @@ internal static class SessionUpdateTiming
 {
     private static void Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
 
-    private static void Postfix(long __state) =>
+    private static void Postfix(long __state)
+    {
         Plugin.Busy.Add(Stopwatch.GetTimestamp() - __state);
+        BreakCheck.Ask();
+    }
 }

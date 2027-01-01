@@ -5,7 +5,7 @@
 |  |  |
 | --- | --- |
 | **Module** | [Shared Tools & Data Structures](../../../modules/tools.md) |
-| **Source** | [`ScriptCacheKey.cs`](../../../../Shared/Tools/ScriptCacheKey.cs) (40 lines) |
+| **Source** | [`ScriptCacheKey.cs`](../../../../Shared/Tools/ScriptCacheKey.cs) (65 lines) |
 | **Kind** | Static class `ScriptCacheKey` |
 | **Role** | Misc utility |
 
@@ -18,6 +18,8 @@
 | Member | Kind | Description |
 | --- | --- | --- |
 | `Format` | Constant | Key format tag, the first hashed part. Bump it when the key layout or the cache file format changes, so old cache files never match. |
+| `ScriptName(name, userDataPath)` | Static method | A script's name without the data folder at its start, so servers with a data folder each get the same key for the same mod. Any other name stays as it is. |
+| `ScriptParts(scripts, userDataPath)` | Static method | Name and code of each script, sorted by name, because the game lists a mod's files in the order of the file system. |
 | `Compute(parts)` | Static method | Returns the lowercase hex SHA-1 of the format tag and the parts. |
 
 ## References

@@ -11,15 +11,19 @@ using System.Text.RegularExpressions;
 
 namespace Shared.Tools;
 
-// Pulsar and Magnetar compile plugins non-deterministically into an assembly with a random name
-// (DotNetCompat_qej1e43n.ipq), so a rebuild from unchanged source differs from the previous build
+// Magnetar, and Pulsar before 2.5, compile plugins non-deterministically into an assembly with a
+// random name (DotNetCompat_qej1e43n.ipq), so a rebuild from unchanged source differs from the previous build
 // in its name, its MVID, its timestamp and the layout of its string heap, which also moves every
 // string offset in the metadata tables. The content ID ignores all of those and covers the rest,
 // so it changes when the code of a rewriter does, not when the rewriter is merely rebuilt.
 //
 // A rewriter build with the same content ID behaves the same, but mods compiled against the old
-// build reference its random name (linux-compat adds shim calls to them), so RedirectOldBuilds
+// build reference its random name (linux-compat adds shim calls to them), so ResolveRewriters
 // is what makes reusing those compiled mods safe.
+//
+// Pulsar 2.5 names a plugin's assembly after a hash of its ID and loads it into its own context.
+// Pulsar 2.5.1 resolves it only for the mods compiled in the running game (2.5.0 for none), so a mod
+// loaded from the cache needs ResolveRewriters even for the same build.
 internal static class RewriterIdentity
 {
     // Path.GetRandomFileName, as appended by the loaders to the plugin's name
@@ -56,27 +60,27 @@ internal static class RewriterIdentity
         return new Guid(hash.Take(16).ToArray());
     }
 
-    // Maps references to the random name of an older build to the loaded build of the same plugin.
-    // Assemblies with a name of their own (prebuilt plugins) keep it across builds, they need none.
-    public static void RedirectOldBuilds(IEnumerable<Assembly> rewriters)
+    // Resolves the references of cached mods to the loaded rewriters: by the assembly's own name,
+    // and from the random name of an older build to the loaded build of the same plugin.
+    public static void ResolveRewriters(IEnumerable<Assembly> rewriters)
     {
         var builds = new Dictionary<string, Assembly>();
         foreach (var assembly in rewriters)
-        {
-            var plugin = PluginNameOf(assembly.GetName().Name);
-            if (plugin != null)
-                builds[plugin] = assembly;
-        }
+            builds[StableNameOf(assembly.GetName().Name)] = assembly;
 
         if (builds.Count == 0)
             return;
 
         AppDomain.CurrentDomain.AssemblyResolve += (_, args) =>
         {
-            var plugin = PluginNameOf(new AssemblyName(args.Name).Name);
-            return plugin != null && builds.TryGetValue(plugin, out var build) ? build : null;
+            var name = StableNameOf(new AssemblyName(args.Name).Name);
+            return builds.TryGetValue(name, out var build) ? build : null;
         };
     }
+
+    // The name a cached mod's reference is matched by: without the random suffix if it has one
+    public static string StableNameOf(string assemblyName) =>
+        PluginNameOf(assemblyName) ?? assemblyName ?? "";
 
     // The name without the random suffix, null if it has none
     public static string PluginNameOf(string assemblyName)

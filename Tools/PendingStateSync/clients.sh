@@ -20,7 +20,7 @@ setup)
 <?xml version="1.0" encoding="utf-8"?>
 <SourcesConfig xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <ShowWarning>false</ShowWarning><MaxSourceAge>2</MaxSourceAge><LocalHubSources />
-  <RemoteHubSources><RemoteHub><Name>PluginHub</Name><Repo>StarCpt/PluginHub</Repo><Branch>main</Branch><Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub></RemoteHubSources>
+  <RemoteHubSources><RemoteHub><Name>Pulsar Hub</Name><Repo>CometWorks/se1-pulsar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub></RemoteHubSources>
   <RemotePluginSources />
   <LocalPluginSources>
     <LocalPlugin><Name>remote</Name><Folder>$REMOTE_SRC</Folder><File>Remote.xml</File><Enabled>true</Enabled></LocalPlugin>

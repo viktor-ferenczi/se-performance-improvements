@@ -54,7 +54,7 @@ SOURCES = """<?xml version="1.0" encoding="utf-8"?>
   <ShowWarning>false</ShowWarning>
   <LocalHubSources />
   <RemoteHubSources>
-    <RemoteHub><Name>MagnetarHub</Name><Repo>CometWorks/magnetar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub>
+    <RemoteHub><Name>Magnetar Hub</Name><Repo>CometWorks/magnetar-hub</Repo><Branch>main</Branch><Enabled>true</Enabled><Trusted>true</Trusted></RemoteHub>
   </RemoteHubSources>
   <RemotePluginSources />
   <LocalPluginSources>
@@ -186,6 +186,16 @@ def main():
         "--warmup", type=int, default=1200, help="ticks before the first pass"
     )
     ap.add_argument("--every", type=int, default=1800, help="ticks between passes")
+    ap.add_argument(
+        "--power",
+        action="store_true",
+        help="check the FixConveyor cache against a battery switched off and on",
+    )
+    ap.add_argument(
+        "--breaks",
+        action="store_true",
+        help="check the FixConveyor cache against connections that end",
+    )
     ap.add_argument("--cpus", default=None)
     ap.add_argument("--bench", action="store_true")
     ap.add_argument("--ram", default="8")
@@ -215,6 +225,8 @@ def main():
             "CONVEYOR_PROBE_PASSES": str(args.passes),
             "CONVEYOR_PROBE_WARMUP": str(args.warmup),
             "CONVEYOR_PROBE_EVERY": str(args.every),
+            "CONVEYOR_PROBE_POWER": str(int(args.power)),
+            "CONVEYOR_PROBE_BREAKS": str(int(args.breaks)),
         },
         stdout=open(log, "w"),
         stderr=subprocess.STDOUT,
@@ -224,6 +236,9 @@ def main():
     started = time.monotonic()
     ticks = out / "ticks.log"
     compare = out / "compare.log"
+    checks = [
+        out / f"{name}.log" for name in ("power", "breaks") if getattr(args, name)
+    ]
     wanted = args.seconds // 10
     ready = None
     try:
@@ -239,7 +254,10 @@ def main():
             passes_done = not args.passes or (
                 compare.exists() and "done" in compare.read_text()
             )
-            if len(lines) >= wanted and passes_done:
+            checks_done = all(
+                path.exists() and "done" in path.read_text() for path in checks
+            )
+            if len(lines) >= wanted and passes_done and checks_done:
                 break
             time.sleep(5)
     finally:
@@ -252,7 +270,12 @@ def main():
         print(compare.read_text().rstrip())
     lines = ticks.read_text().splitlines() if ticks.exists() else []
     print(f"{len(lines)} tick lines in {out}")
-    return 0 if lines else 1
+    failed = not lines
+    for path in checks:
+        report = path.read_text() if path.exists() else ""
+        print(report.rstrip())
+        failed |= "FAIL" in report or "done" not in report
+    return int(failed)
 
 
 if __name__ == "__main__":

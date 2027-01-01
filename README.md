@@ -51,11 +51,12 @@ the code that implements them is organized.
 - Cache the toolbar actions of large block groups while seated
 - Inventory changes recompute the grid mass of only the blocks whose inventory changed
 - Physics optimizations (configurable Havok thread count, faster cluster reordering)
-- Cluster nodes default to two physics workers. On multi-cache hosts, `PinHavokThreads` keeps the game thread and physics workers on separate cores sharing a cache. Parallel programmable block workers reuse those physics cores after simulation. Disable it if you manage affinity yourself. Restart the server after changing it.
+- Cluster nodes default to two physics workers. On multi-cache hosts, `PinHavokThreads` keeps the game thread, the physics workers and the parallel programmable block workers of a node on the cores sharing one cache. Disable it if you manage affinity yourself. Restart the server after changing it.
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups, landing gear searches, inventory transfers, replication, block name search, HUD markers)
 - Linear instead of quadratic refresh of turret target groups
 - Refresh radio antennas' broadcaster and receiver sets only when something in range changed
 
+- Sending an edited planet to a player compresses the planet in the background, for a much shorter freeze (hosted multiplayer games; dedicated servers have it off by default, `FixVoxelStream`)
 - Players arriving at a large base: the server no longer keeps going over the state of the blocks they are still loading (dedicated servers and hosted multiplayer games)
 - Less frequent sync of block counts and block access rights; PB access to blocks refreshed only when something changed
 - Optional per-thread PB instruction counter (groundwork for running scripts on a worker thread) and configurable hard and soft PB run time limits

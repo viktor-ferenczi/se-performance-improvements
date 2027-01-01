@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
+using Microsoft.CodeAnalysis;
 using Shared.Logging;
+using VRage.Scripting;
 
 namespace Shared.Tools;
 
@@ -12,6 +15,7 @@ namespace Shared.Tools;
 // such plugin must therefore contribute to the compilation cache keys, otherwise upgrading one of
 // them would keep serving assemblies from the cache which were rewritten by the old build.
 // Rebuilding one from unchanged source keeps the keys, see RewriterIdentity.
+// What they do can depend on their settings as well, see RewriterProbe.
 public static class ModRewriterVersions
 {
     // The plugin interface implemented by every plugin main type, matched by name to avoid
@@ -29,17 +33,29 @@ public static class ModRewriterVersions
         | BindingFlags.Static
         | BindingFlags.DeclaredOnly;
 
-    // SHA1 over the sorted content IDs of the loaded mod rewriting plugin assemblies.
+    // SHA1 over the names and content IDs of the loaded mod rewriting plugin assemblies.
     // Null if none of them are loaded, keeping the cache keys unchanged in that case.
     public static byte[] Hash { get; private set; }
+
+    // Rewriters without settings that change the compiled script, recognized by a type of theirs
+    // because Pulsar 2.5 names plugin assemblies after a hash. They need no probe: LinuxCompat
+    // and DotNetCompat.
+    private static readonly string[] MarkerTypesWithoutProbe =
+    {
+        "ClientPlugin.Rewriter.WindowsSemanticsRewriter",
+        "ClientPlugin.Rewriter.StringHashRewriter",
+        "ServerPlugin.Rewriter.StringHashRewriter",
+    };
+
+    private static readonly RewriterProbe probe = new();
 
     // Human readable form of what was hashed, kept for LogVersions
     private static string rewriterDescriptions;
 
     private static bool initialized;
 
-    // Detects the loaded mod rewriting plugins and captures the hash of their content IDs.
-    // Throws on any failure, terminating plugin initialization: the exception is caught by
+    // Detects the loaded mod rewriting plugins and captures the hash of their names and
+    // content IDs. Throws on any failure, terminating plugin initialization: the exception is caught by
     // Pulsar/Magnetar, logged as an ERROR and reported. Failing hard is deliberate, silently
     // skipping the rewriters would poison the compilation caches with wrongly keyed entries.
     //
@@ -58,16 +74,40 @@ public static class ModRewriterVersions
 
         rewriters.Sort((a, b) => a.ContentId.CompareTo(b.ContentId));
 
-        var contentIds = new byte[rewriters.Count * 16];
-        for (var i = 0; i < rewriters.Count; i++)
-            rewriters[i].ContentId.ToByteArray().CopyTo(contentIds, i * 16);
-
+        // With the names: a cached mod references its rewriter by name, which can differ for the same
+        // content (another loader version, or a development folder instead of the hub)
+        var identities = string.Join(
+            "\n",
+            rewriters.Select(r =>
+                $"{RewriterIdentity.StableNameOf(r.Assembly.GetName().Name)} {r.ContentId:D}"
+            )
+        );
         using (var sha1 = SHA1.Create())
-            Hash = sha1.ComputeHash(contentIds);
+            Hash = sha1.ComputeHash(Encoding.UTF8.GetBytes(identities));
 
-        RewriterIdentity.RedirectOldBuilds(rewriters.Select(r => r.Assembly));
+        RewriterIdentity.ResolveRewriters(rewriters.Select(r => r.Assembly));
 
         rewriterDescriptions = string.Join("; ", rewriters.Select(r => r.Description));
+    }
+
+    // The rewriters' part of the cache keys: their code and what they do with their current settings.
+    // Not known in Initialize yet, that can be too early to run code of other plugins. False if a
+    // script has to be compiled without the cache, see RewriterProbe.
+    public static bool TryGetKeyPart(
+        MyApiTarget target,
+        object world,
+        IEnumerable<MetadataReference> references,
+        IPluginLogger log,
+        out string keyPart
+    )
+    {
+        keyPart = Hash == null ? "" : BitConverter.ToString(Hash);
+        if (!probe.TryGetResult(target, world, references, log, out var probed))
+            return false;
+
+        if (probed != "")
+            keyPart += "\n" + probed;
+        return true;
     }
 
     // Logs what Initialize detected, once a working logger is available
@@ -110,7 +150,10 @@ public static class ModRewriterVersions
                 pluginTypeCount++;
 
                 // GetMethods instead of GetMethod, the latter would throw on overloads
-                if (!type.GetMethods(DeclaredMembers).Any(m => m.Name == RewriteMethodName))
+                var methods = type.GetMethods(DeclaredMembers)
+                    .Where(m => m.Name == RewriteMethodName)
+                    .ToList();
+                if (methods.Count == 0)
                     continue;
 
                 var contentId = RewriterIdentity.ContentId(assembly);
@@ -122,6 +165,13 @@ public static class ModRewriterVersions
                         $"{name.Name ?? "unknown"} {name.Version?.ToString() ?? "unknown"} {type.FullName} {contentId:D}"
                     )
                 );
+
+                // The loaders don't call an overloaded one
+                if (
+                    methods.Count == 1
+                    && !MarkerTypesWithoutProbe.Any(t => assembly.GetType(t, false) != null)
+                )
+                    probe.Add(RewriterIdentity.StableNameOf(name.Name), methods[0]);
 
                 // One entry per assembly, no matter how many plugin types it declares
                 break;

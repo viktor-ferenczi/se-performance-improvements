@@ -10,7 +10,7 @@ namespace Tests.Server;
 public class LinuxPbAffinityTests
 {
     [Fact]
-    public void ExistingAndLateWorkersReusePhysicsCoresWithoutMovingTheMainThread()
+    public void AllThreadsOfANodeShareItsCpusAndOverflowWorkersGetTheHost()
     {
         if (!OperatingSystem.IsLinux())
             return;
@@ -23,23 +23,18 @@ public class LinuxPbAffinityTests
         var pool = new WorkerPool("PB test");
         var restore = new ConcurrentStack<Action>();
         pool.Run(2, _ => Assert.Equal(allowed, LinuxCpu.Allowed(0)));
-        var gameMask = LinuxCpu.Single(allowed.Length, cpus[0]);
+        var group = LinuxCpu.Mask(allowed.Length, cpus);
         try
         {
-            LinuxCpu.Set(0, gameMask);
+            LinuxCpu.Set(0, group);
             pool.ConfigureWorker = i => LinuxCpu.PlaceScriptWorker(i, cpus, allowed, restore);
             for (var pass = 0; pass < 2; pass++)
             {
                 pool.Run(
                     6,
-                    i =>
-                    {
-                        var expected =
-                            i < cpus.Length ? LinuxCpu.Single(allowed.Length, cpus[i]) : allowed;
-                        Assert.Equal(expected, LinuxCpu.Allowed(0));
-                    }
+                    i => Assert.Equal(i < cpus.Length ? group : allowed, LinuxCpu.Allowed(0))
                 );
-                Assert.Equal(gameMask, LinuxCpu.Allowed(0));
+                Assert.Equal(group, LinuxCpu.Allowed(0));
                 Assert.Equal(5, restore.Count);
             }
         }

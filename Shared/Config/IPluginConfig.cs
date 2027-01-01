@@ -369,6 +369,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Reduces memory allocations in IMyStorageExtensions.GetMaterialAt
     bool FixVoxel { get; set; }
 
+    // Compress planets off the game thread when sending them to clients (needs restart)
+    bool FixVoxelStream { get; set; }
+
     // Ore detectors read only the voxel cells within their range, not the whole bounding box in
     // overlapping quarters (SE-1607)
     bool FixOreDetector { get; set; }
@@ -522,6 +525,12 @@ public interface IPluginConfig : INotifyPropertyChanged
 
     // Inventory mass updates of grids redo only the blocks whose inventory changed (SE-2598)
     bool FixInventoryMass { get; set; }
+
+    // Deleting a large grid removes the event handlers of its blocks at once, not one by one (SE-3385)
+    bool FixGridDelete { get; set; }
+
+    // Large projections are deleted one per frame (SE-3385)
+    bool FixProjectionDelete { get; set; }
 
     // Pushes apart grids stuck inside each other after a collision (only where the game is the server)
     bool SeparateStuckGrids { get; set; }

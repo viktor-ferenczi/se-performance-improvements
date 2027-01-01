@@ -468,6 +468,15 @@ results that differ.
   [--cpus LIST] [--bench]`: an isolated Magnetar server in a claimed test slot
   (`CONVEYOR_SLOT`) with Performance from this checkout and the probe. Results go to
   `~/.se-test/<task>-ds0/runs/NAME`.
+- `rig.py <world> --tag NAME --power --seconds 60 --option FixConveyor=true`: regression check of
+  the reachability cache of `FixConveyor` (SE-3378). The probe switches a battery off and on and
+  compares `Reachable` with a search over the network; exits 1 when they differ. A small world
+  is enough.
+- `rig.py <world> --tag NAME --breaks --seconds 60 --option FixConveyor=true`: the same for
+  connections that end (SE-3430): tubes, junctions and sorters damaged, ground down or removed, a
+  grid split, pistons, rotors and connectors disconnected, blocks switched off. The last cases
+  place and weld a block between two lines instead. Then pairs of containers are asked in both
+  directions and both orders, through a sorter and across connectors (SE-3432). Takes about 5 min.
 - `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
   client with the client plugin, loaded through the Remote plugin. Needs httpx;
   `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar
@@ -530,3 +539,13 @@ patches.
 PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py client --with ~/ws/se/se1/plugins/bugfixes:BugfixesClient.xml:bugfixes
 PATCH_SLOT=<slot> python3 Tools/PatchCheck/rig.py server --with ~/ws/se/se1/plugins/bugfixes:BugfixesServer.xml:bugfixes
 ```
+
+## VoxelStream
+
+Times what sending a planet to a client costs the game thread (`FixVoxelStream`, SE-3273). The probe
+plugin calls the game's own `MyVoxelReplicable.Serialize` on every planet of the world: with
+nothing cached, cached, after an edit, and with an edit while the packet is being made. It checks
+that the packet holds the voxels as they were at the call and that the storage's cache is
+current, then writes a PASS or FAIL line per step to `voxel_stream.log`. Load it as a dev folder
+plugin next to Performance on a server with an edited planet, with the option turned on (servers
+have it off by default).
