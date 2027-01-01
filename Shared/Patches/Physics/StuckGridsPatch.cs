@@ -91,6 +91,55 @@ namespace Shared.Patches
             public int MoveTicks;
             public Vector3D StepA;
             public Vector3D StepB;
+            public GroupShape ShapeA;
+            public GroupShape ShapeB;
+        }
+
+        // How the grids of a physical group stood when the separation began. While the group is
+        // moved, the other grid pushes back a subgrid that is inside it, by about a step per update.
+        // That stretched the subgrid's rotor, hinge or piston until the game detached it at
+        // 5 m (SE-3459). So each step puts the subgrids back in place around the heaviest grid.
+        internal sealed class GroupShape
+        {
+            private readonly MyCubeGrid main;
+            private readonly Dictionary<MyCubeGrid, MatrixD> subgrids =
+                new Dictionary<MyCubeGrid, MatrixD>();
+
+            public GroupShape(MyCubeGrid grid)
+            {
+                var grids = MyCubeGridGroups
+                    .Static.Physical.GetGroup(grid)
+                    .Nodes.Select(node => node.NodeData)
+                    .Where(item => item.Physics != null)
+                    .ToList();
+                main = grids.OrderByDescending(item => item.Physics.Mass).First();
+                var inverse = MatrixD.Invert(main.WorldMatrix);
+                foreach (var item in grids)
+                {
+                    if (item != main)
+                        subgrids[item] = item.WorldMatrix * inverse;
+                }
+            }
+
+            // Grids that left the group since are on their own, ones that joined it just move along
+            public void Restore(MyCubeGrid grid)
+            {
+                if (
+                    subgrids.Count == 0
+                    || main.Closed
+                    || !MyCubeGridGroups.Static.Physical.HasSameGroup(main, grid)
+                )
+                    return;
+
+                foreach (var node in MyCubeGridGroups.Static.Physical.GetGroup(grid).Nodes)
+                {
+                    if (!subgrids.TryGetValue(node.NodeData, out var local))
+                        continue;
+
+                    var matrix = local * main.WorldMatrix;
+                    node.NodeData.PositionComp.SetWorldMatrix(ref matrix, skipTeleportCheck: true);
+                }
+            }
         }
 
         // Filled by the contact callback, which may run on the physics worker threads
@@ -243,8 +292,8 @@ namespace Shared.Patches
                 return false;
             }
 
-            Move(a, pair.StepA);
-            Move(b, pair.StepB);
+            Move(a, pair.StepA, pair.ShapeA);
+            Move(b, pair.StepB, pair.ShapeB);
             pair.MoveTicks++;
             return true;
         }
@@ -283,6 +332,8 @@ namespace Shared.Patches
                 : 0.5f;
             pair.StepA = Away(a, b, pair.Center, pair.Normal) * (StepMeters * shareA);
             pair.StepB = Away(b, a, pair.Center, -pair.Normal) * (StepMeters * (1 - shareA));
+            pair.ShapeA = staysA ? null : new GroupShape(a);
+            pair.ShapeB = staysB ? null : new GroupShape(b);
             pair.Separating = true;
             Log.Info($"Grids {Name(a)} and {Name(b)} are stuck inside each other, separating them");
             return true;
@@ -328,11 +379,12 @@ namespace Shared.Patches
         }
 
         // Teleport moves the grid's whole physical group (subgrids, docked ships) along with it
-        internal static void Move(MyCubeGrid grid, Vector3D step)
+        internal static void Move(MyCubeGrid grid, Vector3D step, GroupShape shape)
         {
             if (step == Vector3D.Zero)
                 return;
 
+            shape.Restore(grid);
             var matrix = grid.WorldMatrix;
             matrix.Translation += step;
             grid.Teleport(matrix);

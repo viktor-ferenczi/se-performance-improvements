@@ -213,13 +213,14 @@ def main():
     runner = "run-bench.sh" if args.bench else "run-test.sh"
     # Older workspaces have one lock for both games, and their scripts take no game argument
     game = ["se1"] if "se1|se2" in (PARALLEL / runner).read_text() else []
+    # Written by build_world.py. The heads mode of the probe builds its own ships in any world.
+    stuck_env = args.world / "stuck.env"
+    if "STUCK_HEADS" in os.environ and not stuck_env.exists():
+        stuck_env = Path(os.devnull)
     env = {
         **os.environ,
         **({} if NATIVE else {"SE_DIRECT_TRANSPORT": "1"}),
-        **dict(
-            line.split("=", 1)
-            for line in (args.world / "stuck.env").read_text().split()
-        ),
+        **dict(line.split("=", 1) for line in stuck_env.read_text().split()),
         "STUCK_PROBE_DIR": str(PROBE_DIR),
         "STUCK_WARMUP": str(args.warmup),
         "STUCK_SECONDS": str(args.seconds),
@@ -286,7 +287,8 @@ def main():
     print(f"== grid separations: {len(starts)}")
     for line in lines:
         print(line.split("Performance: ", 1)[1])
-    return 0 if result == "finished" else 1
+    failed = "HEADS FAIL" in (PROBE_DIR / "probe.log").read_text(errors="replace")
+    return 0 if result == "finished" and not failed else 1
 
 
 if __name__ == "__main__":

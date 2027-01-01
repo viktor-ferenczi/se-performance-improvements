@@ -552,18 +552,22 @@ elsewhere can do the same for a while.
 The plugin hooks the grids' contact point callback
 (`MyGridPhysics.RigidBody_ContactPointCallbackImpl`), which reports how deep each
 contact is. Static grids get no callback, so every contact with a station comes from the
-ship's side. A pair of grids with contact points deeper than 0.5 m on 60 updates, with no
-gap longer than 30 updates, is stuck. The grids that may move are then teleported away
-from the center of their contact points, towards their own center, 0.5 m per update
+ship's side. A pair of grids with contact points deeper than 0.5 m on 60 updates, with
+no gap longer than 30 updates, is stuck. The grids that may move are then teleported
+away from the center of their contact points, towards their own center, 0.5 m per update
 (30 m/s), until they have had no contact deeper than 5 cm for 5 updates. Then their
 velocity is zeroed and the physics takes over again. A small grid's contact points are
-always near its center, so when their center is closer than a quarter of the grid's radius
-(at most 1 m) to the grid's center, the grid moves along the mean contact normal instead,
-and only when that has no clear direction away from the other grid's center. Static grids,
-and grids attached to a static grid by a connector or landing gear, never move. Of two
-ships the lighter one moves more, by the inverse of their masses. Grids in the same
-physical group (rotors, pistons, connectors) are left alone. Moving a grid teleports its
-whole physical group, so a group is moved for one stuck pair at a time. The server moves
+always near its center, so when their center is closer than a quarter of the grid's
+radius (at most 1 m) to the grid's center, the grid moves along the mean contact normal
+instead, and only when that has no clear direction away from the other grid's center.
+Static grids, and grids attached to a static grid by a connector or landing gear, never
+move. Of two ships the lighter one moves more, by the inverse of their masses. Grids in
+the same physical group (rotors, pistons, connectors) are left alone. Moving a grid
+teleports its whole physical group, so a group is moved for one stuck pair at a time.
+The other grid pushes back a subgrid that is inside it, by about as much as each update
+moves it. Before SE-3459 that stretched the subgrid's rotor, hinge or piston until the
+game detached the head at 5 m. So before each move the subgrids are put back where they
+were around the heaviest grid of the group when the separation began. The server moves
 the grids, the clients see it through the normal position replication. It gives up after
 300 m.
 
@@ -604,6 +608,12 @@ planet and drops a rover prefab onto it. With `STUCK_PLATFORM_UP=0,-1,0` the pla
 faces the world's -Y: the old code separated the 4 wheels from the platform 11 times and
 threw the rover 430 m in 40 seconds, the new code left it standing.
 
+The heads mode of the probe (`STUCK_HEADS=<count>`, SE-3459) builds that many small grid ships
+with one or two rotors, puts the last head inside a station, or the ship inside an asteroid
+with `STUCK_VOXEL=asteroid`, and fails if a head comes off once the plugin moves the ships.
+The game itself also drops heads of stuck ships, with the plugin off too; the ones it drops
+before the plugin moves a ship are counted apart.
+
 ## Pushing grids out of planets and asteroids
 
 A grid that ends up partly inside a planet or an asteroid, teleported or rammed in, in a
@@ -622,11 +632,12 @@ block resting on the ground can have its center below the surface, like a corner
 slope lying on its face, or a wheel suspension, whose model leaves part of its cells empty.
 Such debris was pushed up, fell back and was pushed again every 2 seconds, without end
 (SE-937).
-Unless the grid is static or attached to a static grid, it is teleported with its physical
-group away from the voxel body's center, 0.5 m per update, until it has had no contact deeper than
-5 cm for 5 updates and none of the sampled block centers is inside, and its velocity is
-zeroed. A grid inside a voxel body costs as much as one crossing its surface, with no
-contact points reported. It gives up after 300 m.
+Unless the grid is static or attached to a static grid, it is teleported with its
+physical group away from the voxel body's center, 0.5 m per update and with its subgrids
+held in place as above, until it has had no contact deeper than 5 cm for 5 updates and
+none of the sampled block centers is inside, and its velocity is zeroed. A grid inside a
+voxel body costs as much as one crossing its surface, with no contact points reported.
+It gives up after 300 m.
 
 Option `PushGridsOutOfVoxels`, on by default in both plugins, only where the game is the
 server, like `SeparateStuckGrids`. The probe in `Tools/StuckGrids` has a voxel mode
