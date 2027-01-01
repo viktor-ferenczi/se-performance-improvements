@@ -12,7 +12,7 @@ namespace Shared.Tools
     public static class ScriptCacheKey
     {
         // Bump when the key layout or the cache file format changes, so old cache files never match
-        public const string Format = "ScriptCache/3";
+        public const string Format = "ScriptCache/4";
 
         // The game names a mod's script by its full path. Servers with a data folder each, such as the nodes
         // of a cluster, only find each other's copied cache files when that folder is not part of the key.
