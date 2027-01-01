@@ -14,8 +14,10 @@ using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Localization;
 using Sandbox.Game.Multiplayer;
 using Sandbox.Game.World;
+using SpaceEngineers.Game.Entities.Blocks;
 using VRage;
 using VRage.Game;
 using VRage.Game.Components;
@@ -48,6 +50,12 @@ public class Plugin : IPlugin
     private static readonly int Projections = int.Parse(
         Environment.GetEnvironmentVariable("DELETE_PROBE_PROJECTIONS") ?? "0"
     );
+    private static readonly int[] Broadcast = (
+        Environment.GetEnvironmentVariable("DELETE_PROBE_BROADCAST") ?? ""
+    )
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(int.Parse)
+        .ToArray();
     private const int SettleTicks = 180;
 
     // Timed parts of a deletion. A part contains the parts called from it.
@@ -181,6 +189,11 @@ public class Plugin : IPlugin
         if (Projections > 0)
         {
             StepProjections();
+            return;
+        }
+        if (Broadcast.Length > 0)
+        {
+            StepBroadcast();
             return;
         }
         if (next < Sizes.Length)
@@ -326,6 +339,103 @@ public class Plugin : IPlugin
     {
         foreach (var projection in projections)
             ((MyCubeGrid)projection.Target)?.Close();
+    }
+
+    private MyCubeGrid broadcaster;
+    private long broadcasterBuilt;
+
+    private static readonly MethodInfo AddBlock = AccessTools.Method(
+        typeof(MyCubeGrid),
+        "AddBlock",
+        new[] { typeof(MyObjectBuilder_CubeBlock), typeof(bool) }
+    );
+
+    private static MySlimBlock Add(MyCubeGrid grid, MyObjectBuilder_CubeBlock block) =>
+        (MySlimBlock)AddBlock.Invoke(grid, new object[] { block, false });
+
+    // A station with antennas and broadcast controllers (SE-3389), for each pair of counts in
+    // DELETE_PROBE_BROADCAST. Writes how long it takes to build and to delete, and what a
+    // controller says about the antennas while they come, go and are switched off.
+    private void StepBroadcast()
+    {
+        if (next >= Broadcast.Length)
+        {
+            if (next++ == Broadcast.Length)
+                File.AppendAllText(Path.Combine(Dir, "delete.tsv"), "done\n");
+            return;
+        }
+        int antennas = Broadcast[next],
+            controllers = Broadcast[next + 1];
+        long start;
+        if (broadcaster == null)
+        {
+            start = Stopwatch.GetTimestamp();
+            broadcaster = Build(Sizes[0], 5000, false, antennas, controllers);
+            broadcasterBuilt = Stopwatch.GetTimestamp() - start;
+            closeAt = tick + SettleTicks;
+            return;
+        }
+        // Until the antennas have power
+        if (tick < closeAt)
+            return;
+        next += 2;
+        var station = broadcaster;
+        long built = broadcasterBuilt;
+        broadcaster = null;
+
+        start = Stopwatch.GetTimestamp();
+        var extra = Block<MyObjectBuilder_CubeBlock>("LargeBlockArmorBlock");
+        extra.Min = new SerializableVector3I(0, 60, 0);
+        for (int i = 0; i < 10; i++)
+            station.RazeBlock(Add(station, extra).Position);
+        long edited = Stopwatch.GetTimestamp() - start;
+
+        var says = new List<string>();
+        var radios = station.GetFatBlocks().OfType<MyRadioAntenna>().ToList();
+        var controller = station.GetFatBlocks().OfType<MyBroadcastController>().First();
+        void Says(string when)
+        {
+            controller.SetDetailedInfoDirty();
+            string text = controller.DetailedInfo.ToString();
+            bool none = text.Contains(
+                    MyTexts.GetString(MySpaceTexts.BroadcastController_DetailInfo_NoAntenna)
+                ),
+                off = text.Contains(
+                    MyTexts.GetString(
+                        MySpaceTexts.BroadcastController_DetailInfo_NoFunctionalAntenna
+                    )
+                );
+            says.Add($"{when}: {(none ? "none" : off ? "off" : "works")}");
+        }
+        Says("built");
+        foreach (var radio in radios)
+            radio.Enabled = false;
+        Says("switched off");
+        foreach (var radio in radios.Skip(1).ToList())
+            station.RazeBlock(radio.Position);
+        Says("one left, off");
+        station.RazeBlock(radios[0].Position);
+        Says("removed");
+        var again = Block<MyObjectBuilder_RadioAntenna>("LargeBlockCompactRadioAntenna");
+        again.Min = new SerializableVector3I(0, 60, 0);
+        Add(station, again);
+        Says("one added");
+
+        // Deleted with all its antennas
+        station.Close();
+        MyEntities.DeleteRememberedEntities();
+        station = Build(Sizes[0], 5000, false, antennas, controllers);
+        start = Stopwatch.GetTimestamp();
+        station.Close();
+        MyEntities.DeleteRememberedEntities();
+        long deleted = Stopwatch.GetTimestamp() - start;
+        File.AppendAllText(
+            Path.Combine(Dir, "broadcast.txt"),
+            $"{Sizes[0]} blocks, {radios.Count} antennas, {controllers} controllers: built in {Ms(built)} ms, "
+                + $"10 blocks added and removed in {Ms(edited)} ms, deleted in {Ms(deleted)} ms\n  "
+                + string.Join("; ", says)
+                + "\n"
+        );
     }
 
     // A grid that is merged into another one leaves its blocks there with all their handlers.
@@ -493,7 +603,13 @@ public class Plugin : IPlugin
 
     // The mix of a real base: four blocks in ten are armor, the others have a part in the
     // conveyor, power, terminal and gyro systems.
-    private static MyCubeGrid Build(int blocks, double at, bool projection = false)
+    private static MyCubeGrid Build(
+        int blocks,
+        double at,
+        bool projection = false,
+        int antennas = 0,
+        int controllers = 0
+    )
     {
         const int side = 40;
         var builder = MyObjectBuilderSerializerKeen.CreateNewObject<MyObjectBuilder_CubeGrid>();
@@ -515,7 +631,7 @@ public class Plugin : IPlugin
             {
                 0 => Block<MyObjectBuilder_CargoContainer>("LargeBlockSmallContainer"),
                 1 => Block<MyObjectBuilder_Reactor>("LargeBlockSmallGenerator"),
-                2 => Block<MyObjectBuilder_BatteryBlock>("LargeBlockBatteryBlock"),
+                2 => Battery(),
                 3 => Block<MyObjectBuilder_TextPanel>("LargeTextPanel"),
                 4 => Block<MyObjectBuilder_Conveyor>("LargeBlockConveyor"),
                 5 => Block<MyObjectBuilder_Gyro>("LargeBlockGyro"),
@@ -524,11 +640,28 @@ public class Plugin : IPlugin
             block.Min = new SerializableVector3I(i % side, layer, i / side % side);
             builder.CubeBlocks.Add(block);
         }
+        // On top of the others, antennas are three blocks high
+        for (int i = 0; i < antennas + controllers; i++)
+        {
+            MyObjectBuilder_CubeBlock block =
+                i < antennas
+                    ? Block<MyObjectBuilder_RadioAntenna>("LargeBlockCompactRadioAntenna")
+                    : Block<MyObjectBuilder_BroadcastController>("LargeBlockBroadcastController");
+            block.Min = new SerializableVector3I(i % side, 50, i / side);
+            builder.CubeBlocks.Add(block);
+        }
         var grid = (MyCubeGrid)MyEntities.CreateFromObjectBuilder(builder, false);
         grid.IsPreview = projection;
         grid.Save = !projection;
         MyEntities.Add(grid);
         return grid;
+    }
+
+    private static MyObjectBuilder_CubeBlock Battery()
+    {
+        var battery = Block<MyObjectBuilder_BatteryBlock>("LargeBlockBatteryBlock");
+        ((MyObjectBuilder_BatteryBlock)battery).CurrentStoredPower = Broadcast.Length > 0 ? 1 : 0;
+        return battery;
     }
 
     private static MyObjectBuilder_CubeBlock Block<T>(string subtype)

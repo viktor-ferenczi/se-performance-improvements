@@ -1450,6 +1450,36 @@ Time and memory allocated to delete one station (Linux dedicated server, median 
 can come back with the same ids in the same tick, that merged grids keep their handlers, and that a
 client that leaves still closes its windows.
 
+## Broadcast controllers
+
+Option `FixBroadcastController`, on by default. `BroadcastControllerPatch.cs` (SE-3389).
+
+A broadcast controller keeps a set of the antennas in its grid group, with three event handlers on
+each. For every block added to the grid or removed from it, the controller drops the set and gathers
+it again (`MyChatBroadcastEntityComponent.GetCubeGridAntennas`). Loading a grid therefore costs
+blocks × controllers × antennas.
+
+The set is used only for the line of the block's detailed info that says whether the grid has a
+working antenna. With the patch a change only empties the set, and it is gathered again when that
+line is made.
+
+One station of 9,600 blocks (Linux dedicated server, median of three runs):
+
+| Antennas and controllers | | Without the fix | With it |
+| ---: | --- | ---: | ---: |
+| 200 + 200 | Load the grid | 18,414 ms | 739 ms |
+| | Add and remove 10 blocks | 5,802 ms | 0.5 ms |
+| | Delete the grid | 247 ms | 174 ms |
+| 50 + 50 | Load the grid | 1,031 ms | 750 ms |
+| | Add and remove 10 blocks | 107 ms | 0.6 ms |
+| | Delete the grid | 170 ms | 157 ms |
+
+With 10 of each there is no clear difference.
+
+`Tools/GridDelete/rig.py --broadcast` measures this. It also checks the info line with a working
+antenna, with the antennas switched off, removed, and added again. It fails when the line is
+wrong or an edit is slow.
+
 ## Deleting projections
 
 Option `FixProjectionDelete`, on by default on the server and off on the client.

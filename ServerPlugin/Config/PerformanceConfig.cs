@@ -415,6 +415,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = true;
 
     [BoolOption(
+        "Broadcast controllers look for the antennas of their grid when their info is read, not at every block added or removed. A large grid with many of both takes long to load otherwise",
+        Parent = "simulation"
+    )]
+    public bool FixBroadcastController
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Large projections are deleted one per frame, not all in the frame after their projectors. A base with a dozen large blueprints stops the server for seconds otherwise",
         Parent = "simulation"
     )]

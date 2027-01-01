@@ -377,6 +377,16 @@ public class Config : IPluginConfig
     } = true;
 
     [Checkbox(
+        label: "Broadcast controllers",
+        description: "Broadcast controllers look for the antennas of their grid when their info is read, not at every block added or removed"
+    )]
+    public bool FixBroadcastController
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [Checkbox(
         label: "Deleting projections",
         description: "Large projections are deleted one per frame, not all at once with their projectors. They can stay visible a little longer"
     )]
