@@ -529,6 +529,9 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Deleting a large grid removes the event handlers of its blocks at once, not one by one (SE-3385)
     bool FixGridDelete { get; set; }
 
+    // Broadcast controllers gather the antennas of their grid only when they show them (SE-3389)
+    bool FixBroadcastController { get; set; }
+
     // Large projections are deleted one per frame (SE-3385)
     bool FixProjectionDelete { get; set; }
 

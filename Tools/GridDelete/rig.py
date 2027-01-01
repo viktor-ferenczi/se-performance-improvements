@@ -14,6 +14,9 @@ sizes and deletes each in one call. Prints the time by block count and what is l
              terminal and the text of a panel open
 --projections  instead of the stations: that many projections of the first size are closed in one
              frame; projections.txt has the longest deletion and what is left
+--broadcast  instead of the stations: pairs of antenna and broadcast controller counts; broadcast.txt has
+             the time to build and to delete a station of the first size with them, and what a
+             controller says about its antennas as they come and go
 --cpus       pins the server to these cores (taskset), for timing runs
 --bench      runs under run-bench.sh (alone on the machine) instead of run-test.sh
 
@@ -190,6 +193,7 @@ def main():
     ap.add_argument("--ballast", type=int, default=0)
     ap.add_argument("--returns", action="store_true")
     ap.add_argument("--projections", type=int, default=0)
+    ap.add_argument("--broadcast", default="")
     ap.add_argument("--seconds", type=int, default=1200)
     ap.add_argument("--cpus", default=None)
     ap.add_argument("--bench", action="store_true")
@@ -221,6 +225,7 @@ def main():
             "DELETE_PROBE_RETURN": "1" if args.returns else "0",
             "DELETE_PROBE_PROJECTIONS": str(args.projections),
             "DELETE_PROBE_BALLAST": str(args.ballast),
+            "DELETE_PROBE_BROADCAST": args.broadcast,
         },
         stdout=open(log, "w"),
         stderr=subprocess.STDOUT,
@@ -246,7 +251,7 @@ def main():
             if extra.exists():
                 shutil.copy(extra, out / extra.name)
 
-    for name in ("return.txt", "projections.txt"):
+    for name in ("return.txt", "projections.txt", "broadcast.txt"):
         if (out / name).exists():
             text = (out / name).read_text() + text
     print(text)
