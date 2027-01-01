@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+  <Id>cluster-split-probe</Id>
+  <RepoId>local/cluster-split-probe</RepoId>
+  <FriendlyName>Physics cluster split probe</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only. Exercises cluster placement and crossing in an empty world.</Tooltip>
+  <SourceDirectories><Directory>Source</Directory></SourceDirectories>
+</PluginData>
