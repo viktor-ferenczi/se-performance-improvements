@@ -123,6 +123,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Jit\MethodPrecompiler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Jit\GridPrecompiler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\BackgroundGridInit.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\GridBatches.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\GridDeletePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\ProjectionDeletePatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Entities\InitGate.cs" />

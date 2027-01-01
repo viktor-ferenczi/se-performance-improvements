@@ -227,6 +227,10 @@ medians per grid without its first add. `--sample` adds the CPU sampler to the t
 init on other threads instead). In `stream` mode the server adds the copies above the client's
 player and `gridadd.py <client probe> --server <server probe>` measures the client.
 
+`--group` adds one group of grids in one tick, a station with ten rotor bases, a grid of 6,000
+blocks and the ten rotor heads, and fails unless every base holds its head and all grids entered
+in the same tick (SE-3213). `--seconds 40` is enough for it.
+
 ```bash
 JIT_SLOT=<slot> python3 Tools/JitProfile/rig.py server <world dir> --seconds 200 --no-trace --phases --clone 3 --spawn-start 30 --spawn-every 15 [--performance --option BackgroundGridInit=true]
 python3 Tools/JitProfile/gridadd.py ~/.se-test/<task>-ds0/probe [--phases]
