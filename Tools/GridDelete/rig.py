@@ -16,7 +16,9 @@ sizes and deletes each in one call. Prints the time by block count and what is l
              frame; projections.txt has the longest deletion and what is left
 --broadcast  instead of the stations: pairs of antenna and broadcast controller counts; broadcast.txt has
              the time to build and to delete a station of the first size with them, and what a
-             controller says about its antennas as they come and go
+             controller says about its antennas as they come and go. Fails when it says something
+             else than in the vanilla game, or when 10 blocks added and removed take over 50 ms:
+             with 50,50 or more that is the case without FixBroadcastController
 --cpus       pins the server to these cores (taskset), for timing runs
 --bench      runs under run-bench.sh (alone on the machine) instead of run-test.sh
 
@@ -184,6 +186,24 @@ def configure(world: Path, options: list[str]) -> None:
     )
 
 
+# A new antenna has no power in its first tick
+BROADCAST_SAYS = (
+    "built: works; switched off: off; one left, off: off; removed: none; one added: off"
+)
+
+
+def broadcast_problems(text: str) -> list[str]:
+    """SE-3389: what is wrong in broadcast.txt"""
+    problems = [
+        f"slow edit: {ms} ms"
+        for ms in re.findall(r"added and removed in ([\d.]+) ms", text)
+        if float(ms) > 50
+    ]
+    says = re.findall(r"^  (built: .*)$", text, re.M)
+    problems += [f"wrong info line: {line}" for line in says if line != BROADCAST_SAYS]
+    return problems if says else ["no result"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("world", type=Path)
@@ -255,6 +275,11 @@ def main():
         if (out / name).exists():
             text = (out / name).read_text() + text
     print(text)
+    if args.broadcast:
+        problems = broadcast_problems(text)
+        print("\n".join(["FAIL", *problems]) if problems else "PASS")
+        if problems:
+            return 1
     return 0 if text.endswith("done\n") and "failed" not in text else 1
 
 

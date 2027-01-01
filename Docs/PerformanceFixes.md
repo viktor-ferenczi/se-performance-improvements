@@ -1477,7 +1477,8 @@ One station of 9,600 blocks (Linux dedicated server, median of three runs):
 With 10 of each there is no clear difference.
 
 `Tools/GridDelete/rig.py --broadcast` measures this. It also checks the info line with a working
-antenna, with the antennas switched off, removed, and added again.
+antenna, with the antennas switched off, removed, and added again. It fails when the line is
+wrong or an edit is slow.
 
 ## Deleting projections
 
