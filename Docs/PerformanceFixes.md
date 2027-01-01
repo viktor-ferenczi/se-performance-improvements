@@ -1209,7 +1209,9 @@ Removing the physics world discards any pending edits.
 
 Caches the result of `Reachable` calls, because they are very numerous for grids
 with long conveyor networks (capital ships, production bases). There is a separate
-cache per logical grid group.
+cache per logical grid group. The two directions between a pair of blocks are cached
+separately, because a sorter lets items through only one way. Grids joined by a connector
+in trading mode are in different logical groups; the game searches for those every time.
 
 Cache invalidation conditions:
 

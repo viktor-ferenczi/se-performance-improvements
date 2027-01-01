@@ -471,7 +471,8 @@ results that differ.
 - `rig.py <world> --tag NAME --breaks --seconds 60 --option FixConveyor=true`: the same for
   connections that end (SE-3430): tubes, junctions and sorters damaged, ground down or removed, a
   grid split, pistons, rotors and connectors disconnected, blocks switched off. The last cases
-  place and weld a block between two lines instead. Takes about 4 min.
+  place and weld a block between two lines instead. Then pairs of containers are asked in both
+  directions and both orders, through a sorter and across connectors (SE-3432). Takes about 5 min.
 - `client_test.py <world> --tag NAME [...]`: the same offline on a headless `--no-render` Pulsar
   client with the client plugin, loaded through the Remote plugin. Needs httpx;
   `PULSAR_TEMPLATE` names the Pulsar folder to copy and `BIN64` the game's `Bin64` where Pulsar
