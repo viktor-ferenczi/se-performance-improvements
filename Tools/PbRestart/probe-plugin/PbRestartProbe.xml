@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<PluginData
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:type="GitHubPlugin"
+>
+  <Id>pb-restart-probe</Id>
+  <RepoId>local/pb-restart-probe</RepoId>
+  <FriendlyName>PB restart probe (DIS-291)</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only: stops programmable blocks while their compile is queued and reports which scripts run</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

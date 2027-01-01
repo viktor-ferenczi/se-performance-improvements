@@ -428,6 +428,23 @@ The probe checks each sender and receiver pair before and after a faction rename
 transfer and a change to hostile relations. With `IGC_WORKERS=1` it then runs 16 PB scripts
 on a four-thread scheduler and checks their reachability results and worker activity.
 
+## PbRestart
+
+`PbRestart/rig.py` checks that the scripts of new programmable blocks start and that stopped
+ones stay stopped while their compiles are queued (DIS-291). On an isolated survival server, a
+ship welder builds a PB from a projection, and a probe plugin builds ten more the same way. It
+changes their owner or program, switches them off, stops or removes them, pastes two grids and
+brings them back with the same ids. Set `PB_SLOT` to a claimed slot.
+
+```bash
+python3 Tools/PbRestart/rig.py --tag fix
+python3 Tools/PbRestart/rig.py --tag off --option CompileOnWorkerThreads=false
+python3 Tools/PbRestart/rig.py --tag old --plugin <checkout of an older version>
+```
+
+The run with the option off shows what the game does on its own, and has to pass too. The last
+lines of the table count the compiles started on the game thread and on workers.
+
 ## Antenna
 
 Regression and timing rig for the antenna refresh fix (`FixAntennaRefresh`, SE-2597).
