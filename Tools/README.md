@@ -432,10 +432,11 @@ on a four-thread scheduler and checks their reachability results and worker acti
 
 `PbRestart/rig.py` checks that the scripts of new programmable blocks start and that stopped
 ones stay stopped while their compiles are queued (DIS-291). On an isolated survival server, a
-ship welder builds a PB from a projection, and a probe plugin builds thirteen more the same way. It
-changes their owner or program (one of them right between the compile and the start), welds two up in
-steps like a shipyard, switches them off, stops or removes them, pastes three grids and brings them
-back with the same ids. Set `PB_SLOT` to a claimed slot.
+ship welder builds a PB from a projection, and a probe plugin builds fourteen more the same way.
+It changes their owner or program (one of them right between the compile and the start), starts
+one again as a cluster node does, welds two up in steps like a shipyard, switches them off,
+stops or removes them, pastes three grids and brings them back with the same ids. Set `PB_SLOT`
+to a claimed slot.
 
 ```bash
 python3 Tools/PbRestart/rig.py --tag fix

@@ -20,6 +20,7 @@ using SpaceEngineers.Game.Entities.Blocks;
 using VRage;
 using VRage.Game;
 using VRage.Game.Entity;
+using VRage.ModAPI;
 using VRage.ObjectBuilders;
 using VRage.ObjectBuilders.Private;
 using VRage.Plugins;
@@ -51,6 +52,7 @@ public class Plugin : IPlugin
         "running owner",
         "exception",
         "window",
+        "restart",
         "yard",
         "yard private",
         "welder",
@@ -290,6 +292,16 @@ public class Plugin : IPlugin
         if (c.Name == "late owner" && age == 3)
         {
             c.InFlight = pb.CurrentAssembly == null;
+            pb.ChangeOwner(other, MyOwnershipShareModeEnum.Faction);
+        }
+        // As a cluster node starts the script of a grid that comes back, with an owner change in the same update
+        if (c.Name == "restart" && age == 300)
+        {
+            c.Note = $"before: {Ran(pb)}";
+            pb.m_instance = null;
+            pb.CurrentAssembly = null;
+            pb.m_needsInstantiation = true;
+            pb.NeedsUpdate |= MyEntityUpdateEnum.EACH_FRAME;
             pb.ChangeOwner(other, MyOwnershipShareModeEnum.Faction);
         }
         // Without the worker compiles the script started in the block's first update

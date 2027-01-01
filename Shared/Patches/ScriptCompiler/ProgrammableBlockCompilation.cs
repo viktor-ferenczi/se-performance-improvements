@@ -31,13 +31,18 @@ internal static class ProgrammableBlockCompilation
 
     private static readonly ConditionalWeakTable<MyProgrammableBlock, Request> Pending = new();
 
-    // Blocks whose compile finished after their first update, by the request that finished. In the
-    // game the script would be running by then.
+    // Blocks whose compile finished after their first update and whose script starts in the next one,
+    // by the request that finished. In the game the script would be running by then.
     private static readonly ConditionalWeakTable<MyProgrammableBlock, Request> Late = new();
 
     [HarmonyPrefix]
     [HarmonyPatch("Closing")]
     private static void Forget(MyProgrammableBlock __instance) => Pending.Remove(__instance);
+
+    // The script starts. A later start of the same block is one the game asked for.
+    [HarmonyPrefix]
+    [HarmonyPatch("CreateInstance")]
+    private static void Started(MyProgrammableBlock __instance) => Late.Remove(__instance);
 
     [HarmonyPrefix]
     [HarmonyPatch("OnProgramTermination")]

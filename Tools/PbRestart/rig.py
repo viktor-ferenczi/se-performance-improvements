@@ -64,6 +64,7 @@ EXPECTED = {
     "running owner": ("stopped", {"P"}),
     "exception": ("stopped", {"P"}),
     "window": ("stopped", {"P", "-"}),
+    "restart": ("runs", {"PP"}),
     "yard": ("runs", {"P"}),
     "yard private": ("stopped", {"P"}),
     "paste+exception": ("stopped", {"P"}),
