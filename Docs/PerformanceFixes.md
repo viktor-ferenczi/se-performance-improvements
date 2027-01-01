@@ -1898,7 +1898,7 @@ spawns only.
 
 Grids created together enter the world together (SE-3213). In the game all of them are ready
 in the same tick, because it waits. A rotor, hinge or piston base looks for its head in its
-first update, and if the head isn't in the world yet, it forgets it for good. Up to 1.24.1 each
+first update, and if the head isn't in the world yet, it forgets it for good. Up to 1.24.7 each
 grid entered as soon as it was built, so a group with a large grid in it lost its subgrids, and
 Multigrid Projector then built a second head beside the loose one. Now the grids requested in
 the same tick are one batch, and the batch is added once its last grid is built.
