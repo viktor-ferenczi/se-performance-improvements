@@ -1648,6 +1648,47 @@ definitions are XML, gain less: the median of four loads went from 5.6 s to 5.2 
 4.3 s to 4.1 s. The `.sbsB5` the game writes straight from the parsed XML sector was
 byte-identical with the fix off and on for both worlds.
 
+## Mesh lookups in the renderer
+
+**Client only, needs restart.** The renderer finds the parts of its meshes through four
+dictionaries in `MyMeshes`: `VoxelPartIndex`, `LodMeshIndex`, `PartIndex` and
+`SectionIndex`. Their keys take the hash of the mesh from `MeshId.GetHashCode`, which
+hashes its shared comparer object instead of the mesh. The hash is the same for every mesh,
+so each lookup walks a chain as long as the number of meshes. `MyLodMesh` also casts the
+hash shifted left by 16 bits to `ushort`, which is always zero.
+
+It shows most at the end of loading a planet with extreme voxel quality, when the renderer
+adds about 18,000 terrain cells in a few frames.
+
+`FixMeshLookups` corrects `MeshId.GetHashCode` and the hashes of the three key comparers.
+Equality is unchanged. It is a prepatch: the Preloader changes the IL before the game loads
+`VRage.Render11`. A Harmony patch is not safe here, because .NET 10 can inline the original
+hash into dictionary code compiled before the patch. The dictionary then mixes both hashes
+and loses entries, which a test reproduced. If the game's code differs from the expected,
+nothing is changed. The log says which at startup (`Mesh lookups: ...`).
+
+Measured on Windows (SE 1.211.019, Ryzen 7 7800X3D, RTX 5080) with the same build and only this
+option changed. An Earth Planet world without mods, extreme voxel quality. The wait is the time
+from the end of the world load to the end of the loading screen, the pause is the longest one of
+the game thread in that time:
+
+| | fix off | fix on |
+| --- | --- | --- |
+| .NET Framework, wait (three loads each) | 64.6-66.7 s | 54.4-55.5 s |
+| .NET Framework, pause (one load off, two on) | 10.0 s | 1.3-1.4 s |
+| .NET 10, wait (one load each) | 34.2 s | 24.4 s |
+| .NET 10, pause (one load each) | 11.5 s | 1.2 s |
+
+The rest of the wait is mostly the meshing of the terrain, which this fix does not change.
+
+The same lookups run whenever terrain is streamed in. Pauses over 0.5 s of the game thread while
+the spectator camera flies 24 km over the planet at 600 m/s, one flight each:
+
+| | fix off | fix on |
+| --- | --- | --- |
+| .NET Framework | 10 pauses, 13.1 s | 3 pauses, 2.4 s |
+| .NET 10 | 9 pauses, 8.4 s | none |
+
 ## Ore detector query within the range
 
 Option `FixOreDetector`, on by default. `MyOreDepositGroupPatch.cs`, `OreQuery.cs`,

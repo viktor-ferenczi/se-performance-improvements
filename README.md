@@ -32,6 +32,7 @@ the code that implements them is organized.
 - Decode planet maps and PNG textures with a newer ImageSharp
 - Skip the preloading of the vanilla asteroid voxels on game start
 - Parse worlds, blueprints and definitions from XML several times faster
+- Fix the hash codes of the renderer's mesh lookups, which shortens the freeze at the end of loading planets with extreme voxel quality and the pauses while flying over them (client only)
 - Compile game methods on a worker thread while the world loads, instead of on the game thread at the first spawn, save or fight (the list of methods is learned while playing on .NET; on .NET Framework only the serializers are warmed up)
 - Compile the code of blocks new to the world on a worker thread while a grid streams in, is pasted, spawned or moved in from another server, before it goes live
 - Build pasted and spawned grids on a thread of their own while the game goes on, instead of stopping the game until a large grid is built (a 10k-block station: 440-510 ms frame down to about 45 ms on a server; on by default on clients, off by default on servers; needs a restart)

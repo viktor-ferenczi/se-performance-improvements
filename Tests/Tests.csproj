@@ -63,6 +63,8 @@
     <Compile Include="..\Shared\Patches\ScriptRunner\StandIn.cs" Link="Shared\Patches\StandIn.cs" />
     <!-- The prepatch needs only Mono.Cecil; the test loads the game's VRage.Library.dll itself -->
     <Compile Include="..\Shared\Patches\ScriptRunner\IlInjectorPrepatch.cs" Link="Shared\Patches\IlInjectorPrepatch.cs" />
+    <!-- The same with the game's VRage.Render11.dll -->
+    <Compile Include="..\ClientPlugin\Patches\Render\MeshHashPrepatch.cs" Link="Client\Patches\MeshHashPrepatch.cs" />
     <!-- Compared with the game's MyPathFindingSystem, so it needs the game's VRage.Library.dll -->
     <Compile Include="..\Shared\Patches\Conveyor\PathSearch.cs" Link="Shared\Patches\PathSearch.cs" />
     <Reference Include="VRage.Library" HintPath="$(Bin64Dir)VRage.Library.dll" />

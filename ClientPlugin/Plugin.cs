@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Threading;
+using ClientPlugin.Patches.Render;
 using ClientPlugin.Settings;
 using ClientPlugin.Settings.Layouts;
 using HarmonyLib;
@@ -54,6 +55,7 @@ public class Plugin : IPlugin, ICommonPlugin
         Instance.settingsGenerator = new SettingsGenerator();
 
         Log.Info("Loading");
+        Log.Info($"Mesh lookups: {MeshHashPrepatch.Result}");
 
         // Normally already done from the Preloader's hook. Run it here as a fallback for the
         // case that path did not execute (e.g. an older loader which does not call Finish):

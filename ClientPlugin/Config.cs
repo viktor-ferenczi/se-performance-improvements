@@ -205,6 +205,17 @@ public class Config : IPluginConfig
         set => SetField(ref field, value);
     } = true;
 
+    // Client only: a dedicated server renders nothing
+    [Checkbox(
+        label: "Faster mesh lookups (needs restart)",
+        description: "Fixes the hash codes of the renderer's mesh lookups, which are the same for every mesh. Shortens the freeze at the end of loading planets with extreme voxel quality. Needs a restart."
+    )]
+    public bool FixMeshLookups
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
     [Separator("Simulation")]
     [Checkbox(
         label: "Lower safe zone CPU load",
