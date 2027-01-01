@@ -38,6 +38,7 @@
     <Compile Include="..\Shared\Tools\CompilationQueue.cs" Link="Shared\Tools\CompilationQueue.cs" />
     <Compile Include="..\Shared\Tools\PerformanceStorage.cs" Link="Shared\Tools\PerformanceStorage.cs" />
     <Compile Include="..\Shared\Tools\ScriptCacheKey.cs" Link="Shared\Tools\ScriptCacheKey.cs" />
+    <Compile Include="..\Shared\Tools\SymbolSnapshot.cs" Link="Shared\Tools\SymbolSnapshot.cs" />
     <Compile Include="..\Shared\Tools\RewriterIdentity.cs" Link="Shared\Tools\RewriterIdentity.cs" />
     <Compile Include="..\Shared\Tools\RewriterProbe.cs" Link="Shared\Tools\RewriterProbe.cs" />
     <Compile Include="..\Shared\Tools\ModRewriterVersions.cs" Link="Shared\Tools\ModRewriterVersions.cs" />

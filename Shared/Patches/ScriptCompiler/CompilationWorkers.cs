@@ -43,7 +43,7 @@ internal static class CompilationWorkers
         // The mod loader clears and reuses the file list as soon as the call returns.
         var source = scripts.ToArray();
         var messages = diagnostics = new List<Message>();
-        var compiler = MyScriptCompiler.Static;
+        var compiler = SymbolSnapshot<MyScriptCompiler>.Take(MyScriptCompiler.Static);
         __result = Queue.Submit(() =>
             compiler.Compile(
                 target,

@@ -5,7 +5,7 @@
 |  |  |
 | --- | --- |
 | **Module** | [World Loading Patches](../../../../modules/world-loading.md) |
-| **Source** | [`CompilationWorkers.cs`](../../../../../Shared/Patches/ScriptCompiler/CompilationWorkers.cs) (61 lines) |
+| **Source** | [`CompilationWorkers.cs`](../../../../../Shared/Patches/ScriptCompiler/CompilationWorkers.cs) (60 lines) |
 | **Kind** | Static Harmony patch class |
 | **Role** | Performance patch |
 
@@ -15,7 +15,7 @@ The Harmony prefix on `MyVRageScriptingInternal.CompileAsync` snapshots an eligi
 
 ## Key members
 
-`Prefix` captures sources and a fresh diagnostics list. `WaitForIdle` drains work before a session changes its compiler settings.
+`Prefix` captures sources, a fresh diagnostics list and the compiler's conditional symbols ([`SymbolSnapshot.cs`](../../../../../Shared/Tools/SymbolSnapshot.cs)). Pulsar adds symbols such as `PULSAR` only while it loads a client mod, so a worker must not read the shared set. `WaitForIdle` drains work before a session changes its compiler settings.
 
 ## References
 
