@@ -178,14 +178,14 @@ namespace Shared.Patches
         }
 
         // Conveyor lines flag the network for recomputation when their working state changes
-        // (power, sorters, connectors, advanced rotors). The reachability caches above have
-        // never followed that, so this only bumps the generation the derived caches check.
+        // (power, sorters, connectors, advanced rotors). A line that doesn't work connects nothing,
+        // so answers cached while a grid had no power are wrong once it has (SE-3378).
         [HarmonyPostfix]
         [HarmonyPatch("FlagForRecomputation")]
         [EnsureCode("ce91ca1e")]
-        private static void FlagForRecomputationPostfix()
+        private static void FlagForRecomputationPostfix(MyGridConveyorSystem __instance)
         {
-            Interlocked.Increment(ref generation);
+            InvalidateCache(__instance.Grid);
         }
 
         [HarmonyPrefix]
