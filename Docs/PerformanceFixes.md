@@ -332,6 +332,44 @@ works, but game code compiled before that may have inlined the small broadcaster
 the fix listens to, so a restart is the safe way. Applies to Legacy and Interim, all OSes, the
 dedicated server and offline or hosted games (multiplayer clients run the same antenna updates).
 
+## Programmable block broadcasts
+
+Once per frame `MyIGCSystemSessionComponent.UpdateBeforeSimulation` hands out the broadcasts the
+programmable blocks sent. For each sender and listener on different grids it asks
+`MyAntennaSystem.CheckConnection` whether the listener's grid hears one of the sender's antennas,
+and every question walks the whole relay network from the listener's grid. With N blocks on
+antenna grids broadcasting to each other, that is N x N walks over N antennas per frame, more if
+the grids have several antennas that don't connect.
+
+The relay network can't change while the messages are handed out, and the walk depends only on the
+listener's logical grid group and the identity owning the sender. `FixIgcBroadcasts` walks once per
+pair of those and answers the frame's other questions from the result. The results are dropped
+before the message callbacks run, as their scripts may switch antennas, so those and everything
+outside this method (`IsEndpointReachable`, unicasts, remote control, the terminal) get the game's
+own answer. So do other threads, and other plugins' patches of the method.
+
+If a game update changes one of the two methods the fix patches, it logs a warning and stays off,
+and the game's own code runs. The plugin's other fixes are not affected.
+
+CPU time of the delivery per frame on one dedicated server (Linux, .NET 10, median of three turns),
+every drone broadcasting in every frame and all in one relay network:
+
+| Drones | Antennas each | Option off | Option on |
+| --- | --- | --- | --- |
+| 10 | 1 | 0.17 ms | 0.03 ms |
+| 20 | 1 | 1.96 ms | 0.25 ms |
+| 40 | 1 | 24.8 ms | 1.06 ms |
+| 10 | 3 | 0.94 ms | 0.13 ms |
+| 20 | 3 | 13.7 ms | 0.85 ms |
+| 40 | 3 | 209 ms | 5.7 ms |
+
+`Tools/IgcRelay` measures this, and compares every answer with the game's own.
+
+Default: on, on the client and on the dedicated server. It can be changed during the game, but
+game code compiled before it is turned on may have inlined a method the fix patches, so a restart is
+the safe way. The code runs on the server and in offline or hosted games; a multiplayer client hands
+out no broadcasts.
+
 ## Faction tag hashes
 
 A radio relay can look up the same faction tag hundreds of times during one broadcast.

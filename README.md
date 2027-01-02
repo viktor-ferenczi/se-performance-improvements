@@ -55,6 +55,7 @@ the code that implements them is organized.
 - Reduce frequent memory allocations (`MyDefinitionId.ToString`, voxel material lookups, landing gear searches, inventory transfers, replication, block name search, HUD markers)
 - Linear instead of quadratic refresh of turret target groups
 - Refresh radio antennas' broadcaster and receiver sets only when something in range changed
+- Programmable blocks broadcasting to each other over antennas: one relay search per listening grid group and owner in a frame, not one per sender and listener (server, offline games and hosted multiplayer games)
 
 - Sending an edited planet to a player compresses the planet in the background, for a much shorter freeze (hosted multiplayer games; dedicated servers have it off by default, `FixVoxelStream`)
 - Players arriving at a large base: the server no longer keeps going over the state of the blocks they are still loading (dedicated servers and hosted multiplayer games)

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The probe as a local plugin for CLUSTER_EXTRA_PLUGINS; ghosts.py builds it -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <PublicizerRuntimeStrategies>IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
+    <NoWarn>$(NoWarn);MSB3277;CS0436</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Source/*.cs" Exclude="../Source/Publicize.cs" />
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
+    <Publicize Include="Sandbox.Game" />
+    <Reference
+      Include="$(Dedicated64)/Sandbox.*.dll;$(Dedicated64)/VRage*.dll;$(Dedicated64)/SpaceEngineers*.dll;$(Dedicated64)/ProtoBuf*.dll"
+      Private="false"
+    />
+    <Reference Include="$(Magnetar)/Libraries/MagnetarInterim/0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>

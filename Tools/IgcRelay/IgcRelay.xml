@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+  <Id>igc-relay-probe</Id>
+  <RepoId>local/igc-relay-probe</RepoId>
+  <FriendlyName>IGC relay probe</FriendlyName>
+  <Author>CometWorks</Author>
+  <Tooltip>Test only. Measures broadcasts between many drones and checks every answer.</Tooltip>
+  <SourceDirectories>
+    <Directory>Source</Directory>
+  </SourceDirectories>
+</PluginData>

@@ -492,6 +492,16 @@ public class PerformanceConfig : PluginConfig, IPluginConfig
     } = false;
 
     [BoolOption(
+        "Programmable block broadcasts: search the antenna relays once per listening grid group and sender's owner in a frame, not once per sender and listener",
+        Parent = "simulation"
+    )]
+    public bool FixIgcBroadcasts
+    {
+        get;
+        set => SetField(ref field, value);
+    } = true;
+
+    [BoolOption(
         "Set aside the state sync of objects a client is still loading, instead of putting it back into the queue every tick",
         Parent = "simulation"
     )]

@@ -428,6 +428,31 @@ The probe checks each sender and receiver pair before and after a faction rename
 transfer and a change to hostile relations. With `IGC_WORKERS=1` it then runs 16 PB scripts
 on a four-thread scheduler and checks their reachability results and worker activity.
 
+## IGC broadcasts between many drones
+
+`IgcRelay` measures and checks `FixIgcBroadcasts` (SE-3473) with Performance from this checkout. Its
+probe plugin spawns antenna grids with a programmable block each, all broadcasting on one tag in
+every frame.
+
+```bash
+PATCH_SLOT=<slot> python3 Tools/IgcRelay/bench.py check [--settings default|live] [--fix on|off|late|unguarded]
+PATCH_SLOT=<slot> python3 Tools/IgcRelay/bench.py cost [--settings default|live]
+PATCH_SLOT=<slot> python3 Tools/IgcRelay/bench.py profile
+```
+
+`check` compares every answer of `MyAntennaSystem.CheckConnection` with a relay walk of its own, in
+10,000 frames in which antennas, radii, owners, sharing, faction relations, places, docked grids,
+laser links and proxy antennas change, and message callbacks switch antennas. It fails on a wrong
+answer, and when the answers don't change or the walks are not shared. `--fix late` turns the
+fix on in the running game. With `--fix unguarded` the callbacks get shared answers too, and the
+check passes only if it finds those wrong. `cost` prints the CPU time of the delivery per frame for
+10, 20 and 40 drones with the fix off and on in turns. `--settings live` adds the faction tag cache
+and the script options that patch the same methods.
+
+`Cluster/ghosts.py check|cost` does both on two nodes of a Quasar cluster, where drones connect
+through grids of the other node. Run it from the `Test` folder of a cluster checkout, in its virtual
+environment.
+
 ## Antenna
 
 Regression and timing rig for the antenna refresh fix (`FixAntennaRefresh`, SE-2597).
