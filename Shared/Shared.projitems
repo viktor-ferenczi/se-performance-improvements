@@ -114,6 +114,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\StandIns\TransferStandIn.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\ScriptRunner\StandIns\TryRunStandIn.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\SolarPanel\MySolarGameLogicComponentPatch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches\Antenna\IgcBroadcastPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Antenna\MyRadioAntennaPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\Antenna\RadioChangeLog.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches\TargetingSystem\MyGridTargetingPatch.cs" />

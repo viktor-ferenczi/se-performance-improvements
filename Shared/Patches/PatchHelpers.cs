@@ -265,6 +265,7 @@ namespace Shared.Patches
             OreModData.Update();
             MyGridTargetingPatch.Update();
             MyRadioAntennaPatch.Update();
+            IgcBroadcastPatch.Update();
             PendingStateSyncPatch.Update();
             MyEntityPatchForProjection.Update();
             MyConveyorLinePatch.Update();

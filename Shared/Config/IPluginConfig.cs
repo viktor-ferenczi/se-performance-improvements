@@ -342,6 +342,10 @@ public interface IPluginConfig : INotifyPropertyChanged
     // Refreshes a radio antenna's broadcaster and receiver sets only when something in range changed
     bool FixAntennaRefresh { get; set; }
 
+    // Hands out the PB broadcasts of a frame with one antenna relay search per listening grid
+    // group and sender identity (SE-3473)
+    bool FixIgcBroadcasts { get; set; }
+
     // Sets aside the state sync of objects a client is still loading, instead of requeuing it every tick
     bool FixPendingStateSync { get; set; }
 
